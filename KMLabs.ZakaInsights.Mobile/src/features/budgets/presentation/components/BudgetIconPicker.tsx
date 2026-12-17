@@ -32,7 +32,6 @@ export function BudgetIconPicker({ selected, onSelect, onClose }: {
 
   return <BottomSheet visible title="Choose an icon" onClose={onClose}
     footer={<SheetActionFooter>
-      <ActionButton label="Cancel" variant="secondary" onPress={onClose} />
       <ActionButton label="Done" onPress={() => { onSelect(draft); onClose(); }} />
     </SheetActionFooter>}>
     <View style={styles.groups}>

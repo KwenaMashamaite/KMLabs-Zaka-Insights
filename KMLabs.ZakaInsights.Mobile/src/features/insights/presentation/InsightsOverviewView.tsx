@@ -103,8 +103,7 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
             onPress={() => setSheet('status')} />
         </View>
       </LoadBoundary>
-      <BottomSheet visible={sheet === 'status'} title="Current financial status" onClose={() => setSheet(null)}
-        footer={<ActionButton label="Done" variant="secondary" onPress={() => setSheet(null)} />}>
+      <BottomSheet visible={sheet === 'status'} title="Current financial status" onClose={() => setSheet(null)}>
         <View style={styles.stack}>
           <SheetAction icon="budgets" label="Budget status" hint={budgetStatus} onPress={() => { setSheet(null); onOpenBudgets(); }} />
           <SheetAction icon="wallet" label="Savings plan" hint={savingsStatus} onPress={() => { setSheet(null); onOpenSavings(); }} />
@@ -127,8 +126,7 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
           <SheetAction icon="info" label="Agent insights unavailable" hint="View availability information" onPress={() => setSheet('agent')} />
         </View>
       </BottomSheet>
-      <BottomSheet visible={sheet === 'agent'} title="Agent insights unavailable" onClose={() => setSheet(null)}
-        footer={<ActionButton label="Back to overview" onPress={() => setSheet(null)} />}>
+      <BottomSheet visible={sheet === 'agent'} title="Agent insights unavailable" onClose={() => setSheet(null)}>
         <FeedbackNotice title="Agent insights aren’t available on mobile" message="The financial overview uses your imported records." tone="info" />
       </BottomSheet>
     </Screen>

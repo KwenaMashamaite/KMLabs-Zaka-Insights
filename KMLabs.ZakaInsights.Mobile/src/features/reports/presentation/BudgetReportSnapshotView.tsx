@@ -10,6 +10,7 @@ import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { BudgetHealthAnalysis } from './BudgetHealthAnalysis';
 import { SelectField } from '../../../shared/components/SelectField';
 import { SheetAction } from '../../../shared/components/SheetAction';
+import { SelectablePanel } from '../../../shared/components/SelectablePanel';
 import { FeedbackNotice, loadFailureCopy } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { classifyLoadFailure } from '../../../shared/feedback/LoadController';
@@ -138,11 +139,14 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, o
         </LoadBoundary>
       </View>
       {picker ? <BottomSheet visible title={picker === 'month' ? 'Select report month' : 'Choose salary period'} onClose={() => setPicker(undefined)}>
-        {picker === 'month' ? months.map((key) => <SheetAction key={key} icon="receipt" label={monthLabel(key)} onPress={() => {
+        {picker === 'month' ? months.map((key) => {
           const inMonth = periods.filter((row) => row.month.slice(0, 7) === key);
-          if (inMonth.length === 1) choose(inMonth[0]); else { setPendingMonth(key); setPicker('period'); }
-        }} />) : visiblePeriods.map((row) => <SheetAction key={row.id + ':' + row.month} icon="receipt" label={periodLabel(row)}
-          hint={monthLabel(row.month)} onPress={() => choose(row)} />)}
+          return inMonth.length === 1
+            ? <SelectablePanel key={key} label={monthLabel(key)} selected={key === effectiveMonth} onPress={() => choose(inMonth[0])} />
+            : <SheetAction key={key} icon="receipt" label={monthLabel(key)} hint="Choose a salary period"
+                onPress={() => { setPendingMonth(key); setPicker('period'); }} />;
+        }) : visiblePeriods.map((row) => <SelectablePanel key={row.id + ':' + row.month} label={periodLabel(row)}
+          description={monthLabel(row.month)} selected={row.id === selected?.id && row.month === selected?.month} onPress={() => choose(row)} />)}
       </BottomSheet> : null}
     </Screen>
   );

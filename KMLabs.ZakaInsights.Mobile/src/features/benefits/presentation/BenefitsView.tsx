@@ -82,7 +82,6 @@ export function BenefitsView({ client, provider, search, onProviderChange, onSea
       </View>
       {draftProvider !== undefined ? <BottomSheet visible title="Choose provider" onClose={() => setDraftProvider(undefined)}
         footer={<SheetActionFooter>
-          <ActionButton label="Cancel" variant="secondary" onPress={() => setDraftProvider(undefined)} />
           <ActionButton label="Done" disabled={!providers.includes(draftProvider)}
             onPress={() => { onProviderChange(draftProvider); setDraftProvider(undefined); }} />
         </SheetActionFooter>}>

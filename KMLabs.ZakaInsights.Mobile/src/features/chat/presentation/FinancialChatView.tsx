@@ -410,13 +410,11 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
       </ScrollView>
       {dictationOpen && dictationSeconds !== null ? <ChatDictationOverlay maximumSeconds={dictationSeconds} client={client}
         onClose={() => { dictationStartImages.current = null; setDictationOpen(false); }} onTranscribed={finishDictation} /> : null}
-      <BottomSheet visible={attachOpen} title="Attach images" subtitle="Up to 3 images, 4 MiB each." onClose={() => setAttachOpen(false)}
-        footer={<ActionButton label="Cancel" variant="secondary" onPress={() => setAttachOpen(false)} />}>
+      <BottomSheet visible={attachOpen} title="Attach images" subtitle="Up to 3 images, 4 MiB each." onClose={() => setAttachOpen(false)}>
         <SheetAction icon="upload" label="Choose images" hint="PNG, JPEG, WebP or GIF" onPress={() => { void pick(); }} />
         {canPasteChatImage ? <SheetAction icon="paperclip" label="Paste image" hint="Import an image you copied" onPress={() => { void paste(); }} /> : null}
       </BottomSheet>
-      {preview ? <BottomSheet visible title="Image preview" subtitle={preview.fileName} onClose={() => setPreview(undefined)}
-        footer={<ActionButton label="Done" onPress={() => setPreview(undefined)} />}>
+      {preview ? <BottomSheet visible title="Image preview" subtitle={preview.fileName} onClose={() => setPreview(undefined)}>
         {previewFailed ? <FeedbackNotice title="Image no longer available" /> :
           <Image source={{ uri: 'data:' + preview.mediaType + ';base64,' + preview.data }} resizeMode="contain"
             accessibilityLabel={preview.fileName} style={{ width: '100%', height: 320 }} onError={() => setPreviewFailed(true)} />}

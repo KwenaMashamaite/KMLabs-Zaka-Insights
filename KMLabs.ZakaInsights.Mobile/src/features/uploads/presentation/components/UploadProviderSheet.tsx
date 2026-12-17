@@ -1,5 +1,4 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { SelectionMark } from '../../../../shared/components/SelectionMark';
@@ -22,8 +21,7 @@ export function UploadProviderSheet({ visible, mode, selectedProviderId, provide
   const details = uploadTypeDetails[mode];
 
   return (
-    <BottomSheet visible={visible} title={details.chooserTitle} subtitle="Supported for this upload type." onClose={onClose}
-      footer={<ActionButton label="Close" variant="secondary" onPress={onClose} />}>
+    <BottomSheet visible={visible} title={details.chooserTitle} subtitle="Supported for this upload type." onClose={onClose}>
       <View style={styles.list}>
         {providers.map((provider) => {
           const selected = provider.id === selectedProviderId;

@@ -1,4 +1,3 @@
-import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
 import { SheetAction } from '../../../../shared/components/SheetAction';
@@ -31,8 +30,7 @@ export function SalaryActionSheet({ deleteError, deleting, hasRetainedPdf, onCan
   );
 
   return (
-    <BottomSheet visible={visible} title="Payslip actions" subtitle={subtitle} onClose={onCancel}
-      footer={<ActionButton label="Close" variant="secondary" onPress={onCancel} />}>
+    <BottomSheet visible={visible} title="Payslip actions" subtitle={subtitle} onClose={onCancel}>
       {onViewDocument ? <SheetAction icon="receipt" label="View payslip PDF" hint="Open the retained payslip document" onPress={onViewDocument} /> : null}
       <SheetAction icon="close" label="Delete payslip" hint="Permanently remove this import" onPress={onDelete} />
     </BottomSheet>

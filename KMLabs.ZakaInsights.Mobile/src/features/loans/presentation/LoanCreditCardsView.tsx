@@ -1,7 +1,6 @@
 import { ChartProgress } from '../../../shared/charts/ChartTrack';
 import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
-import { ActionButton } from '../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
@@ -60,8 +59,7 @@ export function LoanCreditCardsView({ client, onBack, onTab }: { client: LoansCl
         </View> : null}
       </LoadBoundary>
     </View>
-    {detail ? <BottomSheet visible title={card?.accountName || 'Credit card position'} onClose={() => setDetail(undefined)}
-      footer={<ActionButton label="Done" onPress={() => setDetail(undefined)} />}>
+    {detail ? <BottomSheet visible title={card?.accountName || 'Credit card position'} onClose={() => setDetail(undefined)}>
       {card ? <>
         <Fact label="Card" value={card.providerName + ' · ' + visibleCardSuffix(card.maskedAccountNumber)} />
         <Fact label="Amount owed" value={money.format(card.amountOwed)} />
@@ -72,8 +70,7 @@ export function LoanCreditCardsView({ client, onBack, onTab }: { client: LoansCl
         <FeedbackNotice title="From your most recent imported statement" tone="info" compact />
       </> : <FeedbackNotice title="This card position couldn’t be matched" />}
     </BottomSheet> : null}
-    {health && state.data ? <BottomSheet visible title="Credit health" purposeTone="info" onClose={() => setHealth(false)}
-      footer={<ActionButton label="Done" onPress={() => setHealth(false)} />}>
+    {health && state.data ? <BottomSheet visible title="Credit health" purposeTone="info" onClose={() => setHealth(false)}>
       <CreditHealth value={state.data.overallUtilizationPercent} />
       <Fact label="Healthy" value="Below 30%" />
       <Fact label="Watch" value="30% to 50%" />

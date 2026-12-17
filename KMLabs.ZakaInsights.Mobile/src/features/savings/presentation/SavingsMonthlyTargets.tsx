@@ -97,8 +97,7 @@ export function SavingsMonthlyTargets({ goal, client, refresh, onAllocate, linke
     {visibleTargets.length ? visibleTargets.map((target) => <SheetAction key={target.id} icon="budgets" label={target.name}
       hint={monthLabel(target.targetDate.slice(0, 7)) + ' · ' + money.format(target.savedAmount) + ' of ' + money.format(target.targetAmount)}
       onPress={() => setSelected(target)} />) : <FeedbackNotice title="No monthly targets" tone="info" />}
-    {selected ? <BottomSheet visible title={selected.name} subtitle={monthLabel(selected.targetDate.slice(0, 7))} onClose={() => setSelected(undefined)}
-      footer={<ActionButton label="Done" onPress={() => setSelected(undefined)} />}>
+    {selected ? <BottomSheet visible title={selected.name} subtitle={monthLabel(selected.targetDate.slice(0, 7))} onClose={() => setSelected(undefined)}>
       <Text style={[typography.body, { color: colors.text }]}>{money.format(selected.savedAmount)} saved of {money.format(selected.targetAmount)}</Text>
       {editable ? <>
         {onAllocate && goal.allocationBudget > 0 && selected.savedAmount < selected.targetAmount ? <SheetAction icon="wallet" label="Allocate to target"

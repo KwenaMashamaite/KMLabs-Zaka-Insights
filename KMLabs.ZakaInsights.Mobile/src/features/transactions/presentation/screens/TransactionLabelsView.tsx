@@ -104,8 +104,7 @@ export function TransactionLabelsView({ client, onBack }: { client: ITransaction
               description={`${[...label.providers].sort().join(', ')} · Read-only`} />)}
         </LoadBoundary>
       </View>
-      <BottomSheet visible={dialog?.kind === 'actions'} title={chosen?.name ?? 'Custom label'} onClose={close}
-        footer={<ActionButton label="Close" variant="secondary" onPress={close} />}>
+      <BottomSheet visible={dialog?.kind === 'actions'} title={chosen?.name ?? 'Custom label'} onClose={close}>
         {chosen ? <>
           <SheetAction icon="edit" label="Rename label" onPress={() => { setDraft(chosen.name); setDialog({ kind: 'rename', label: chosen }); }} />
           <SheetAction icon="close" label="Delete custom label" onPress={() => setDialog({ kind: 'delete', label: chosen })} />
