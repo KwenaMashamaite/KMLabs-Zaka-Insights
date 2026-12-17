@@ -23,7 +23,8 @@ test('finalized-period status stays on Budgets rather than the item overview', (
   const read = (file) => readFileSync(new URL('../src/features/budgets/presentation/' + file, import.meta.url), 'utf8');
   const main = read('BudgetsOverviewView.tsx');
   const item = read('BudgetItemDetailView.tsx');
-  assert.match(main, /model\.workspaceView === 'budgets' && budget\.isFinalized \? \([\s\S]*?<Pill compact label="Finalised"/);
+  assert.match(main, /onCreate=\{model\.workspaceView === 'budgets' \? addPeriod : undefined\}/);
+  assert.match(read('components/BudgetPeriodCard.tsx'), /onCreate && budget\.isFinalized \?[\s\S]*?<Pill compact icon="lock" label="Finalised"/);
   assert.doesNotMatch(item, /Finalized budget|Budget item changes are unavailable/);
   assert.match(item, /item\.isSystemGenerated \? \(\s*<FeedbackNotice title="Managed by ZakaInsights"/);
   assert.match(item, /action=\{model\.editable \? <ActionButton label="Actions"/);
