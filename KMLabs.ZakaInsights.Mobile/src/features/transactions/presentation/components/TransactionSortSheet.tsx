@@ -25,7 +25,6 @@ export function TransactionSortSheet({ sort, singleAccount, onClose, onConfirm }
     <BottomSheet visible title="Sort transactions" subtitle="Choose a field and direction." onClose={onClose}
       footer={
         <View style={styles.actions}>
-          <ActionButton label="Cancel" variant="secondary" onPress={onClose} style={styles.secondary} />
           <ActionButton label="Apply sort" disabled={pending.sortBy === 7 && !singleAccount}
             onPress={() => onConfirm(pending)} style={styles.primary} />
         </View>
@@ -44,7 +43,6 @@ export function TransactionSortSheet({ sort, singleAccount, onClose, onConfirm }
 
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: spacing.sm, paddingBottom: spacing.sm },
-  secondary: { flex: 1 },
   primary: { flex: 2 },
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
   field: { width: '48%' },

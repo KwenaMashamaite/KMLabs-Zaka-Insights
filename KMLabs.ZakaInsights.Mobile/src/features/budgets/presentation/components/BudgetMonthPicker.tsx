@@ -21,7 +21,6 @@ export function BudgetMonthPicker({ value, onCancel, onSelect }: BudgetMonthPick
   return (
     <BottomSheet visible title="Select a budget month" onClose={onCancel}
       footer={<SheetActionFooter>
-        <ActionButton label="Cancel" variant="secondary" onPress={onCancel} />
         <ActionButton label="Use month" onPress={() => onSelect(selected)} />
       </SheetActionFooter>}>
       <View style={styles.row}>

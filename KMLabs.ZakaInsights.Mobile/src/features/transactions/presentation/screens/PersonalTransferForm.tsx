@@ -9,8 +9,7 @@ import { SearchField } from '../../../../shared/components/SearchField';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
 import { SelectField } from '../../../../shared/components/SelectField';
 import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
-import { TransactionSheetAction } from '../components/TransactionSheetAction';
-import { SheetAction } from '../../../../shared/components/SheetAction';
+import { TransactionSheetSelection } from '../components/TransactionSheetSelection';
 import { TextField } from '../../../../shared/components/TextField';
 import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
@@ -164,13 +163,15 @@ export function PersonalTransferForm({ client, rule, onBack, onSaved }: Personal
       {picker ? <BottomSheet visible title={pickerTitle} onClose={() => setPicker(undefined)}>
         <SearchField placeholder="Search" value={search} onChangeText={setSearch} />
         {(picker === 'source' || picker === 'destination') ? visibleAccounts.map((account) => (
-          <SheetAction key={transferAccountKey(account)} label={accountLabel(account)} icon="bank" onPress={() => {
+          <SelectablePanel key={transferAccountKey(account)} label={accountLabel(account)}
+            selected={(picker === 'source' ? sourceKey : destinationKey) === transferAccountKey(account)} onPress={() => {
             if (picker === 'source') { setSource(transferAccountKey(account)); setDestination(''); }
             else setDestination(transferAccountKey(account));
             invalidateExamples(); setPicker(undefined);
           }} />
-        )) : visibleExamples.map((item) => <TransactionSheetAction transaction={item} key={item.id} label={item.description}
-          hint={item.category + ' · ' + formatDate(item.date)} onPress={() => {
+        )) : visibleExamples.map((item) => <TransactionSheetSelection transaction={item} key={item.id} label={item.description}
+          selected={(picker === 'out' ? outId : inId) === item.id}
+          description={item.category + ' · ' + formatDate(item.date)} onPress={() => {
             if (picker === 'out') setOut(item.id); else setIn(item.id);
             setPicker(undefined);
           }} />)}

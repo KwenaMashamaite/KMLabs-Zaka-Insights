@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { SelectField } from '../../../../shared/components/SelectField';
-import { SheetAction } from '../../../../shared/components/SheetAction';
+import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
 import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
 import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
@@ -61,9 +61,8 @@ export function TransactionLedgerSummaryView({ client, navigation, filter, summa
   const graphTitle = graphs.find(({ key }) => key === graph)?.label ?? '';
   const isCategory = graph === 'income' || graph === 'spending' || graph === 'fees';
   const potentiallyLine = graph === 'net' || graph === 'daily' || graph === 'balance';
-  const graphSelector = <BottomSheet visible={picker} title="Choose a graph" onClose={() => setPicker(false)}
-    footer={<ActionButton label="Close" variant="secondary" onPress={() => setPicker(false)} />}>
-    {graphs.map(({ key, label }) => <SheetAction key={key} icon="chart" label={label}
+  const graphSelector = <BottomSheet visible={picker} title="Choose a graph" onClose={() => setPicker(false)}>
+    {graphs.map(({ key, label }) => <SelectablePanel key={key} label={label} selected={graph === key}
       onPress={() => { setGraph(key); setPicker(false); }} />)}
   </BottomSheet>;
   const moneyOut = ledgerSummary(currentSummaries, 'out');

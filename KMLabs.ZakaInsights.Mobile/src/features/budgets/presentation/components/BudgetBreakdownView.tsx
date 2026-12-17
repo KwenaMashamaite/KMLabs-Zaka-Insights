@@ -86,7 +86,6 @@ export function BudgetBreakdownView({ budget, items, mode, chartType, onModeChan
       )}
       <BottomSheet visible={draft !== null} title="Choose a spend view" onClose={() => setDraft(null)}
         footer={<SheetActionFooter>
-          <ActionButton label="Cancel" variant="secondary" onPress={() => setDraft(null)} />
           <ActionButton label="Done" onPress={() => {
             if (draft !== null) onModeChange(draft);
             setDraft(null);

@@ -27,7 +27,6 @@ export function BudgetChoiceSheet<T extends string | number>({ labelFor, onClose
   return (
     <BottomSheet visible title={title} onClose={onClose}
       footer={<SheetActionFooter>
-        <ActionButton label="Cancel" variant="secondary" onPress={onClose} />
         <ActionButton label="Done" disabled={draft === null}
           onPress={() => { if (draft !== null) { onSelect(draft); onClose(); } }} />
       </SheetActionFooter>}>

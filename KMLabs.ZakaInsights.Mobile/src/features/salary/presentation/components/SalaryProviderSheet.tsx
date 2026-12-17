@@ -22,7 +22,6 @@ export function SalaryProviderSheet({ label, onClose, onSelect, providers, selec
   return (
     <BottomSheet visible title={label} onClose={onClose}
       footer={<SheetActionFooter>
-        <ActionButton label="Cancel" variant="secondary" onPress={onClose} />
         <ActionButton label="Done" disabled={!providers.includes(draft)}
           onPress={() => { onSelect(draft); onClose(); }} />
       </SheetActionFooter>}>

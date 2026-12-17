@@ -100,7 +100,6 @@ export function SalaryHistoryView({ client, onBack, workspaceTabs, filters, setF
         }} />
       {range && !calendar ? <BottomSheet visible title="Custom date range" onClose={() => setRange(null)}
         footer={<SheetActionFooter>
-          <ActionButton label="Cancel" variant="secondary" onPress={() => setRange(null)} />
           <ActionButton label="Apply dates" disabled={!!rangeError}
             onPress={() => { setFilters({ ...filters, ...range, period: 'custom' }); setRange(null); }} />
         </SheetActionFooter>}>

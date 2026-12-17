@@ -156,8 +156,7 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
         footer={<ActionButton label="Done" onPress={() => { setSort(draftSort); setDraftSort(undefined); }} />}>
         {sortOptions.map(({ label, key }) => <SelectablePanel key={key} label={label} selected={draftSort === key} onPress={() => setDraftSort(key)} />)}
       </BottomSheet> : null}
-      {selectedId != null ? <BottomSheet visible title={selected?.litres ? 'Fuel transaction' : 'Statement transaction'} subtitle={scope} onClose={() => setSelectedId(undefined)}
-        footer={<ActionButton label="Done" onPress={() => setSelectedId(undefined)} />}>
+      {selectedId != null ? <BottomSheet visible title={selected?.litres ? 'Fuel transaction' : 'Statement transaction'} subtitle={scope} onClose={() => setSelectedId(undefined)}>
         {selected ? fields([
           ['Description', selected.description], ['Merchant', selected.merchant], ['Town', selected.town], ['Oil company', selected.oilCompany],
           ['Date', selected.transactionDate.slice(0, 10)], ['Time', selected.transactionTime?.slice(0, 5)], ['Amount', money(selected.totalAmount)],

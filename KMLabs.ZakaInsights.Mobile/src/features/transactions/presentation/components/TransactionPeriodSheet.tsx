@@ -34,7 +34,6 @@ export function TransactionPeriodSheet({ filter, months, onClose, onConfirm }: T
     <BottomSheet visible title="Choose a period" subtitle="Select an imported month or a custom range." onClose={onClose}
       footer={
         <View style={styles.actions}>
-          <ActionButton label="Cancel" variant="secondary" onPress={onClose} style={styles.secondary} />
           <ActionButton label="Done" disabled={Boolean(error)} onPress={confirm} style={styles.primary} />
         </View>
       }>
@@ -56,7 +55,6 @@ export function TransactionPeriodSheet({ filter, months, onClose, onConfirm }: T
 
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: spacing.sm, paddingBottom: spacing.sm },
-  secondary: { flex: 1 },
   primary: { flex: 2 },
   customRange: { gap: spacing.sm },
   fields: { gap: spacing.md, paddingHorizontal: spacing.sm },

@@ -130,8 +130,7 @@ export function AccountsPortfolioView({ client, onBack, onAccount, onCombinedCre
         <SelectField label="Account type" value={draft.kind ?? 'All account types'} onPress={() => setPicker('kind')} />
         <ActionButton label="Reset filters" variant="secondary" onPress={() => setDraft(clear)} />
       </BottomSheet> : null}
-      {draft && picker ? <BottomSheet visible title={picker === 'provider' ? 'Choose a provider' : 'Choose an account type'} onClose={() => setPicker(undefined)}
-        footer={<ActionButton label="Done" onPress={() => setPicker(undefined)} />}>
+      {draft && picker ? <BottomSheet visible title={picker === 'provider' ? 'Choose a provider' : 'Choose an account type'} onClose={() => setPicker(undefined)}>
         {[null, ...(picker === 'provider' ? providers : types)].map((option) => <SelectablePanel key={option ?? 'all'}
           selected={draft[picker] === option} label={picker === 'provider' ? providerLabel(option) : option ?? 'All account types'}
           onPress={() => setDraft({ ...draft, [picker]: option })} />)}

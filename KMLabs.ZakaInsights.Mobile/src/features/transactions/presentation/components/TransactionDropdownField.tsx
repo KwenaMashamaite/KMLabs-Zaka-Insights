@@ -1,6 +1,5 @@
 import { ReactNode, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { SelectionMark } from '../../../../shared/components/SelectionMark';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
@@ -72,8 +71,7 @@ export function TransactionDropdownField({
         </View>
       )}
       <BottomSheet visible={isVisible} title={label} onClose={close}
-        subtitle={multiple ? selectedValues.length + ' selected' : undefined}
-        footer={multiple ? <ActionButton label="Done" onPress={close} /> : undefined}>
+        subtitle={multiple ? selectedValues.length + ' selected' : undefined}>
         {searchable ? (
           <View style={{ marginBottom: spacing.sm }}>
             <SearchField accessibilityLabel={searchPlaceholder} onChangeText={setSearch} placeholder={searchPlaceholder} value={search} />

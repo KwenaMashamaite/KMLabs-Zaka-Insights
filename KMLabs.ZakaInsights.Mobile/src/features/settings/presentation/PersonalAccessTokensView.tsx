@@ -179,8 +179,7 @@ export function PersonalAccessTokensView({ client, onBack }: { client: PersonalA
         </LoadBoundary>
       </>}
     </View>
-    {picker ? <BottomSheet visible title={picker === 'lifetime' ? 'Expiration' : 'Budget permissions'} onClose={() => setPicker(undefined)}
-      footer={<ActionButton label="Done" onPress={() => setPicker(undefined)} />}>
+    {picker ? <BottomSheet visible title={picker === 'lifetime' ? 'Expiration' : 'Budget permissions'} onClose={() => setPicker(undefined)}>
       {picker === 'lifetime' ? durations.map(({ label, value }) => <SelectablePanel key={label} label={label}
         selected={lifetime === value} onPress={() => { setLifetime(value); setPicker(undefined); }} />)
         : tokenScopes.map(({ key, label }) => <SelectablePanel key={key} label={label} selected={selected.has(key)} multiple onPress={() => {
@@ -195,8 +194,7 @@ export function PersonalAccessTokensView({ client, onBack }: { client: PersonalA
           : 'Integrations using this token will lose access immediately.'} tone="warning" />
       {actionFailure ? <ErrorNotice error={actionFailure} title="Couldn’t confirm the action" detail="Check the token list before trying again." /> : null}
     </ConfirmationSheet> : null}
-    {secret ? <BottomSheet visible title={didReplace ? 'Replacement token created' : 'Access token created'} onClose={clearSecret}
-      footer={<ActionButton label="Done" onPress={clearSecret} />}>
+    {secret ? <BottomSheet visible title={didReplace ? 'Replacement token created' : 'Access token created'} onClose={clearSecret}>
       <FeedbackNotice title="Copy this secret now" message="It won’t be shown again after you leave this screen." tone="info" />
       <Text style={[typography.caption, { color: colors.text }]}>{secret}</Text>
       <ActionButton label="Copy token" variant="secondary" onPress={() => {

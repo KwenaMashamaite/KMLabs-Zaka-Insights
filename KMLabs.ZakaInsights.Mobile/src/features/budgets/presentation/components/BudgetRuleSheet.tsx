@@ -51,7 +51,6 @@ export function BudgetRuleSheet({ model, onClose }: { model: BudgetItemFormViewM
     <BottomSheet visible title={stage === 'rule' ? (edit ? 'Edit matching rule' : 'Add matching rule') : titles[stage]}
       subtitle={stage === 'rule' ? 'Match imported transactions to this budget item.' : undefined} onClose={close}
       footer={<SheetActionFooter>
-        <ActionButton label="Cancel" variant="secondary" onPress={close} />
         {stage === 'rule' ? (
           <ActionButton label={edit ? 'Save rule' : 'Add rule'} disabled={!model.canAddRule}
             onPress={() => { if (model.addRule()) onClose(); }} />

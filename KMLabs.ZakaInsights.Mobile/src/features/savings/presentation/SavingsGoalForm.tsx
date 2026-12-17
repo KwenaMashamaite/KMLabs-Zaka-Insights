@@ -6,7 +6,7 @@ import { ConfirmationActions } from '../../../shared/components/ConfirmationActi
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SelectField } from '../../../shared/components/SelectField';
-import { SheetAction } from '../../../shared/components/SheetAction';
+import { SelectablePanel } from '../../../shared/components/SelectablePanel';
 import { TextField } from '../../../shared/components/TextField';
 import { FeedbackNotice, loadFailureCopy } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
@@ -102,10 +102,10 @@ export function SavingsGoalForm({ client, goal, accountKey, onBack, onSaved }: S
       </View>
       {picker ? <BottomSheet visible title={picker === 'account' ? 'Choose savings account' : picker === 'start' ? 'Choose start month' : 'Choose due month'}
         onClose={() => setPicker(undefined)}>
-        {picker === 'account' ? accounts.map((item) => <SheetAction key={savingsAccountKey(item)} label={savingsAccountLabel(item)}
-          hint={item.provider + ' · •••• ' + item.accountNumber.slice(-4)} icon="bank" onPress={() => { setSelectedKey(savingsAccountKey(item)); setPicker(undefined); }} />)
+        {picker === 'account' ? accounts.map((item) => <SelectablePanel key={savingsAccountKey(item)} label={savingsAccountLabel(item)} selected={selectedKey === savingsAccountKey(item)}
+          description={item.provider + ' · •••• ' + item.accountNumber.slice(-4)} onPress={() => { setSelectedKey(savingsAccountKey(item)); setPicker(undefined); }} />)
           : (picker === 'start' ? starts : months.filter((value) => value >= (draft.start || today.slice(0, 7)))).map((value) =>
-            <SheetAction key={value} icon="receipt" label={monthLabel(value)}
+            <SelectablePanel key={value} label={monthLabel(value)} selected={draft[picker] === value}
               onPress={() => { setDraft({ ...draft, [picker]: value }); setPicker(undefined); }} />)}
         {picker === 'start' && !starts.length ? <FeedbackNotice title="No available start month this year" tone="info" /> : null}
       </BottomSheet> : null}
