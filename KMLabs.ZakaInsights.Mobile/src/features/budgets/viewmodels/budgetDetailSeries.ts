@@ -1,4 +1,3 @@
-import type { TransactionFilterState } from '../../transactions/models/TransactionFilterState';
 import type { BudgetDailySpendPoint } from '../models/BudgetDailySpendPoint';
 import type { BudgetItemBreakdownEntry } from '../models/BudgetItemBreakdownEntry';
 import type { BudgetTransaction } from '../models/BudgetTransaction';
@@ -29,27 +28,4 @@ export function summarizeBudgetTransactions(transactions: BudgetTransaction[], g
   }
   const points: BudgetDailySpendPoint[] = [...daily].sort(([a], [b]) => a.localeCompare(b)).map(([date, amount]) => ({ date, amount }));
   return { points, breakdown: [...breakdown.values()].sort((a, b) => b.amount - a.amount), total, count };
-}
-
-export function budgetTransactionLedgerFilter(transaction: BudgetTransaction): TransactionFilterState | undefined {
-  const day = transaction.date.slice(0, 10);
-  if (!transaction.provider.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day))) return undefined;
-
-  // Budget transaction responses have no ledger ID. Search within their real account/day
-  // rather than claiming that a matching row is uniquely identified.
-  const account = transaction.accountNumber?.trim();
-  return {
-    providers: [transaction.provider],
-    accountNumbers: account ? [account] : [],
-    accountSelections: account ? [{ provider: transaction.provider, accountNumber: account }] : undefined,
-    month: day.slice(0, 7),
-    fromDate: day,
-    toDate: day,
-    description: transaction.description,
-    category: '',
-    flow: transaction.isMoneyIn ? 'MoneyIn' : 'MoneyOut',
-    minimumAmount: '',
-    maximumAmount: '',
-    sort: { sortBy: 1, direction: 2 },
-  };
 }

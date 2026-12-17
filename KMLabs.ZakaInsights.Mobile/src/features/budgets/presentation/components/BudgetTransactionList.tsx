@@ -1,34 +1,29 @@
-import { BankProviderIcon } from '../../../../shared/components/BankProviderIcon';
-import { bankProviderPresentation } from '../../../../shared/components/bankProviderPresentation';
-import { SheetAction } from '../../../../shared/components/SheetAction';
 import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
-import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { transactionAmountColor } from '../../../transactions/viewmodels/transactionLedgerPresentation';
+import { LedgerTransactionCard } from '../../../transactions/presentation/components/LedgerTransactionRow';
 import { BudgetTransaction } from '../../models/BudgetTransaction';
-import { formatCurrency, formatShortDate, transactionAmount } from '../../viewmodels/budgetFormatting';
 
 interface BudgetTransactionListProps {
   transactions: BudgetTransaction[];
-  onOpen: (transaction: BudgetTransaction) => void;
 }
 
-export function BudgetTransactionList({ transactions, onOpen }: BudgetTransactionListProps) {
-  const { colors } = useAppTheme();
+export function BudgetTransactionList({ transactions }: BudgetTransactionListProps) {
   if (!transactions.length) {
     return <FeedbackNotice title="No matching transactions" message="No transactions matched this item for the selected period." variant="panel" tone="info" />;
   }
   return (
     <>
-      {transactions.map((transaction, index) => (
-        <SheetAction key={`${transaction.provider}:${transaction.date}:${index}`} leading={<BankProviderIcon provider={transaction.provider} />}
-          label={transaction.description || 'Transaction'}
-          value={{
-            label: `${transaction.isMoneyIn ? '+' : '−'}${formatCurrency(transactionAmount(transaction.amount))}`,
-            color: transactionAmountColor(transaction.isMoneyIn ? 'in' : 'out', colors),
-          }}
-          hint={`${formatShortDate(transaction.date)} · ${bankProviderPresentation(transaction.provider).label} · ${transaction.category || 'Uncategorised'}`}
-          onPress={() => onOpen(transaction)} />
-      ))}
+      {transactions.map((transaction, index) => {
+        const sourceDescription = transaction.description || 'Transaction';
+        const name = transaction.name?.trim();
+        const date = transaction.date.slice(0, 10);
+        return (
+          <LedgerTransactionCard key={`${transaction.provider}:${transaction.date}:${index}`}
+            description={name || sourceDescription} originalDescription={name && name !== sourceDescription ? sourceDescription : undefined}
+            provider={transaction.provider} accountNumber={transaction.accountNumber} category={transaction.category || 'Uncategorised'}
+            date={/^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date)) ? date : undefined}
+            amount={Math.abs(transaction.amount)} direction={transaction.isMoneyIn ? 'in' : 'out'} />
+        );
+      })}
     </>
   );
 }

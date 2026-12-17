@@ -1,5 +1,5 @@
-import { Ref } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { Ref } from 'react';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { BankProviderIcon } from '../../../../shared/components/BankProviderIcon';
 import { bankProviderPresentation } from '../../../../shared/components/bankProviderPresentation';
 import { Panel } from '../../../../shared/components/Panel';
@@ -19,44 +19,78 @@ interface LedgerTransactionRowProps {
 }
 
 export function LedgerTransactionRow({ transaction, onPress, rowRef, showBalance = false, showDate = false }: LedgerTransactionRowProps) {
-  const { colors, themeMode } = useAppTheme();
+  const { themeMode } = useAppTheme();
   const { amount, direction } = ledgerAmount(transaction);
   const description = transaction.nameOverride || transaction.descriptionOverride || transaction.description;
   const category = transaction.categoryOverride || transaction.category || 'Uncategorised';
-  const metadata = [category, bankProviderPresentation(transaction.provider).label, ledgerAccountSuffix(transaction.accountNumber)].filter(Boolean).join(' · ');
-  const sign = amount ? direction === 'in' ? '+' : direction === 'out' ? '−' : '' : '';
   const match = transferMatchPresentation(transaction, themeMode);
   const flags = [
     transaction.isSplitParent ? 'Split' : transaction.parentTransactionId != null ? 'Split item' : '',
-    match?.label,
+    match?.label ?? '',
   ].filter(Boolean);
 
-  return (
-    <Panel style={[styles.panel, match?.style]}>
-      <Pressable ref={rowRef} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
-        <BankProviderIcon provider={transaction.provider} />
-        <View style={styles.copy}>
-          <View style={styles.titleRow}>
-            <Text style={[styles.title, { color: colors.text }]}>{description}</Text>
-            <Text style={[styles.amount, { color: transactionAmountColor(direction, colors) }]}>{sign}{formatMoney(amount)}</Text>
-          </View>
-          {transaction.nameOverride && transaction.nameOverride !== (transaction.descriptionOverride || transaction.description) ? (
-            <Text style={[typography.caption, { color: colors.muted }]}>
-              Description · {transaction.descriptionOverride || transaction.description}
-            </Text>
-          ) : null}
-          <Text style={[typography.caption, { color: colors.muted }]}>{metadata}</Text>
-          {showDate ? <Text style={[typography.caption, { color: colors.muted }]}>{ledgerDateLabel(transaction.date.slice(0, 10))}</Text> : null}
-          {showBalance && transaction.balance != null ? (
-            <Text style={[typography.caption, { color: colors.muted }]}>Balance · {formatMoney(transaction.balance)}</Text>
-          ) : null}
-          {flags.length ? (
-            <View style={styles.flags}>
-              {flags.map((flag) => <Text key={flag} style={[styles.flag, { color: colors.muted, backgroundColor: colors.surfaceRaised }]}>{flag}</Text>)}
-            </View>
-          ) : null}
+  const sourceDescription = transaction.descriptionOverride || transaction.description;
+
+  return <LedgerTransactionCard description={description} category={category} provider={transaction.provider}
+    accountNumber={transaction.accountNumber} amount={amount} direction={direction}
+    originalDescription={transaction.nameOverride && transaction.nameOverride !== sourceDescription ? sourceDescription : undefined}
+    date={showDate ? transaction.date : undefined} balance={showBalance ? transaction.balance : undefined}
+    flags={flags} emphasis={match?.style} rowRef={rowRef} onPress={onPress} />;
+}
+
+interface LedgerTransactionCardProps {
+  description: string;
+  category: string;
+  provider: string;
+  accountNumber?: string | null;
+  amount: number | null;
+  direction: 'in' | 'out' | 'unknown';
+  date?: string;
+  balance?: number | null;
+  originalDescription?: string;
+  flags?: string[];
+  emphasis?: StyleProp<ViewStyle>;
+  rowRef?: Ref<View>;
+  onPress?: () => void;
+}
+
+/** Shared transaction presentation. Without an action it is a read-only card, not a button. */
+export function LedgerTransactionCard({ description, category, provider, accountNumber, amount, direction, date, balance,
+  originalDescription, flags, emphasis, rowRef, onPress }: LedgerTransactionCardProps) {
+  const { colors } = useAppTheme();
+  const metadata = [category, bankProviderPresentation(provider).label, ledgerAccountSuffix(accountNumber ?? '')].filter(Boolean).join(' · ');
+  const sign = amount ? direction === 'in' ? '+' : direction === 'out' ? '−' : '' : '';
+  const content = (
+    <>
+      <BankProviderIcon provider={provider} />
+      <View style={styles.copy}>
+        <View style={styles.titleRow}>
+          <Text style={[styles.title, { color: colors.text }]}>{description}</Text>
+          <Text style={[styles.amount, { color: transactionAmountColor(direction, colors) }]}>{sign}{formatMoney(amount)}</Text>
         </View>
-      </Pressable>
+        {originalDescription !== undefined ? (
+          <Text style={[typography.caption, { color: colors.muted }]}>Description · {originalDescription}</Text>
+        ) : null}
+        <Text style={[typography.caption, { color: colors.muted }]}>{metadata}</Text>
+        {date ? <Text style={[typography.caption, { color: colors.muted }]}>{ledgerDateLabel(date.slice(0, 10))}</Text> : null}
+        {balance != null ? (
+          <Text style={[typography.caption, { color: colors.muted }]}>Balance · {formatMoney(balance)}</Text>
+        ) : null}
+        {flags?.length ? (
+          <View style={styles.flags}>
+            {flags.map((flag) => <Text key={flag} style={[styles.flag, { color: colors.muted, backgroundColor: colors.surfaceRaised }]}>{flag}</Text>)}
+          </View>
+        ) : null}
+      </View>
+    </>
+  );
+  return (
+    <Panel style={[styles.panel, emphasis]}>
+      {onPress ? (
+        <Pressable ref={rowRef} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
+          {content}
+        </Pressable>
+      ) : <View style={styles.main}>{content}</View>}
     </Panel>
   );
 }

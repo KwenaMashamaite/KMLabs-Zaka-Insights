@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { budgetTransactionGroup, budgetTransactionLedgerFilter, summarizeBudgetTransactions } from '../src/features/budgets/viewmodels/budgetDetailSeries.ts';
+import { budgetTransactionGroup, summarizeBudgetTransactions } from '../src/features/budgets/viewmodels/budgetDetailSeries.ts';
 
 const transactions = [
   { provider: 'Capitec', accountNumber: 'test-account', date: '2027-01-29T00:00:00Z', amount: -28, name: 'Supermarkets', description: 'Store A', category: 'Groceries', isMoneyIn: false },
@@ -21,17 +21,4 @@ test('daily composition filters the same matching transactions without modifying
   assert.deepEqual(summarizeBudgetTransactions(transactions, 'Refunds').points, [{ date: '2027-02-04', amount: 30 }]);
   assert.equal(summarizeBudgetTransactions(transactions, 'Missing group').count, 0);
   assert.equal(summarizeBudgetTransactions(transactions).count, 3);
-});
-
-test('the transaction link scopes the actual ledger search by provider, account, date, description and direction', () => {
-  const filter = budgetTransactionLedgerFilter(transactions[0]);
-  assert.deepEqual(filter.providers, ['Capitec']);
-  assert.deepEqual(filter.accountSelections, [{ provider: 'Capitec', accountNumber: 'test-account' }]);
-  assert.equal(filter.fromDate, '2027-01-29');
-  assert.equal(filter.toDate, '2027-01-29');
-  assert.equal(filter.month, '2027-01');
-  assert.equal(filter.description, 'Store A');
-  assert.equal(filter.flow, 'MoneyOut');
-  assert.equal(budgetTransactionLedgerFilter(transactions[2]).flow, 'MoneyIn');
-  assert.equal(budgetTransactionLedgerFilter({ ...transactions[0], date: 'unknown' }), undefined);
 });
