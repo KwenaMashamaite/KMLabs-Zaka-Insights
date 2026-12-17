@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { BottomSheet } from './BottomSheet';
-import { ConfirmationActions } from './ConfirmationActions';
+import { SheetConfirmationAction } from './ConfirmationActions';
 
 interface ConfirmationSheetProps {
   visible: boolean;
@@ -26,12 +26,11 @@ export function ConfirmationSheet({
       dismissible={!busy}
       eyebrow={eyebrow}
       footer={hideActionsWhenBusy && busy ? undefined : (
-        <ConfirmationActions
+        <SheetConfirmationAction
           busy={busy}
           confirmDisabled={confirmDisabled}
           confirmLabel={confirmLabel}
           danger={danger}
-          onCancel={onCancel}
           onConfirm={onConfirm}
         />
       )}

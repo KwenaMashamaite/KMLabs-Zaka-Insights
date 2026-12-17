@@ -4,7 +4,7 @@ import { settingsHelp } from './SettingsInformation';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
-import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
+import { SheetConfirmationAction } from '../../../shared/components/ConfirmationActions';
 import { SelectablePanel } from '../../../shared/components/SelectablePanel';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { spacing } from '../../../theme/layoutTokens';
@@ -52,7 +52,7 @@ export function AppTimeoutSettings({ onBack }: { onBack: () => void }) {
     </SettingRow>
     <SettingsNotice text={ready ? status : ''} />
     <BottomSheet visible={draft !== undefined} title="Choose inactivity timeout" dismissible={!saving} onClose={close}
-      footer={<ConfirmationActions confirmLabel="Save timeout" onCancel={close} onConfirm={() => { void save(); }}
+      footer={<SheetConfirmationAction confirmLabel="Save timeout" onConfirm={() => { void save(); }}
         busy={saving} confirmDisabled={draft === undefined} />}>
       <View style={styles.stack}>
         {inactivityTimeoutOptions.map(({ seconds: value, label }) => <SelectablePanel key={value} label={label}

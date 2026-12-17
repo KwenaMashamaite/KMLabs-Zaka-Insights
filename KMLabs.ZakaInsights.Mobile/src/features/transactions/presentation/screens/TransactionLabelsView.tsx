@@ -113,7 +113,6 @@ export function TransactionLabelsView({ client, onBack }: { client: ITransaction
       <BottomSheet visible={dialog?.kind === 'create' || dialog?.kind === 'rename'}
         title={editing ? 'Rename label' : 'New transaction label'} onClose={close} dismissible={!busy}
         footer={<SheetActionFooter>
-          <ActionButton label="Cancel" variant="secondary" onPress={close} disabled={busy} />
           <ActionButton label="Save label" onPress={() => { void mutate(); }} busy={busy} disabled={!!validation} />
         </SheetActionFooter>}>
         <View style={styles.stack}>

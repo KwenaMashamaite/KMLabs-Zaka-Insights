@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { CartesianChart } from '../../../shared/charts/CartesianChart';
 import { datePosition } from '../../../shared/charts/chartScale';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
-import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
+import { SheetConfirmationAction } from '../../../shared/components/ConfirmationActions';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
@@ -73,8 +73,8 @@ export function CreditUtilizationView({ client, account, onBack }: {
         </View> : null}
       </LoadBoundary>
       {draft !== undefined ? <BottomSheet visible title="Utilisation target" dismissible={!busy} onClose={() => { if (!flight.current) setDraft(undefined); }}
-        footer={<ConfirmationActions confirmLabel="Save target" confirmDisabled={value === undefined} busy={busy}
-          onCancel={() => setDraft(undefined)} onConfirm={() => void save()} />}>
+        footer={<SheetConfirmationAction confirmLabel="Save target" confirmDisabled={value === undefined} busy={busy}
+          onConfirm={() => void save()} />}>
         <TextField label="Target percentage" value={draft} keyboardType="decimal-pad" disabled={busy} onChangeText={setDraft}
           error={draft.trim() && value === undefined ? 'Enter a value greater than 0% and no more than 100%.' : undefined} />
         <FeedbackNotice title="Targets are not credit limits" message="Changing this target won’t change the bank’s credit limit." tone="info" />

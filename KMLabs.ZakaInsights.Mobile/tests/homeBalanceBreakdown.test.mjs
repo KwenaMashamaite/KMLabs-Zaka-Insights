@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import ts from 'typescript';
+
+const source = readFileSync(new URL('../src/features/home/presentation/HomeBalanceBreakdown.tsx', import.meta.url), 'utf8');
+const js = ts.transpileModule(source, { compilerOptions: {
+  module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
+} }).outputText;
+const jsx = (type, props) => ({ type, props });
+const testColors = { text: 'text', muted: 'muted', softBorder: 'divider', feedback: {
+  success: { surface: 'greenSurface', border: 'greenBorder', foreground: 'green' },
+  error: { surface: 'redSurface', border: 'redBorder', foreground: 'red' },
+  warning: { surface: 'goldSurface', border: 'goldBorder', foreground: 'gold' },
+} };
+const sample = { groups: [
+  { kind: 'transactional', total: 42, providers: [{ provider: 'Capitec', total: 42, reportedCount: 1, accountCount: 1 }] },
+  { kind: 'credit', total: -11, providers: [{ provider: 'Discovery', total: null, reportedCount: 0, accountCount: 1 }] },
+  { kind: 'savings', total: null, providers: [] },
+], mixedDates: true, missingCount: 1, unclassifiedCount: 1 };
+function harness({ width = 420, fontScale = 1 } = {}) {
+  let expanded = false;
+  const modules = {
+    'react/jsx-runtime': { jsx, jsxs: jsx },
+    'kmlabs.components.reactnative': { InformationHelp: 'InformationHelp' },
+    react: { useState: () => [expanded, (set) => { expanded = set(expanded); }] },
+    'react-native': { Pressable: 'Pressable', View: 'View', Text: 'Text',
+      useWindowDimensions: () => ({ width, fontScale }), StyleSheet: { create: (styles) => styles, hairlineWidth: 1 } },
+    '../../../shared/components/AppArtwork': { AppArtwork: 'AppArtwork' },
+    '../../../shared/components/BankProviderIcon': { BankProviderIcon: 'BankProviderIcon' },
+    '../../../shared/components/bankProviderPresentation': { bankProviderPresentation: (provider) => ({ label: provider }) },
+    '../../../shared/components/ControlIcon': { ControlIcon: 'ControlIcon' },
+    '../../../shared/interaction/SessionActivity': { useSessionInteraction: () => () => {} },
+    '../../../theme/AppThemeProvider': { useAppTheme: () => ({ colors: testColors }) },
+    '../../../theme/layoutTokens': { radius: {}, spacing: {}, typography: {} },
+    '../../transactions/viewmodels/transactionFormatting': { formatMoney: (n) => `R ${n}` },
+  };
+  const module = { exports: {} };
+  new Function('require', 'module', 'exports', js)((name) => {
+    assert.ok(name in modules, name);
+    return modules[name];
+  }, module, module.exports);
+  return (balance = sample) => module.exports.HomeBalanceBreakdown({ balance });
+}
+
+function* nodes(node) {
+  if (Array.isArray(node)) {
+    for (const item of node) yield* nodes(item);
+  } else if (node && typeof node === 'object') {
+    if (typeof node.type === 'function') yield* nodes(node.type(node.props));
+    else {
+      yield node;
+      yield* nodes(node.props?.children);
+    }
+  }
+}
+const pick = (root, type) => [...nodes(root)].filter((node) => node.type === type);
+const strings = (root) => pick(root, 'Text').flatMap((node) => node.props.children);
+
+test('breakdown starts collapsed, has separate help, and reveals all three data-driven category cards', () => {
+  const render = harness();
+  const closed = render();
+  assert.equal(pick(closed, 'InformationHelp').length, 1);
+  const toggle = pick(closed, 'Pressable')[0];
+  assert.equal(toggle.props.accessibilityState.expanded, false);
+  assert.equal(pick(closed, 'AppArtwork').length, 0);
+  toggle.props.onPress();
+  const open = render();
+  assert.equal(pick(open, 'Pressable')[0].props.accessibilityState.expanded, true);
+  assert.deepEqual(pick(open, 'AppArtwork').map((node) => node.props.name), ['wallet', 'creditCard', 'savings']);
+  assert.deepEqual(pick(open, 'BankProviderIcon').map((node) => node.props.provider), ['Capitec', 'Discovery']);
+  for (const text of ['Transactional', 'R 42', 'Credit', 'R -11', 'Savings', 'Unavailable', '0 of 1 reported',
+    'Statement dates differ across accounts.', '1 account is excluded from totals because a balance or statement date is missing.',
+    'Accounts without a recognized account type are not included in the breakdown.']) {
+    assert.ok(strings(open).includes(text), text);
+  }
+  pick(open, 'Pressable')[1].props.onPress();
+  assert.equal(pick(render(), 'AppArtwork').length, 0);
+});
+
+test('narrow layout uses smaller artwork and empty groups do not invent totals', () => {
+  const render = harness({ width: 340, fontScale: 1.6 });
+  pick(render(), 'Pressable')[0].props.onPress();
+  assert.deepEqual(pick(render(), 'AppArtwork').map((node) => node.props.size), [48, 48, 48]);
+  const empty = render({ groups: [], missingCount: 0, unclassifiedCount: 0, mixedDates: false });
+  assert.ok(strings(empty).includes('No accounts can be grouped yet.'));
+  assert.equal(pick(empty, 'AppArtwork').length, 0);
+});

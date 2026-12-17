@@ -3,7 +3,7 @@ import { ActionButton, SettingRow } from 'kmlabs.components.reactnative';
 import { useEffect, useRef, useState } from 'react';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { CalendarDatePicker } from '../../../shared/components/CalendarDatePicker';
-import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
+import { SheetConfirmationAction } from '../../../shared/components/ConfirmationActions';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
 import { SheetAction } from '../../../shared/components/SheetAction';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
@@ -123,8 +123,8 @@ export function ChatHistoryDeletionSettings({ client }: { client: FinancialChatC
     {stage === 'dates' ? <BottomSheet visible title="Delete saved chats by date"
       subtitle={`Dates match each chat’s latest activity in ${timeZone}. Both dates are included.`}
       onClose={() => setStage(undefined)}
-      footer={<ConfirmationActions confirmLabel="Review deletion" confirmDisabled={startDate > endDate}
-        onCancel={() => setStage(undefined)} onConfirm={() => setStage('confirm')} />}>
+      footer={<SheetConfirmationAction confirmLabel="Review deletion" confirmDisabled={startDate > endDate}
+        onConfirm={() => setStage('confirm')} />}>
       <SheetAction label="Start date" hint={startDate} icon="calendar" onPress={() => setStage('start')} />
       <SheetAction label="End date" hint={endDate} icon="calendar" onPress={() => setStage('end')} />
       {startDate > endDate ? <FeedbackNotice title="End date must be on or after the start date" tone="warning" /> : null}

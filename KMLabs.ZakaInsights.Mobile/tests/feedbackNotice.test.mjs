@@ -87,13 +87,16 @@ test('loan overview keeps its empty, error, and unavailable states without the r
   assert.match(credit, /<CreditCardFacts card=\{card\} \/>\s*<FeedbackNotice title="From your most recent imported statement" tone="info" compact/);
 });
 
-test('finalized budget restrictions and dialogs use shared notices without changing confirmation behavior', async () => {
+test('budget confirmation explains finalisation without repeating the warning as a status notice', async () => {
   const overview = await load('features/budgets/presentation/BudgetsOverviewView.tsx');
-  assert.match(overview, /<FeedbackNotice title="Budget finalized" message="Items are read-only\." tone="info" compact/);
+  assert.doesNotMatch(overview, /<FeedbackNotice title="Budget finalized"/);
+  assert.match(overview, /copy="Once finalized, budget items cannot be added, changed, or removed\."/);
   const period = await load('features/budgets/presentation/BudgetPeriodFormView.tsx');
-  assert.match(period, /!budget\.isFinalized \? <FeedbackNotice title="Budget period committed"/);
+  assert.doesNotMatch(period, /title="Budget period committed"/);
+  assert.match(period, /title="This period can’t be changed once saved"/);
   const confirmation = await load('shared/components/ConfirmationSheet.tsx');
   assert.match(confirmation, /dismissible=\{!busy\}/);
   assert.match(confirmation, /purposeTone=\{danger \? 'warning' : 'info'\}/);
-  assert.match(confirmation, /onCancel=\{onCancel\}[\s\S]*onConfirm=\{onConfirm\}/);
+  assert.match(confirmation, /onClose=\{onCancel\}/);
+  assert.match(confirmation, /onConfirm=\{onConfirm\}/);
 });

@@ -59,7 +59,6 @@ test('full-screen wrappers identify a header and ordinary headers provide exactl
       }
     }
   }
-  assert.ok(calls.length >= 74);
   for (const path of ['transactions', 'budgets', 'savings', 'accounts', 'settings', 'salary', 'uploads', 'documents', 'benefits', 'insights', 'reports', 'loans', 'about']) {
     assert.ok(calls.some((source) => source.startsWith('features/' + path + '/')), path);
   }

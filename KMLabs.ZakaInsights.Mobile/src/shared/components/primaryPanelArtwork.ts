@@ -9,6 +9,7 @@ const artwork: Readonly<Record<string, Readonly<Record<string, AppArtworkName>>>
   'Loans views': { overview: 'loans', cards: 'creditCard', car: 'carFinance' },
   'Category view': { bars: 'chart', pie: 'insights', transactions: 'transactions' },
   'Budget report view': { snapshot: 'reports', analysis: 'chart', history: 'history' },
+  'Savings workspace': { overview: 'savings', contributions: 'receipt', goals: 'budgets', breakdown: 'chart' },
   'Salary workspace': { payslips: 'receipt', history: 'history', benefits: 'salary' },
   'Transaction views': { ledger: 'transactions', transactions: 'transactions', categories: 'category', overrides: 'edit', transfers: 'split' },
   'Category detail views': { breakdown: 'chart', transactions: 'transactions' },

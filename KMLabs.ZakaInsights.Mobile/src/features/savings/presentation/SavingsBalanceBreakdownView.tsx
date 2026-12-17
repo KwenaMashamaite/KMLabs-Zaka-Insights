@@ -1,5 +1,7 @@
+import type { ReactNode } from 'react';
 import { ChartProgress } from '../../../shared/charts/ChartTrack';
 import { StyleSheet, Text, View } from 'react-native';
+import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
@@ -17,11 +19,13 @@ import { SavingsBalancePanel } from './SavingsBalancePanel';
 interface SavingsBalanceBreakdownViewProps {
   accountKey: string | null;
   accounts: ReturnType<typeof useSavingsAccounts>;
-  onBack: () => void;
+  onBack?: () => void;
+  workspaceTabs: ReactNode;
+  onChooseAccount: () => void;
   onOpenUploads: () => void;
 }
 
-export function SavingsBalanceBreakdownView({ accountKey, accounts: accountState, onBack, onOpenUploads }: SavingsBalanceBreakdownViewProps) {
+export function SavingsBalanceBreakdownView({ accountKey, accounts: accountState, workspaceTabs, onChooseAccount, onBack, onOpenUploads }: SavingsBalanceBreakdownViewProps) {
   const { colors } = useAppTheme();
   const { refresh, ...state } = accountState;
   const balances = savingsBalances(state.data ?? [], accountKey);
@@ -34,6 +38,7 @@ export function SavingsBalanceBreakdownView({ accountKey, accounts: accountState
       header={<ScreenHeader title="Balance breakdown" description="Compare how much each imported account contributes to your savings." subtitle={scope} onBack={onBack} />}
       refreshControl={refreshControl}
     >
+      {workspaceTabs}
       <LoadBoundary
         state={state}
         loadingLabel="Loading savings breakdown"
@@ -50,7 +55,7 @@ export function SavingsBalanceBreakdownView({ accountKey, accounts: accountState
             title="Account unavailable"
             message="This savings account is no longer available. Go back to choose another account."
             actionLabel="Go back"
-            onAction={onBack}
+            onAction={onChooseAccount}
           />
         ) : (
           <View style={styles.content}>
@@ -59,6 +64,7 @@ export function SavingsBalanceBreakdownView({ accountKey, accounts: accountState
             {balances.accounts.map(({ account, key, share }) => (
               <Panel key={key} style={styles.row}>
                 <View style={styles.rowHeading}>
+                  <BankProviderIcon provider={account.provider} />
                   <Text style={[styles.name, { color: colors.text }]}>{savingsAccountLabel(account)}</Text>
                   <Text style={[styles.amount, { color: colors.text }]}>{formatMoney(account.currentBalance)}</Text>
                 </View>

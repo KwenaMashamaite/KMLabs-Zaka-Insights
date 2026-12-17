@@ -111,5 +111,7 @@ test('cross-workspace record header and Android Back share the same action and r
   assert.match(chat, /screen: 'BudgetItemDetail', params: \{ budget: exact, budgetItem, returnTab: 'Chat' \}, initial: false/);
   const more = read('features/more/presentation/MoreNavigator.tsx');
   assert.match(more, /screen: 'Details', params: \{ transaction, returnTab: 'More' \}, initial: false/);
-  assert.match(more, /screen: 'ManagedBudgetItems', params: \{ budget, returnTab: 'More' \}, initial: false/);
+  assert.match(more, /screen: 'BudgetItemDetail', params: \{ budget, budgetItem: item, returnTab: 'More' \}, initial: false/);
+  assert.match(more, /screen: 'Overview',\s+params: \{ linkedBudgetKey: getBudgetKey\(budget\), linkedBudgetRequestId: \+\+budgetPeriodRequest.current \}, initial: false, pop: true/);
+  assert.doesNotMatch(read('features/budgets/presentation/BudgetNavigator.tsx'), /ManagedBudgetItems/);
 });

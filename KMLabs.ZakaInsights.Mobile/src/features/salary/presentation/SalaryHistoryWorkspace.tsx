@@ -33,10 +33,10 @@ export function SalaryHistoryWorkspace({ client, navigation, filters, setFilters
   </>;
 
   if (panel === 'annual') {
-    return <SalaryAnnualView client={client} provider={filters.provider} onBack={navigation.goBack} workspaceTabs={workspaceTabs}
+    return <SalaryAnnualView client={client} provider={filters.provider} workspaceTabs={workspaceTabs}
       onProviderChange={(provider) => setFilters({ ...filters, provider })} />;
   }
 
-  return <SalaryHistoryView client={client} filters={filters} setFilters={setFilters} onBack={navigation.goBack}
+  return <SalaryHistoryView client={client} filters={filters} setFilters={setFilters}
     workspaceTabs={workspaceTabs} mode={panel === 'increase' ? 'increase' : 'history'} />;
 }

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { ActionButton } from '../../../../shared/components/ActionButton';
-import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
+import { SheetConfirmationAction } from '../../../../shared/components/ConfirmationActions';
 import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
@@ -84,8 +84,8 @@ export function FutureOverrideDetailView({ client, navigation, rule }: FutureOve
         <BottomSheet visible title="Cancel this future rule?"
           subtitle={rule.description + ' · ' + rule.provider + '\nNew imports will no longer use this rule. Existing changes aren’t reverted.'}
           dismissible={!busy} onClose={keepRule}
-          footer={<ConfirmationActions busy={busy} danger cancelLabel="Keep it" confirmLabel="Cancel rule"
-            onCancel={keepRule} onConfirm={() => void confirm()} />}>
+          footer={<SheetConfirmationAction busy={busy} danger confirmLabel="Cancel rule"
+            onConfirm={() => void confirm()} />}>
           {error ? <FeedbackNotice title="Couldn’t cancel the future rule" message={loadFailureCopy(error, false)} /> : null}
         </BottomSheet>
       ) : null}

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
-import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
+import { SheetConfirmationAction } from '../../../shared/components/ConfirmationActions';
 import { ChartTrack, ChartTrackScale } from '../../../shared/charts/ChartTrack';
 import { Panel } from '../../../shared/components/Panel';
 import { SelectablePanel } from '../../../shared/components/SelectablePanel';
@@ -67,7 +67,7 @@ export function BudgetHealthAnalysis({ rows, currentPeriod, opening, canOpen, on
     {mode === 'analysis' && !matches.length ? <FeedbackNotice title="No budgets in this status" message="Choose another budget health status."
       tone="info" variant="panel" /> : null}
     {draft !== undefined ? <BottomSheet visible title="Choose budget health" onClose={() => setDraft(undefined)}
-      footer={<ConfirmationActions confirmLabel="Show results" onCancel={() => setDraft(undefined)} onConfirm={() => { setStatus(draft); setDraft(undefined); }} />}>
+      footer={<SheetConfirmationAction confirmLabel="Show results" onConfirm={() => { setStatus(draft); setDraft(undefined); }} />}>
       {budgetHealthStatuses.map(({ key, label }) => <SelectablePanel key={key} label={label} selected={draft === key} onPress={() => setDraft(key)} />)}
     </BottomSheet> : null}
     {item ? <BottomSheet visible title={item.name} subtitle="Budget item details" dismissible={opening === undefined}

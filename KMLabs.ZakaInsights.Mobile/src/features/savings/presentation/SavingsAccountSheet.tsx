@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
-import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
-import { SelectionMark } from '../../../shared/components/SelectionMark';
-import { Panel } from '../../../shared/components/Panel';
-import { useAppTheme } from '../../../theme/AppThemeProvider';
-import { spacing, typography } from '../../../theme/layoutTokens';
+import { SheetConfirmationAction } from '../../../shared/components/ConfirmationActions';
+import { spacing } from '../../../theme/layoutTokens';
 import type { SavingsAccount } from '../models/SavingsAccount';
 import { savingsAccountDetail, savingsAccountKey, savingsAccountLabel } from '../viewmodels/savingsBalances';
+
+import { SavingsAccountOption } from './SavingsAccountControls';
 
 interface SavingsAccountSheetProps {
   accounts: SavingsAccount[];
@@ -18,7 +17,6 @@ interface SavingsAccountSheetProps {
 }
 
 export function SavingsAccountSheet({ accounts, selectedKey, visible, onClose, onSelect }: SavingsAccountSheetProps) {
-  const { colors } = useAppTheme();
   const [pendingKey, setPendingKey] = useState<string | null>(selectedKey);
 
   useEffect(() => {
@@ -36,39 +34,22 @@ export function SavingsAccountSheet({ accounts, selectedKey, visible, onClose, o
     }
   }
 
-  function option(key: string | null, title: string, detail: string) {
-    const selected = pendingKey === key;
-    return (
-      <Pressable
-        key={key ?? 'all'}
-        accessibilityLabel={title + ', ' + detail}
-        accessibilityRole="radio"
-        accessibilityState={{ checked: selected }}
-        onPress={() => setPendingKey(key)}
-        style={({ pressed }) => pressed && styles.pressed}
-      >
-        <Panel variant={selected ? 'selected' : 'default'} style={styles.option}>
-          <View style={styles.copy}>
-            <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-            <Text style={[typography.caption, { color: colors.muted }]}>{detail}</Text>
-          </View>
-          <SelectionMark selected={selected} />
-        </Panel>
-      </Pressable>
-    );
-  }
-
   return (
     <BottomSheet
       visible={visible}
       title="Savings account"
       subtitle="Choose the account scope for this workspace"
       onClose={onClose}
-      footer={<ConfirmationActions confirmLabel="Done" onCancel={onClose} onConfirm={confirm} confirmDisabled={!valid} />}
+      footer={<SheetConfirmationAction confirmLabel="Done" onConfirm={confirm} confirmDisabled={!valid} />}
     >
       <View style={styles.options}>
-        {option(null, 'All savings accounts', 'Show balances for every account')}
-        {accounts.map((account) => option(savingsAccountKey(account), savingsAccountLabel(account), savingsAccountDetail(account)))}
+        <SavingsAccountOption title="All savings accounts" detail="Show balances for every account"
+          selected={pendingKey === null} onPress={() => setPendingKey(null)} />
+        {accounts.map((account) => {
+          const key = savingsAccountKey(account);
+          return <SavingsAccountOption key={key} account={account} title={savingsAccountLabel(account)}
+            detail={savingsAccountDetail(account)} selected={pendingKey === key} onPress={() => setPendingKey(key)} />;
+        })}
       </View>
     </BottomSheet>
   );
@@ -76,8 +57,4 @@ export function SavingsAccountSheet({ accounts, selectedKey, visible, onClose, o
 
 const styles = StyleSheet.create({
   options: { gap: spacing.xs },
-  option: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: 52, padding: spacing.md },
-  copy: { flex: 1, gap: spacing.xs, minWidth: 0 },
-  title: { ...typography.contentHeading },
-  pressed: { opacity: 0.78 },
 });

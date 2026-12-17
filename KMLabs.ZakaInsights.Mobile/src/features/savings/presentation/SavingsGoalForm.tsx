@@ -5,6 +5,7 @@ import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
+import { SavingsAccountTrigger, SavingsAccountOption } from './SavingsAccountControls';
 import { SelectField } from '../../../shared/components/SelectField';
 import { SelectablePanel } from '../../../shared/components/SelectablePanel';
 import { TextField } from '../../../shared/components/TextField';
@@ -87,7 +88,7 @@ export function SavingsGoalForm({ client, goal, accountKey, onBack, onSaved }: S
           emptyTitle={goal ? 'This goal is no longer available' : 'No eligible savings accounts'}
           emptyMessage="Check the eligible accounts and imported savings statements." onRetry={refresh}>
           <View style={styles.stack}>
-            <SelectField label="Savings account" value={account ? savingsAccountLabel(account) + ' · •••• ' + account.accountNumber.slice(-4) : 'Choose an eligible account'}
+            <SavingsAccountTrigger label="Savings account" account={account} value={account ? savingsAccountLabel(account) + ' · •••• ' + account.accountNumber.slice(-4) : 'Choose an eligible account'}
               disabled={!!goal || busy} onPress={() => setPicker('account')} />
             <TextField label="Goal name" value={draft.name} disabled={busy} onChangeText={(name) => setDraft({ ...draft, name })} />
             <TextField label="Goal amount (R)" value={draft.amount} disabled={busy} keyboardType="decimal-pad" onChangeText={(amount) => setDraft({ ...draft, amount })} />
@@ -102,8 +103,8 @@ export function SavingsGoalForm({ client, goal, accountKey, onBack, onSaved }: S
       </View>
       {picker ? <BottomSheet visible title={picker === 'account' ? 'Choose savings account' : picker === 'start' ? 'Choose start month' : 'Choose due month'}
         onClose={() => setPicker(undefined)}>
-        {picker === 'account' ? accounts.map((item) => <SelectablePanel key={savingsAccountKey(item)} label={savingsAccountLabel(item)} selected={selectedKey === savingsAccountKey(item)}
-          description={item.provider + ' · •••• ' + item.accountNumber.slice(-4)} onPress={() => { setSelectedKey(savingsAccountKey(item)); setPicker(undefined); }} />)
+        {picker === 'account' ? accounts.map((item) => <SavingsAccountOption key={savingsAccountKey(item)} account={item} title={savingsAccountLabel(item)} selected={selectedKey === savingsAccountKey(item)}
+          detail={item.provider + ' · •••• ' + item.accountNumber.slice(-4)} onPress={() => { setSelectedKey(savingsAccountKey(item)); setPicker(undefined); }} />)
           : (picker === 'start' ? starts : months.filter((value) => value >= (draft.start || today.slice(0, 7)))).map((value) =>
             <SelectablePanel key={value} label={monthLabel(value)} selected={draft[picker] === value}
               onPress={() => { setDraft({ ...draft, [picker]: value }); setPicker(undefined); }} />)}

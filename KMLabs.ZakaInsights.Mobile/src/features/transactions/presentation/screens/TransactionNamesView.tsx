@@ -3,7 +3,7 @@ import { usePreventRemove } from '@react-navigation/native';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
-import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
+import { SheetConfirmationAction } from '../../../../shared/components/ConfirmationActions';
 import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
 import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
@@ -116,7 +116,7 @@ export function TransactionNamesView({ client, onBack, originRouteKey }: Transac
       </View>
       {dialog?.kind === 'edit' ? (
         <BottomSheet visible title="Edit saved name" subtitle={dialog.rule.description} onClose={close} dismissible={!busy}
-          footer={<ConfirmationActions confirmLabel="Save name" busy={busy} confirmDisabled={!name.trim()} onCancel={close} onConfirm={() => void save()} />}>
+          footer={<SheetConfirmationAction confirmLabel="Save name" busy={busy} confirmDisabled={!name.trim()} onConfirm={() => void save()} />}>
           <TextField label="Transaction name" value={name} onChangeText={setName} disabled={busy} />
           <SelectablePanel multiple label="Apply to future transactions" selected={future}
             description="Continue naming future imports with this description." onPress={() => { if (!flight.current) setFuture(!future); }} />

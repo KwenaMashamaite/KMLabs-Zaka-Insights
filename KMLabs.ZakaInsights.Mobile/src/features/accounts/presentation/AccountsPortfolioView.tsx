@@ -5,7 +5,7 @@ import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
-import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
+import { SheetConfirmationAction } from '../../../shared/components/ConfirmationActions';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { Panel } from '../../../shared/components/Panel';
 import { ListActionRow } from '../../../shared/components/ListActionRow';
@@ -27,7 +27,7 @@ interface AccountsPortfolioViewProps {
   onCombinedCredit: () => void;
   removedAccount?: AccountIdentity;
   onDismissRemoval: () => void;
-  onBack: () => void;
+  onBack?: () => void;
   onAccount: (account: AccountIdentity) => void;
 }
 
@@ -124,7 +124,7 @@ export function AccountsPortfolioView({ client, onBack, onAccount, onCombinedCre
         </LoadBoundary>
       </View>
       {draft && !picker ? <BottomSheet visible title="Account filters" onClose={() => setDraft(undefined)}
-        footer={<ConfirmationActions confirmLabel="Apply filters" onCancel={() => setDraft(undefined)}
+        footer={<SheetConfirmationAction confirmLabel="Apply filters"
           onConfirm={() => { setFilters(draft); setDraft(undefined); }} />}>
         <SelectField label="Provider" value={providerLabel(draft.provider)} onPress={() => setPicker('provider')} />
         <SelectField label="Account type" value={draft.kind ?? 'All account types'} onPress={() => setPicker('kind')} />

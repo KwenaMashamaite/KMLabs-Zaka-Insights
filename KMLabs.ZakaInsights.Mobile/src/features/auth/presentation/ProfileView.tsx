@@ -6,7 +6,7 @@ import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
-import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
+import { SheetConfirmationAction } from '../../../shared/components/ConfirmationActions';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
@@ -27,7 +27,7 @@ import { useSignOutConfirmation } from './SignOutConfirmationProvider';
 
 interface ProfileViewProps {
   client: ProfileApiClient;
-  onBack: () => void;
+  onBack?: () => void;
   onAccountDeleted: () => Promise<void>;
   onProfileSaved: (profile: AuthProfile) => void;
 }
@@ -130,8 +130,8 @@ export function ProfileView({ client, onBack, onProfileSaved, onAccountDeleted }
         {deleteFailed ? <ErrorNotice error={deleteFailed} title="Couldn’t confirm deletion" detail="Check whether your account is still available before trying again." /> : null}
       </ConfirmationSheet>
       {draft && profile ? <BottomSheet visible title="Edit profile" subtitle="Your email address can’t be changed here."
-        dismissible={!busy} onClose={close} footer={<ConfirmationActions confirmLabel="Save profile" confirmDisabled={!profileUpdate(draft)}
-          busy={busy} onCancel={close} onConfirm={() => void save()} />}>
+        dismissible={!busy} onClose={close} footer={<SheetConfirmationAction confirmLabel="Save profile" confirmDisabled={!profileUpdate(draft)}
+          busy={busy} onConfirm={() => void save()} />}>
         <TextField label="Name" autoCapitalize="words" value={draft.name} disabled={busy} onChangeText={(name) => setDraft({ ...draft, name })} />
         <TextField label="Surname" autoCapitalize="words" value={draft.surname} disabled={busy} onChangeText={(surname) => setDraft({ ...draft, surname })} />
         <TextField label="Email address" value={profile.email} editable={false} />

@@ -1,11 +1,13 @@
 import { TransactionMatchPanel } from '../components/TransactionMatchPanel';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useRef } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { SettingRow } from 'kmlabs.components.reactnative';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
-import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
+import { Panel } from '../../../../shared/components/Panel';
+import { SelectionMark } from '../../../../shared/components/SelectionMark';
 import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
@@ -16,6 +18,7 @@ import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting'
 import { ledgerAccountSuffix, ledgerAmount, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 import { useChangeTransactionCategoryViewModel } from '../../viewmodels/useChangeTransactionCategoryViewModel';
 import { ProviderCategorySelector } from '../components/ProviderCategorySelector';
+import { toggleHelp } from '../../../settings/presentation/SettingsHelpFormats';
 import { useTransactionChanges } from '../TransactionChanges';
 
 interface ChangeTransactionCategoryViewProps {
@@ -25,12 +28,35 @@ interface ChangeTransactionCategoryViewProps {
   originRouteKey: string;
 }
 
+const categoryScopeChoices = {
+  existing: {
+    label: 'Matching existing transactions',
+    hint: 'Also change the category on matching transactions already imported.',
+    information: toggleHelp('matching existing transactions',
+      'Choose whether this change applies to matching transactions you’ve already imported.',
+      'Saving updates this transaction and any existing transactions that match it.',
+      'Other transactions already imported keep their current category.'),
+  },
+  future: {
+    label: 'Matching future transactions',
+    hint: 'Use this category for matching transactions in future imports.',
+    information: toggleHelp('matching future transactions',
+      'Choose whether to reuse this category when you import more transactions.',
+      'New matching transactions use this category when you import them.',
+      'New imports are categorised as usual. This change does not set a rule for future imports.'),
+  },
+};
+
 export function ChangeTransactionCategoryView({ client, navigation, transaction, originRouteKey }: ChangeTransactionCategoryViewProps) {
   const { colors } = useAppTheme();
   const viewModel = useChangeTransactionCategoryViewModel(client, transaction);
   const { publish } = useTransactionChanges();
   const saving = useRef(false);
   const name = transaction.nameOverride || transaction.descriptionOverride || transaction.description;
+  const originalDescription = transaction.originalDescription || transaction.description;
+  const normalizeDescription = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
+  const showOriginal = normalizeDescription(originalDescription) !== normalizeDescription(name);
+  const currentCategory = transaction.categoryOverride || transaction.category || 'Uncategorised';
   const amount = ledgerAmount(transaction);
   const signedAmount = amount.amount == null ? '—'
     : (amount.direction === 'in' ? '+' : amount.direction === 'out' ? '−' : '') + formatMoney(amount.amount);
@@ -81,18 +107,17 @@ export function ChangeTransactionCategoryView({ client, navigation, transaction,
         <Text style={[typography.caption, { color: colors.muted }]}>
           {[formatDate(transaction.date), transaction.provider, ledgerAccountSuffix(transaction.accountNumber)].filter(Boolean).join(' · ')}
         </Text>
-      </TransactionMatchPanel>
-      <View style={styles.group}>
-        {[
-          ['Original description', transaction.originalDescription || transaction.description],
-          ['Current category', transaction.categoryOverride || transaction.category || 'Uncategorised'],
-        ].map(([label, value]) => (
-          <View key={label} style={styles.detailRow}>
-            <Text style={[typography.caption, { color: colors.muted }]}>{label}</Text>
-            <Text style={[styles.detailValue, { color: colors.text }]}>{value}</Text>
+        {showOriginal ? (
+          <View style={[styles.descriptionRow, { borderColor: colors.softBorder }]}>
+            <Text style={[typography.caption, { color: colors.muted }]}>Original description</Text>
+            <Text style={[styles.detailValue, { color: colors.text }]}>{originalDescription}</Text>
           </View>
-        ))}
-      </View>
+        ) : null}
+        <View style={[styles.categoryRow, { borderColor: colors.softBorder }]}>
+          <Text style={[typography.caption, { color: colors.muted }]}>Current category</Text>
+          <Text style={[styles.detailValue, styles.categoryValue, { color: colors.text }]}>{currentCategory}</Text>
+        </View>
+      </TransactionMatchPanel>
       <View style={styles.group}>
         <ProviderCategorySelector
           category={viewModel.category}
@@ -113,16 +138,27 @@ export function ChangeTransactionCategoryView({ client, navigation, transaction,
             No categories are available for this provider.
           </Text>
         ) : null}
-        <SelectablePanel multiple label="Matching existing transactions"
-          description="Apply this category to matching transactions already imported."
-          selected={viewModel.applyToMatching} onPress={() => { if (!saving.current) viewModel.setApplyToMatching(!viewModel.applyToMatching); }} />
-        <SelectablePanel multiple label="Matching future transactions"
-          description="Use this category for matching future imports."
-          selected={viewModel.applyToFuture} onPress={() => { if (!saving.current) viewModel.setApplyToFuture(!viewModel.applyToFuture); }} />
+        <Panel style={styles.scopeOptions}>
+          <CategoryScopeChoice {...categoryScopeChoices.existing} selected={viewModel.applyToMatching} disabled={viewModel.isSaving}
+            onPress={() => { if (!saving.current) viewModel.setApplyToMatching(!viewModel.applyToMatching); }} />
+          <CategoryScopeChoice {...categoryScopeChoices.future} selected={viewModel.applyToFuture} disabled={viewModel.isSaving}
+            onPress={() => { if (!saving.current) viewModel.setApplyToFuture(!viewModel.applyToFuture); }} />
+        </Panel>
         {viewModel.saveFailure ? <FeedbackNotice title="Couldn’t save the category" message={loadFailureCopy(viewModel.saveFailure, false)} /> : null}
       </View>
     </Screen>
   );
+}
+
+function CategoryScopeChoice({ label, hint, information, selected, disabled, onPress }: {
+  label: string; hint: string; information: ReturnType<typeof toggleHelp>; selected: boolean; disabled: boolean; onPress: () => void;
+}) {
+  return <SettingRow label={label} hint={hint} information={information}>
+    <Pressable accessibilityLabel={label} accessibilityRole="checkbox" accessibilityState={{ checked: selected, disabled }}
+      disabled={disabled} onPress={onPress} style={styles.checkbox}>
+      <SelectionMark multiple selected={selected} />
+    </Pressable>
+  </SettingRow>;
 }
 
 const styles = StyleSheet.create({
@@ -131,6 +167,11 @@ const styles = StyleSheet.create({
   name: { ...typography.contentHeading, flexGrow: 1, flexShrink: 1 },
   amount: { ...typography.contentHeading },
   group: { gap: spacing.sm, marginTop: spacing.md },
-  detailRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm },
+  descriptionRow: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: spacing.xs, paddingTop: spacing.sm, gap: spacing.xs },
+  categoryRow: { alignItems: 'baseline', borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', flexWrap: 'wrap',
+    gap: spacing.sm, justifyContent: 'space-between', marginTop: spacing.xs, paddingTop: spacing.sm },
+  categoryValue: { textAlign: 'right' },
+  scopeOptions: { gap: spacing.sm },
+  checkbox: { alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 44 },
   detailValue: { ...typography.body, flexShrink: 1, fontWeight: '700' },
 });
