@@ -121,7 +121,7 @@ function ItemSummary({ item }: { item: BudgetItem }) {
   const under = item.isMinimumAmount && item.spentAmount < item.amount;
   const over = !item.isMinimumAmount && item.spentAmount > item.amount;
   const percent = item.amount > 0 ? item.spentAmount / item.amount * 100 : undefined;
-  const statusText = over ? 'Over this maximum' : under ? 'Below minimum target' : 'Remaining';
+  const statusText = over ? 'Over budget by' : under ? 'Under budget by' : 'Remaining budget';
   const difference = over ? item.spentAmount - item.amount : Math.max(0, item.amount - item.spentAmount);
 
   return (
@@ -131,20 +131,15 @@ function ItemSummary({ item }: { item: BudgetItem }) {
           <Stat label={item.isSystemGenerated ? 'Amount' : 'Spent'} value={formatCurrency(item.spentAmount)} />
           {item.isSystemGenerated ? <Stat label="Transactions" value={String(item.transactionCount)} /> : (
             <>
-              <Stat label={item.isMinimumAmount ? 'Minimum target' : 'Maximum target'} value={formatCurrency(item.amount)} />
+              <Stat label={item.isMinimumAmount ? 'Budget target' : 'Budget limit'} value={formatCurrency(item.amount)} />
               <Stat label={statusText} value={formatCurrency(difference)} warning={over || under} />
             </>
           )}
         </View>
         {!item.isSystemGenerated && percent !== undefined ? <ChartProgress percent={percent}
-          color={over ? colors.error : colors.positive} label={item.isMinimumAmount ? 'Progress toward minimum' : 'Maximum target used'}
+          color={over ? colors.error : colors.positive} label={item.isMinimumAmount ? 'Progress toward budget target' : 'Budget used'}
           valueText={percent.toLocaleString('en-ZA', { maximumFractionDigits: 1 }) + '%'} /> : null}
       </Panel>
-      {over && !item.isSystemGenerated ? (
-        <FeedbackNotice title="Over this maximum" message={`Spending is ${formatCurrency(difference)} above the item’s limit.`} tone="warning" compact />
-      ) : under && !item.isSystemGenerated ? (
-        <FeedbackNotice title="Below minimum target" message={`${formatCurrency(difference)} is still needed to reach the target.`} tone="warning" compact />
-      ) : null}
     </View>
   );
 }
