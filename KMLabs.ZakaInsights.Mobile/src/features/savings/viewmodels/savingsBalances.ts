@@ -28,3 +28,15 @@ export function savingsBalances(accounts: SavingsAccount[], selectedKey: string 
     })),
   };
 }
+
+/** Do not show a bank logo if a contribution cannot be linked to a single account. */
+export function savingsProviderFor(accounts: SavingsAccount[], number: string, name: string): string | undefined {
+  const normalize = (value: string) => value.trim().toLowerCase();
+  if (!normalize(number)) return undefined;
+  const numbers = accounts.filter((account) => normalize(account.accountNumber) === normalize(number));
+  if (numbers.length === 1) return numbers[0].provider;
+  const named = numbers.filter((account) => [account.accountName, account.displayName].some(
+    (value) => normalize(name) !== '' && normalize(value) === normalize(name),
+  ));
+  return named.length === 1 ? named[0].provider : undefined;
+}

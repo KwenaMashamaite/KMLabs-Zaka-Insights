@@ -9,7 +9,7 @@ import { SavingsMonthlyTargets } from './SavingsMonthlyTargets';
 import { usePreventRemove } from '@react-navigation/native';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
 import { canCloseSavingsGoal } from '../viewmodels/closeSavingsGoal';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { isEditableGoal } from '../viewmodels/savingsGoalDraft';
@@ -17,7 +17,7 @@ import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../shared/components/SearchField';
-import { SelectField } from '../../../shared/components/SelectField';
+import { SavingsAccountTrigger } from './SavingsAccountControls';
 import { SheetAction } from '../../../shared/components/SheetAction';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
@@ -34,11 +34,10 @@ import { SavingsAccountSheet } from './SavingsAccountSheet';
 const money = (amount: number) => `R${amount.toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const date = (value: string) => new Date(value).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
-export function SavingsGoalsView({ client, initialAccountKey, onOpen, onCreate, onBack }: {
-  client: ISavingsApiClient; initialAccountKey: string | null; onCreate: (key: string | null) => void; onOpen: (id: number, accountKey: string | null) => void; onBack: () => void;
+export function SavingsGoalsView({ client, accountKey, onAccountChange, workspaceTabs, onOpen, onCreate, onBack }: {
+  client: ISavingsApiClient; accountKey: string | null; onAccountChange: (key: string | null) => void; workspaceTabs: ReactNode; onCreate: (key: string | null) => void; onOpen: (id: number, accountKey: string | null) => void; onBack: () => void;
 }) {
   const { colors } = useAppTheme();
-  const [accountKey, setAccountKey] = useState(initialAccountKey);
   const [search, setSearch] = useState('');
   const [picker, setPicker] = useState(false);
   const load = useCallback(async (signal: AbortSignal) => {
@@ -54,8 +53,9 @@ export function SavingsGoalsView({ client, initialAccountKey, onOpen, onCreate, 
   return (
     <Screen header={<ScreenHeader title="Savings goals" description="Find goals and see how close you are to each target." eyebrow="Savings" onBack={onBack}
       titleAction={accounts.length ? <ActionButton label="Add goal" icon="plus" onPress={() => onCreate(accountKey)} /> : undefined} />} refreshControl={refreshControl}>
+      {workspaceTabs}
       <View style={styles.stack}>
-        <SelectField label="Account" value={account ? `${savingsAccountLabel(account)} · ${account.accountNumber.slice(-4)}`
+        <SavingsAccountTrigger account={account} value={account ? `${savingsAccountLabel(account)} · •••• ${account.accountNumber.slice(-4)}`
           : accountKey ? 'Selected account unavailable' : 'All savings accounts'}
           onPress={() => setPicker(true)} expanded={picker} disabled={!accounts.length} />
         <SearchField placeholder="Search savings goals" value={search} onChangeText={setSearch} />
@@ -73,7 +73,7 @@ export function SavingsGoalsView({ client, initialAccountKey, onOpen, onCreate, 
         </LoadBoundary>
         {accountKey && !account && state.data ? <Text style={[typography.body, { color: colors.muted }]}>Choose another account to change the scope.</Text> : null}
       </View>
-      <SavingsAccountSheet accounts={accounts} selectedKey={accountKey} visible={picker} onClose={() => setPicker(false)} onSelect={setAccountKey} />
+      <SavingsAccountSheet accounts={accounts} selectedKey={accountKey} visible={picker} onClose={() => setPicker(false)} onSelect={onAccountChange} />
     </Screen>
   );
 }
