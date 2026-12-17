@@ -65,7 +65,7 @@ test('full-screen wrappers identify a header and ordinary headers provide exactl
   }
 });
 
-test('Home keeps the name and icon above the shared heading, with a working profile action', () => {
+test('Home uses one prominent brand heading, retains its description and opens the profile', () => {
   const require = createRequire(import.meta.url);
   const packageRoot = dirname(require.resolve('kmlabs.components.reactnative'));
   const heading = readFileSync(join(packageRoot, 'shared/components/ScreenHeading.js'), 'utf8');
@@ -74,8 +74,8 @@ test('Home keeps the name and icon above the shared heading, with a working prof
   assert.match(heading, /accessibilityRole: "header"[^\n]*children: title/);
   assert.match(heading, /typography\.bodyLarge, \{ color: colors\.muted \}[^\n]*children: description/);
   assert.doesNotMatch(heading, /numberOfLines|ellipsizeMode/);
-  assert.equal((home.match(/<BrandLockup isHeading=\{false\} \/>/g) ?? []).length, 1);
-  assert.match(home, /<View style=\{styles\.brandRow\}>[\s\S]*<BrandLockup[\s\S]*onPress=\{onProfile\}[\s\S]*<ScreenHeading title="Home"/);
+  assert.equal((home.match(/<BrandLockup markSize=\{40\} nameVariant="prominent" \/>/g) ?? []).length, 1);
+  assert.match(home, /<View style=\{styles\.brandRow\}>[\s\S]*<BrandLockup[\s\S]*onPress=\{onProfile\}[\s\S]*typography\.bodyLarge/);
   const lockupHosts = files.filter((path) => markup(path).some(({ tag }) => tag === 'BrandLockup'));
   assert.deepEqual([...lockupHosts].sort(), [
     'features/auth/presentation/components/IntroHeader.tsx',
@@ -83,7 +83,14 @@ test('Home keeps the name and icon above the shared heading, with a working prof
     'features/home/presentation/HomeDashboardHeader.tsx',
   ]);
   assert.match(home, /onPress=\{onProfile\}/);
-  assert.match(home, /<ScreenHeading title="Home"/);
+  assert.doesNotMatch(home, /<ScreenHeading|>Home<|isHeading=\{false\}/);
+  assert.match(home, /Review your statement balances, cash flow and recent transactions\./);
+  const brand = read('shared/components/BrandLockup.tsx');
+  assert.match(brand, /isHeading = true/);
+  assert.match(brand, /nameVariant = 'default'/);
+  assert.match(brand, /nameVariant === 'prominent' && typography\.sectionTitle/);
+  assert.match(brand, /accessibilityRole=\{isHeading \? "header" : undefined\}/);
+  assert.match(brand, /<Image accessibilityElementsHidden/);
   assert.doesNotMatch(home, /good morning|hello,|welcome back/i);
   const auth = 'features/auth/presentation/';
   for (const file of ['screens/LoginView.tsx', 'screens/RegisterView.tsx', 'components/PasswordRecoveryHeader.tsx', 'components/VerificationHeader.tsx']) {

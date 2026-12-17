@@ -1,6 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BrandLockup } from '../../../shared/components/BrandLockup';
-import { ScreenHeading } from '../../../shared/components/ScreenHeading';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../theme/layoutTokens';
 import { homeProfileIdentity } from '../viewmodels/homeProfileIdentity';
@@ -17,14 +16,16 @@ export function HomeDashboardHeader({ name, surname, onProfile }: HomeDashboardH
   return (
     <View style={styles.header}>
       <View style={styles.brandRow}>
-        <BrandLockup isHeading={false} />
+        <BrandLockup markSize={40} nameVariant="prominent" />
         <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onProfile}
           style={({ pressed }) => [styles.profile, { borderColor: colors.border, backgroundColor: colors.surfaceRaised },
             pressed && styles.pressed]}>
           <Text style={[typography.compactLabel, { color: colors.text }]}>{initials || 'Profile'}</Text>
         </Pressable>
       </View>
-      <ScreenHeading title="Home" description="Review your statement balances, cash flow and recent transactions." />
+      <Text style={[typography.bodyLarge, { color: colors.muted }]}>
+        Review your statement balances, cash flow and recent transactions.
+      </Text>
     </View>
   );
 }
