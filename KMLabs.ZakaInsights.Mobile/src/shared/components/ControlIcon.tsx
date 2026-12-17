@@ -5,6 +5,7 @@ import { AppArtwork, type AppArtworkName } from './AppArtwork';
 const aliases = {
   "search": "search",
   "filter": "filter",
+  "sort": "list",
   "chevron-down": "chevronDown",
   "check": "check",
   "close": "close",
@@ -41,7 +42,7 @@ export type ControlIconName = keyof typeof aliases;
 
 // Direction, selection, status and close controls retain the shared glyphs.
 const illustrations: Partial<Record<ControlIconName, AppArtworkName>> = {
-  search: 'search', filter: 'filter', split: 'split', history: 'history', edit: 'edit',
+  search: 'search', filter: 'filter', sort: 'sort', split: 'split', history: 'history', edit: 'edit',
   category: 'category', refresh: 'refresh', inbox: 'inbox', mail: 'mail', lock: 'lock',
   upload: 'uploads', budgets: 'budgets', wallet: 'wallet', chart: 'chart', receipt: 'receipt',
   bank: 'accounts', chat: 'chat', microphone: 'microphone', calendar: 'calendar',
