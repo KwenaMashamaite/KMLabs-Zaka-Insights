@@ -20,7 +20,7 @@ export function ResetPasswordView({ colors, styles, themeMode }: AuthScreenProps
 
   if (viewModel.succeeded) {
     return (
-      <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
+      <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode}>
         <PasswordRecoveryHeader
           colors={colors}
           icon="check"
@@ -37,7 +37,7 @@ export function ResetPasswordView({ colors, styles, themeMode }: AuthScreenProps
   }
 
   return (
-    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
+    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode}>
       <PasswordRecoveryHeader
         colors={colors}
         icon="lock"

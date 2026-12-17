@@ -14,7 +14,7 @@ export function VerifySignInView({ colors, styles, themeMode, onAuthenticated }:
   const viewModel = useVerifySignInViewModel({ ...route.params, navigation, onAuthenticated });
 
   return (
-    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
+    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode}>
       <VerificationHeader
         colors={colors}
         title="Confirm it’s you"

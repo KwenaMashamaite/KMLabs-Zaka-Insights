@@ -76,18 +76,22 @@ test('notice copy is announced separately from its optional action and can wrap'
   assert.equal(dismiss.props.style.minWidth, 44);
 });
 
-test('loan overview scopes empty and populated data, with the qualification next to totals', async () => {
+test('loan overview keeps its empty, error, and unavailable states without the redundant notice', async () => {
   const overview = await load('features/loans/presentation/LoansView.tsx');
-  assert.match(overview, /Only supported loan categories are included\./);
-  assert.match(overview, /Total debt[\s\S]*?\{coverage\}[\s\S]*?Debt breakdown/);
-  assert.match(overview, /tab === 'overview' && state\.data\?\.categories\.length === 0 \? coverage/);
+  assert.doesNotMatch(overview, /Based on supported imported statements|Only supported loan categories are included/);
+  assert.match(overview, /empty=\{state\.data\?\.categories\.length === 0\}/);
+  assert.match(overview, /emptyActionLabel="Go to Uploads"/);
+  assert.match(overview, /failureTitle="Couldn’t load your overview"/);
+  assert.match(overview, /<FeedbackNotice title="Car finance isn’t available"/);
   const credit = await load('features/loans/presentation/LoanCreditCardsView.tsx');
-  assert.match(credit, /<Fact label="Data through" value=\{date\.format\(new Date\(card\.dataThrough\)\)\} \/>\s*<FeedbackNotice title="From your most recent imported statement" tone="info" compact/);
+  assert.match(credit, /<CreditCardFacts card=\{card\} \/>\s*<FeedbackNotice title="From your most recent imported statement" tone="info" compact/);
 });
 
 test('finalized budget restrictions and dialogs use shared notices without changing confirmation behavior', async () => {
-  const budget = await load('features/budgets/presentation/BudgetItemDetailView.tsx');
-  assert.match(budget, /<FeedbackNotice title="Finalized budget" message="Budget item changes are unavailable\." tone="info" compact/);
+  const overview = await load('features/budgets/presentation/BudgetsOverviewView.tsx');
+  assert.match(overview, /<FeedbackNotice title="Budget finalized" message="Items are read-only\." tone="info" compact/);
+  const period = await load('features/budgets/presentation/BudgetPeriodFormView.tsx');
+  assert.match(period, /!budget\.isFinalized \? <FeedbackNotice title="Budget period committed"/);
   const confirmation = await load('shared/components/ConfirmationSheet.tsx');
   assert.match(confirmation, /dismissible=\{!busy\}/);
   assert.match(confirmation, /purposeTone=\{danger \? 'warning' : 'info'\}/);

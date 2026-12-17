@@ -111,3 +111,9 @@ test('every More and Preferences row supplies a distinct description to the shar
   const view = readFileSync(new URL('../src/features/more/presentation/components/MoreMenu.tsx', import.meta.url), 'utf8');
   assert.match(view, /<DestinationRow[^>]*description=\{option\.description\}/);
 });
+
+test('only More navigation rows opt in to the main navigation label typography', () => {
+  const view = readFileSync(new URL('../src/features/more/presentation/components/MoreMenu.tsx', import.meta.url), 'utf8');
+  assert.match(view, /showPreferences \? morePreferencesOptions : moreWorkspaceOptions/);
+  assert.match(view, /<DestinationRow[^>]*compact[^>]*labelVariant=\{option\.kind === 'action' \? 'default' : 'navigation'\}/);
+});

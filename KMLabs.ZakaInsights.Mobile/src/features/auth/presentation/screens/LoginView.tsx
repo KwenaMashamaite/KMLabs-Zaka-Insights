@@ -1,3 +1,4 @@
+import { BackLink } from 'kmlabs.components.reactnative';
 import { ScreenHeading } from '../../../../shared/components/ScreenHeading';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -10,7 +11,6 @@ import { spacing, typography } from '../../../../theme/layoutTokens';
 import { AuthMessage } from '../components/AuthMessage';
 import { AuthScreenLayout } from '../components/AuthScreenLayout';
 import { BiometricSignInToggle } from '../components/BiometricSignInToggle';
-import { LoginHeader } from '../components/LoginHeader';
 import { PasswordVisibilityButton } from '../components/PasswordVisibilityButton';
 import { AuthenticatedScreenProps } from './AuthScreenProps';
 import { AuthStackNavigation } from '../../models/AuthNavigation';
@@ -56,9 +56,9 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated, signInNo
   }
 
   return (
-    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
-      <LoginHeader colors={colors} onBack={viewModel.goBack} />
+    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode}>
       <ScreenHeading title="Sign in" description="Sign in to access your imported records and plans." />
+      <BackLink label="Back" onPress={viewModel.goBack} />
       <View style={styles.form}>
         <AuthMessage message={signInNotice} styles={styles} type="notice" />
         <TextField

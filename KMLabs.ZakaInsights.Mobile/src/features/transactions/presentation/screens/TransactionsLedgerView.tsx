@@ -63,7 +63,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
   return (
     <Screen edges={['top', 'right', 'left']} backdrop="home" scroll={false} contentStyle={local.listFrame}
       header={
-        <ScreenHeader showBrand title="Transactions" description="Review and manage your imported transactions."
+        <ScreenHeader title="Transactions" description="Review and manage your imported transactions."
           subtitle={viewModel.state.data ? viewModel.visibleTransactions.length + ' entries · ' + formatTransactionPeriod(viewModel.filter) : formatTransactionPeriod(viewModel.filter)}
         />
       }>
@@ -102,7 +102,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
             }} />
             <ListActionRow>
               <ActionButton label="Filters" icon="filter" variant="secondary" onPress={() => navigation.navigate('Filters', { filter: viewModel.filter })} />
-              <ActionButton label="Sort" variant="secondary" disabled={!viewModel.state.data} onPress={() => setSortOpen(true)} />
+              <ActionButton label="Sort" icon="sort" variant="secondary" disabled={!viewModel.state.data} onPress={() => setSortOpen(true)} />
               <ActionButton label="Summary" icon="chart" variant="secondary" disabled={!viewModel.state.data}
                 onPress={() => navigation.navigate('Summary', { filter: viewModel.filter, summaries: viewModel.summaries, searchActive: searching })} />
               <ActionButton label="Transaction names" icon="edit" variant="secondary"

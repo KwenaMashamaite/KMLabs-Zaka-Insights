@@ -1,3 +1,4 @@
+import type { RecordReturnTab } from '../../../application/navigation/workspaceBack';
 import type { TransactionSplit } from './TransactionSplit';
 import type { PersonalTransferRule } from './PersonalTransferRule';
 import type { SystemTransferRule } from './SystemTransferRule';
@@ -8,7 +9,7 @@ export type TransactionStackParamList = {
   Ledger: { filter?: TransactionFilterState } | undefined;
   Filters: { filter: TransactionFilterState };
   Summary: { filter: TransactionFilterState; summaries: TransactionSummary[]; searchActive: boolean };
-  Details: { transaction: TransactionRecord };
+  Details: { transaction: TransactionRecord; returnTab?: RecordReturnTab };
   ChangeCategory: { transaction: TransactionRecord; originRouteKey: string };
   TransactionNames: { originRouteKey: string };
   EditName: { transaction: TransactionRecord; originRouteKey: string };

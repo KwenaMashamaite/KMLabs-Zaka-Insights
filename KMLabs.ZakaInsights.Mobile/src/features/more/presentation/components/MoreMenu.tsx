@@ -54,6 +54,7 @@ export function MoreMenu({ activeOption, onClose, onSelect, visible }: MoreMenuP
         </Pressable>
       ) : null}
       {options.map((option) => <DestinationRow key={option.id} compact label={option.label}
+        labelVariant={option.kind === 'action' ? 'default' : 'navigation'}
         description={option.description}
         selected={option.id === activeOption} unavailable={option.kind === 'unavailable'}
         selectedInk={colors.tabSelectedIcon} selectedSurface={colors.tabSelectedSurface}

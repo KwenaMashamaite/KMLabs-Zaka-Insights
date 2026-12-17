@@ -1,6 +1,7 @@
 import { TransactionMatchPanel } from '../components/TransactionMatchPanel';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useRef, useState } from 'react';
+import { useFocusedBack } from '../../../../shared/navigation/useFocusedBack';
 import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
@@ -63,10 +64,11 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
   }), [navigation]);
 
   function goBack() {
-    if (!inFlight.current) {
-      navigation.goBack();
-    }
+    if (inFlight.current) return;
+    if (currentLine && !direct) setEditing(null);
+    else navigation.goBack();
   }
+  useFocusedBack(currentLine && !direct ? goBack : undefined);
 
   async function finish(operation: () => Promise<boolean>) {
     if (inFlight.current) {
@@ -97,13 +99,7 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
     return <SplitLineEditor key={currentLine.key} parent={parent} parentAmount={viewModel.parentAmount} line={currentLine} lines={viewModel.children}
       direct={direct} options={viewModel.categoryOptions} busy={busy} failure={viewModel.writeFailure}
       lineFits={viewModel.changedLineFits} onOpenFullSplit={stageLine}
-      onCancel={() => {
-        if (direct) {
-          goBack();
-        } else if (!inFlight.current) {
-          setEditing(null);
-        }
-      }}
+      onCancel={goBack}
       onConfirm={(line) => {
         if (direct) {
           void finish(() => viewModel.saveLine(line));
@@ -117,7 +113,7 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
     <Screen
       refreshControl={!viewModel.draftChanged ? <RefreshControl refreshing={viewModel.isRefreshing}
         onRefresh={() => void viewModel.refresh()} /> : undefined}
-      header={<ScreenHeader eyebrow="Transactions" title={title} description={direct ? 'Adjust how this part of the transaction is recorded.' : record.isSplitParent ? 'Review or change how this transaction is divided.' : 'Divide one transaction into parts without changing its total.'} subtitle={meta} onBack={goBack} />}
+      header={<ScreenHeader eyebrow="Transactions" title={title} description={direct ? 'Adjust how this part of the transaction is recorded.' : record.isSplitParent ? 'Review or change how this transaction is divided.' : 'Divide one transaction into parts without changing its total.'} onBack={goBack} />}
       footer={parent ? (
         <View style={styles.footer}>
           <View style={styles.balance} accessibilityLiveRegion="polite">

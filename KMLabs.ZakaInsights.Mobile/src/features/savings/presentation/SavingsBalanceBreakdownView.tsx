@@ -26,7 +26,7 @@ export function SavingsBalanceBreakdownView({ accountKey, accounts: accountState
   const { refresh, ...state } = accountState;
   const balances = savingsBalances(state.data ?? [], accountKey);
   const selected = balances.accounts[0]?.account;
-  const scope = accountKey === null ? 'All savings accounts' : selected ? savingsAccountLabel(selected) : 'Selected account';
+  const scope = accountKey === null ? 'All savings accounts' : selected ? undefined : 'Selected account';
   const refreshControl = useLoadRefreshControl(state.activity, () => { void refresh(); });
 
   return (

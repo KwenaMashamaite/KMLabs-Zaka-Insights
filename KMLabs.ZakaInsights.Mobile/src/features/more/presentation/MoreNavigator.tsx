@@ -27,10 +27,10 @@ import { CreditUtilizationView } from '../../accounts/presentation/CreditUtiliza
 import { CreditUtilizationClient } from '../../accounts/services/CreditUtilizationClient';
 import { AccountsPortfolioView } from '../../accounts/presentation/AccountsPortfolioView';
 import { TransactionsApiClient } from '../../transactions/services/TransactionsApiClient';
-import { BudgetReportHistoryView } from '../../reports/presentation/BudgetReportHistoryView';
 import { BudgetReportSnapshotView } from '../../reports/presentation/BudgetReportSnapshotView';
 import { BudgetReportsClient } from '../../reports/services/BudgetReportsClient';
 import { BudgetsApiClient } from '../../budgets/services/BudgetsApiClient';
+import { FinancialChatClient } from '../../chat/services/FinancialChatClient';
 import { SettingsWorkspace } from '../../settings/presentation/SettingsWorkspace';
 import { SettingsReadClient } from '../../settings/services/SettingsReadClient';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -58,9 +58,9 @@ interface MoreNavigatorProps {
 export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: MoreNavigatorProps) {
   const [removedAccount, setRemovedAccount] = useState<AccountIdentity>();
   const [insightsScope, setInsightsScope] = useState<TransactionFilterState>();
-  const { settingsClient, reportsClient, budgetClient, accountsClient, profileClient, passwordClient, documentClient, documentPdfClient, budgetEmailClient, creditClient, accountDetailsClient, tokenClient, loansClient } = useMemo(() => {
+  const { settingsClient, chatClient, reportsClient, budgetClient, accountsClient, profileClient, passwordClient, documentClient, documentPdfClient, budgetEmailClient, creditClient, accountDetailsClient, tokenClient, loansClient } = useMemo(() => {
     const http = createAuthenticatedApiHttpClient(session.accessToken);
-    return { loansClient: new LoansClient(http), settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http), profileClient: new ProfileApiClient(http, session.profile.id), passwordClient: new UploadsApiClient(http), documentClient: new DocumentLibraryClient(http), documentPdfClient: new DocumentPdfClient(http), budgetEmailClient: new BudgetReportEmailClient(http), tokenClient: new PersonalAccessTokenClient(http), accountDetailsClient: new AccountDetailsClient(http), creditClient: new CreditUtilizationClient(http) };
+    return { loansClient: new LoansClient(http), settingsClient: new SettingsReadClient(http), chatClient: new FinancialChatClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http), profileClient: new ProfileApiClient(http, session.profile.id), passwordClient: new UploadsApiClient(http), documentClient: new DocumentLibraryClient(http), documentPdfClient: new DocumentPdfClient(http), budgetEmailClient: new BudgetReportEmailClient(http), tokenClient: new PersonalAccessTokenClient(http), accountDetailsClient: new AccountDetailsClient(http), creditClient: new CreditUtilizationClient(http) };
   }, [session.accessToken, session.profile.id]);
   const reducedMotion = useReducedMotion();
   return (
@@ -102,29 +102,23 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
         accounts={accountsClient} pdf={documentPdfClient} passwordClient={passwordClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="CreditUtilization">{({ navigation, route }) => <CreditUtilizationView client={creditClient}
         account={route.params} onBack={navigation.goBack} />}</Stack.Screen>
-      <Stack.Screen name="BudgetReportHistory">{({ navigation }) => {
-        const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
-        return <BudgetReportHistoryView client={reportsClient} budgets={budgetClient} onBack={navigation.goBack}
-          onOpen={(budget) => tabs?.navigate('Budgets', { screen: 'ManagedBudgetItems', params: { budget }, initial: false })} />;
-      }}</Stack.Screen>
       <Stack.Screen name="Reports">{({ navigation }) => {
         const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
         return <BudgetReportSnapshotView client={reportsClient} budgets={budgetClient} onBack={navigation.goBack}
-          onHistory={() => navigation.navigate('BudgetReportHistory')}
           onOpenBudget={(budget, item) => {
-            if (item) tabs?.navigate('Budgets', { screen: 'BudgetItemDetail', params: { budget, budgetItem: item }, initial: false });
-            else tabs?.navigate('Budgets', { screen: 'ManagedBudgetItems', params: { budget }, initial: false });
+            if (item) tabs?.navigate('Budgets', { screen: 'BudgetItemDetail', params: { budget, budgetItem: item, returnTab: 'More' }, initial: false });
+            else tabs?.navigate('Budgets', { screen: 'ManagedBudgetItems', params: { budget, returnTab: 'More' }, initial: false });
           }} />;
       }}</Stack.Screen>
-      <Stack.Screen name="Settings">{({ navigation }) => <SettingsWorkspace client={settingsClient} passwordClient={passwordClient} tokenClient={tokenClient} onBack={navigation.goBack} />}</Stack.Screen>
+      <Stack.Screen name="Settings">{({ navigation }) => <SettingsWorkspace client={settingsClient} chatClient={chatClient} passwordClient={passwordClient} tokenClient={tokenClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="SettingsSection">{({ navigation, route }) => <SettingsWorkspace
-        client={settingsClient} passwordClient={passwordClient} tokenClient={tokenClient} onBack={navigation.goBack}
+        client={settingsClient} chatClient={chatClient} passwordClient={passwordClient} tokenClient={tokenClient} onBack={navigation.goBack}
         initialSelection={settingsPanelFor({ type: 'section', id: route.params.id })} />}</Stack.Screen>
       <Stack.Screen name="PersonalAccessTokens">{({ navigation }) => <SettingsWorkspace
-        client={settingsClient} passwordClient={passwordClient} tokenClient={tokenClient} onBack={navigation.goBack}
+        client={settingsClient} chatClient={chatClient} passwordClient={passwordClient} tokenClient={tokenClient} onBack={navigation.goBack}
         initialSelection={settingsPanelFor({ type: 'tokens' })} />}</Stack.Screen>
       <Stack.Screen name="SettingsEditor">{({ navigation, route }) => <SettingsWorkspace
-        client={settingsClient} passwordClient={passwordClient} tokenClient={tokenClient} onBack={navigation.goBack}
+        client={settingsClient} chatClient={chatClient} passwordClient={passwordClient} tokenClient={tokenClient} onBack={navigation.goBack}
         initialSelection={settingsPanelFor({ type: 'editor', id: route.params.id })} />}</Stack.Screen>
       <Stack.Screen name="InsightsBreakdown">{({ navigation, route }) => {
         const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
@@ -133,7 +127,7 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
           onFilters={() => navigation.navigate('InsightsScope', { filter })}
           onCategory={(category) => navigation.push('InsightsBreakdown', { filter, category })}
           onSettings={() => tabs?.navigate('Transactions', { screen: 'TransactionCategories', params: { month: filter.month }, initial: false })}
-          onRecord={(transaction) => tabs?.navigate('Transactions', { screen: 'Details', params: { transaction }, initial: false })} />;
+          onRecord={(transaction) => tabs?.navigate('Transactions', { screen: 'Details', params: { transaction, returnTab: 'More' }, initial: false })} />;
       }}</Stack.Screen>
       <Stack.Screen name="InsightsScope">{({ navigation, route }) => (
         <TransactionScopeView client={accountsClient} filter={route.params.filter} title="Financial filters" eyebrow="Insights"

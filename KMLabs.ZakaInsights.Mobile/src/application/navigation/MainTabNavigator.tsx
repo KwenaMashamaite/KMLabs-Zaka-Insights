@@ -6,6 +6,7 @@ import { HomeView } from '../../features/home';
 import { navigateToHomeQuickAction } from '../../features/home/navigation/homeQuickActions';
 import { MoreNavigator } from '../../features/more/presentation/MoreNavigator';
 import { useMoreMenuViewModel } from '../../features/more/viewmodels/useMoreMenuViewModel';
+import { ChatHistoryChangesProvider } from '../../features/chat/presentation/ChatHistoryChangesProvider';
 import { ChatNavigator } from '../../features/chat/presentation/ChatNavigator';
 import { TransactionsNavigator } from '../../features/transactions/presentation/TransactionsNavigator';
 import { MainTabBar } from './MainTabBar';
@@ -23,7 +24,9 @@ interface MainTabNavigatorProps {
 export function MainTabNavigator({ onSignOut, session, onProfileSaved, onAccountDeleted }: MainTabNavigatorProps) {
   return (
     <SignOutConfirmationProvider onSignOut={onSignOut}>
-      <MainTabs session={session} onProfileSaved={onProfileSaved} onAccountDeleted={onAccountDeleted} />
+      <ChatHistoryChangesProvider key={session.profile.id}>
+        <MainTabs session={session} onProfileSaved={onProfileSaved} onAccountDeleted={onAccountDeleted} />
+      </ChatHistoryChangesProvider>
     </SignOutConfirmationProvider>
   );
 }

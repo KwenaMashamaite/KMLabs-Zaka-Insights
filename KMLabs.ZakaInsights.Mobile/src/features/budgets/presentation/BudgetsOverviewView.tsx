@@ -60,7 +60,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
 
   return (
     <Screen edges={['top', 'left', 'right']} refreshControl={refreshControl}
-      header={<ScreenHeader title="Budgets" showBrand description="Plan your spending and compare it with actual transactions."
+      header={<ScreenHeader title="Budgets" description="Plan your spending and compare it with actual transactions."
         titleAction={<ActionButton label="New period" icon="calendar" variant="secondary" disabled={!state.data} onPress={addPeriod} />} />}>
       <BudgetWorkspaceTabs active={model.workspaceView} onChange={model.setWorkspaceView} />
       <LoadBoundary state={state} loadingLabel="Loading budget period" failureTitle="Couldn’t load budgets"

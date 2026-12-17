@@ -11,8 +11,12 @@ export interface SemanticSurfaceColors {
 
 export interface AppColors {
   background: string;
+  /** Content fills. Dark-mode fills let a little of the backdrop show through. */
   surface: string;
   surfaceRaised: string;
+  /** Opaque fills for navigation, sheets and other content that covers the backdrop. */
+  solidSurface: string;
+  solidSurfaceRaised: string;
   text: string;
   muted: string;
   quiet: string;
@@ -35,8 +39,10 @@ export interface AppColors {
 
 const darkColors: AppColors = {
   background: '#090909',
-  surface: '#131313',
-  surfaceRaised: '#1a1a1a',
+  surface: 'rgba(19, 19, 19, 0.82)',
+  surfaceRaised: 'rgba(26, 26, 26, 0.86)',
+  solidSurface: '#131313',
+  solidSurfaceRaised: '#1a1a1a',
   text: '#ffffff',
   muted: '#a9a9a5',
   quiet: '#777773',
@@ -66,6 +72,8 @@ const lightColors: AppColors = {
   background: '#f6f7f8',
   surface: '#ffffff',
   surfaceRaised: '#eef0f2',
+  solidSurface: '#ffffff',
+  solidSurfaceRaised: '#eef0f2',
   text: '#111315',
   muted: '#5f6368',
   quiet: '#7b8188',

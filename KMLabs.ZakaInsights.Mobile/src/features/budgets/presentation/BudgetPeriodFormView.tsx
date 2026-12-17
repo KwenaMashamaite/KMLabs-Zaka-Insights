@@ -62,8 +62,8 @@ export function BudgetPeriodFormView({ budget, budgets, client, navigation }: Bu
       <Screen header={<ScreenHeader title="Budget period" description="Review the committed dates and planned amount." eyebrow="Budgets" subtitle={formatLongMonth(budget.month)} onBack={navigation.goBack} />}>
         <View style={styles.stack}>
           <PeriodSummary amount={budget.amount} payDay={budget.payDay} />
-          <FeedbackNotice title={budget.isFinalized ? 'Budget finalized' : 'Budget period committed'}
-            message="This period’s amount and dates can’t be edited." tone="info" />
+          {!budget.isFinalized ? <FeedbackNotice title="Budget period committed"
+            message="This period’s amount and dates can’t be edited." tone="info" /> : null}
           <Panel>
             <Text style={[typography.contentHeading, { color: colors.text }]}>Current dates</Text>
             <Text style={[typography.body, { color: colors.muted }]}>{formatDate(budget.periodStartDate)} – {formatDate(budget.periodEndDate)}</Text>
@@ -93,7 +93,7 @@ export function BudgetPeriodFormView({ budget, budgets, client, navigation }: Bu
   return (
     <Screen header={<ScreenHeader title={budget ? 'Edit budget period' : 'New budget period'} eyebrow="Budgets"
       description={budget ? 'Update the dates and planned amount for this period.' : 'Choose the dates and amount to plan for.'}
-      subtitle={formatLongMonth(model.fromMonth)} onBack={isSaving ? undefined : navigation.goBack} />}
+      onBack={isSaving ? undefined : navigation.goBack} />}
       refreshControl={budget ? undefined : refreshControl}
       footer={<SheetActionFooter>
         <ActionButton label="Cancel" variant="secondary" disabled={isSaving} onPress={navigation.goBack} />
