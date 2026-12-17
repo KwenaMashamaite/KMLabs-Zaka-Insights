@@ -1,6 +1,4 @@
-import { SheetActionFooter } from '../../../../shared/components/SheetActionFooter';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { SelectionMark } from '../../../../shared/components/SelectionMark';
@@ -12,19 +10,16 @@ import { getBudgetKey } from '../../viewmodels/useBudgetsOverviewViewModel';
 
 interface BudgetPeriodSheetProps {
   budgets: Budget[];
-  onAdd: () => void;
   onClose: () => void;
   onSelect: (value: string) => void;
   selected: string;
   visible: boolean;
 }
 
-export function BudgetPeriodSheet({ budgets, onAdd, onClose, onSelect, selected, visible }: BudgetPeriodSheetProps) {
+export function BudgetPeriodSheet({ budgets, onClose, onSelect, selected, visible }: BudgetPeriodSheetProps) {
   const { colors } = useAppTheme();
   return (
-    <BottomSheet visible={visible} title="Choose budget period" subtitle="Periods are determined by your configured pay day." onClose={onClose}
-      footer={<SheetActionFooter><ActionButton label="Close" variant="secondary" onPress={onClose} />
-        <ActionButton label="New budget period" onPress={onAdd} /></SheetActionFooter>}>
+    <BottomSheet visible={visible} title="Choose budget period" subtitle="Periods are determined by your configured pay day." onClose={onClose}>
       <View style={styles.list}>
         {budgets.map((budget) => {
           const key = getBudgetKey(budget);
