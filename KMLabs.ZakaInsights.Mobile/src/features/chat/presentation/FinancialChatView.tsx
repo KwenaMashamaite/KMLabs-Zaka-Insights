@@ -8,6 +8,7 @@ import { ChatIconButton } from './ChatIconButton';
 import { ChatDictationOverlay } from './ChatDictationOverlay';
 import { appendChatDictation, planChatDictation } from '../models/chatDictation';
 import { SavedConversationsView } from './SavedConversationsView';
+import { useChatHistoryChanges } from './ChatHistoryChangesProvider';
 import { savedTranscriptTurns } from '../viewmodels/savedFinancialChat';
 import type { SavedFinancialChat } from '../models/SavedFinancialChat';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
@@ -38,6 +39,7 @@ import { resolveFinancialChatOpening } from '../viewmodels/resolveFinancialChatO
 export function FinancialChatView({ client, onRelated, onOpenRecord }: { client: FinancialChatClient; onRelated: (destination: FinancialDestination) => void;
   onOpenRecord?: (destination: FinancialChatRecordDestination) => Promise<boolean> }) {
   const { colors } = useAppTheme();
+  const changes = useChatHistoryChanges();
   const [showActivity, setShowActivity] = useState(false);
   const [assistantName, setAssistantName] = useState(financialChatProductName);
 
@@ -104,6 +106,42 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
   const [openingError, setOpeningError] = useState(false);
   const [activeSaved, setActiveSaved] = useState<{ id: string; title: string }>();
   const [newChat, setNewChat] = useState(false);
+  const [checkingDeletedChats, setCheckingDeletedChats] = useState(false);
+  const [deletedChatsCheckFailed, setDeletedChatsCheckFailed] = useState(false);
+  const [deletedChatsRetry, setDeletedChatsRetry] = useState(0);
+  const discardDeleted = useCallback((removed: ReadonlySet<string>) => {
+    const id = conversation.activeSessionId();
+    setActiveSaved((active) => active && removed.has(active.id) ? undefined : active);
+    if (id && removed.has(id)) {
+      ++openingIntent.current;
+      conversation.newChat();
+    }
+  }, [conversation]);
+  useEffect(() => changes.subscribe(discardDeleted), [changes, discardDeleted]);
+  useFocusEffect(useCallback(() => {
+    if (!changes.needsReconciliation()) {
+      setCheckingDeletedChats(false);
+      setDeletedChatsCheckFailed(false);
+      return;
+    }
+    const controller = new AbortController();
+    setCheckingDeletedChats(true);
+    setDeletedChatsCheckFailed(false);
+    void client.listSaved(controller.signal).then((history) => {
+      if (controller.signal.aborted) return;
+      if (!history.enabled) {
+        setDeletedChatsCheckFailed(true);
+        return;
+      }
+      changes.reconcile(history.sessions.map(({ sessionId }) => sessionId));
+      setDeletedChatsCheckFailed(changes.needsReconciliation());
+    }).catch(() => {
+      if (!controller.signal.aborted) setDeletedChatsCheckFailed(true);
+    }).finally(() => {
+      if (!controller.signal.aborted) setCheckingDeletedChats(false);
+    });
+    return () => controller.abort();
+  }, [changes, client, deletedChatsRetry]));
   const scroll = useRef<ScrollView>(null);
   const last = turns[turns.length - 1];
   const waiting = last?.state === 'waiting';
@@ -201,8 +239,9 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
   }
 
   function send() {
+    if (conversation.activeSessionId() && changes.needsReconciliation(conversation.activeSessionId())) return;
     if (approvalFlight.current) return;
-    if ((!draft.trim() && !images.length) || !conversation.canSubmit() || needsAction || pickerFlight.current) return;
+    if ((!draft.trim() && !images.length) || checkingDeletedChats || (deletedChatsCheckFailed && !!conversation.activeSessionId() && changes.needsReconciliation(conversation.activeSessionId())) || !conversation.canSubmit() || needsAction || pickerFlight.current) return;
     ++openingIntent.current;
     const message = draft;
     setDraft('');
@@ -267,7 +306,7 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
     const unchanged = attachments.length === start.length && attachments.every((image, index) => image === start[index]);
     const beforeTurns = conversation.snapshot();
     const lastBefore = beforeTurns[beforeTurns.length - 1];
-    const eligible = unchanged && (!lastBefore || lastBefore.state === 'answered') && !pickerFlight.current;
+    const eligible = (!conversation.activeSessionId() || !changes.needsReconciliation(conversation.activeSessionId())) && unchanged && (!lastBefore || lastBefore.state === 'answered') && !pickerFlight.current;
     const plan = planChatDictation(currentDraft.current, text, autoSend, eligible);
     if (!plan) return;
     if (plan.send) {
@@ -282,23 +321,11 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
     setDraft((latest) => appendChatDictation(latest, text));
   }
 
-  if (historyOpen) return <SavedConversationsView client={client} onBack={() => setHistoryOpen(false)} onOpen={openSaved}
-    onNew={() => { setHistoryOpen(false); setNewChat(true); }}
-    onRename={(id, title) => setActiveSaved((active) => active?.id === id ? { id, title } : active)}
-    onDelete={(id) => { if (activeSaved?.id === id) { setActiveSaved(undefined); conversation.newChat(); } }}
-    onHistoryReconciled={(removed) => {
-      const id = activeSaved?.id ?? conversation.activeSessionId();
-      if (id && removed.has(id)) {
-        setActiveSaved(undefined);
-        conversation.newChat();
-      }
-    }} />;
-
   const chatTitle = activeSaved?.title || 'New chat';
-  const newChatDisabled = picking || waiting || pending.length > 0;
-  const historyDisabled = newChatDisabled || conversation.needsReconciliation();
+  const newChatDisabled = checkingDeletedChats || picking || waiting || pending.length > 0;
+  const historyDisabled = newChatDisabled || deletedChatsCheckFailed || conversation.needsReconciliation();
   const openNewChat = () => { ++openingIntent.current; setNewChat(true); };
-  const openSavedChats = () => { ++openingIntent.current; clearPreviews(); setHistoryOpen(true); };
+  const openSavedChats = () => { ++openingIntent.current; setHistoryOpen(true); };
   const header = settings.data === true && !historyDisabled
     ? <View style={styles.conversationHeader}>
       <ChatTopBar title={chatTitle} onNewChat={openNewChat} onOpenList={openSavedChats} />
@@ -349,6 +376,8 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
         {openingError ? <FeedbackNotice title="Couldn’t reopen your last chat" tone="warning" actionLabel="Try again" onAction={() => setOpeningRetry((value) => value + 1)} /> : null}
         {settings.data === false ? <FeedbackNotice title="Chat history is not retained" tone="info"
           message="This conversation is available in the current chat." /> : null}
+        {deletedChatsCheckFailed ? <FeedbackNotice title="Couldn’t check which saved chats remain" tone="warning"
+          actionLabel="Retry check" onAction={() => setDeletedChatsRetry((count) => count + 1)} /> : null}
         {settings.failure ? <FeedbackNotice title="Couldn’t check chat history settings" tone="warning"
           actionLabel="Try again" onAction={refresh} /> : null}
         {restricted ? <FeedbackNotice title="Chat is unavailable for this account"
@@ -421,6 +450,10 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
       </BottomSheet> : null}
       <ConfirmationSheet visible={newChat} title="Start a new chat?" subtitle="This clears the current view and draft. Saved conversations stay in history."
         confirmLabel="New chat" onCancel={() => setNewChat(false)} onConfirm={() => { conversation.newChat(); setActiveSaved(undefined); setDraft(''); setImages([]); setAttachError(undefined); setNewChat(false); }} />
+      {historyOpen ? <SavedConversationsView client={client} activeId={conversation.activeSessionId()}
+        onClose={() => setHistoryOpen(false)} onOpen={openSaved}
+        onRename={(id, title) => setActiveSaved((active) => active?.id === id || conversation.activeSessionId() === id ? { id, title } : active)}
+        onDelete={(id) => discardDeleted(new Set([id]))} /> : null}
     </Screen>
   );
 }

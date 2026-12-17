@@ -14,6 +14,8 @@ import { SettingsEditor } from './SettingsEditor';
 import { SettingsPanelContext, SettingsPanelFrame } from './SettingsPanelFrame';
 import { settingsHelp } from './SettingsInformation';
 import { AppTimeoutSettings } from './AppTimeoutSettings';
+import type { FinancialChatClient } from '../../chat/services/FinancialChatClient';
+import { ChatHistoryDeletionSettings } from './ChatHistoryDeletionSettings';
 import { ChatActivitySettings } from './ChatActivitySettings';
 import { DocumentSecurityView } from './DocumentSecurityView';
 import { AgentToolPermissionsView } from './AgentToolPermissionsView';
@@ -22,6 +24,7 @@ import { settingsPanels, settingsPanelFor, type SettingsPanel, type SettingsSele
 
 type Props = {
   client: SettingsReadClient;
+  chatClient: FinancialChatClient;
   passwordClient: IUploadsApiClient;
   tokenClient: PersonalAccessTokenClient;
   onBack: () => void;
@@ -33,7 +36,7 @@ const themeChoices: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' },
 ];
 
-export function SettingsWorkspace({ client, passwordClient, tokenClient, onBack, initialSelection }: Props) {
+export function SettingsWorkspace({ client, chatClient, passwordClient, tokenClient, onBack, initialSelection }: Props) {
   const [selection, select] = useState<SettingsSelection>(initialSelection ?? { panel: 'general', child: 'appearance' });
   const [blocked, setBlocked] = useState(false);
   const [query, setQuery] = useState('');
@@ -86,7 +89,7 @@ export function SettingsWorkspace({ client, passwordClient, tokenClient, onBack,
         : child === 'history' && !features.has('PersistentChatHistory') ? <SettingsPanelFrame title="Chat history"
           description="Choose how long to keep saved chats." icon="clock">
           <SettingsNotice text="Chat history preferences are unavailable." />
-        </SettingsPanelFrame> : show(child === 'history' ? 'chatRetention' : child)}
+        </SettingsPanelFrame> : child === 'history' ? <>{show('chatRetention')}<ChatHistoryDeletionSettings client={chatClient} /></> : show(child)}
     </SettingsLayout>
   </SettingsPanelContext.Provider></MobileBrandProvider>;
 }
