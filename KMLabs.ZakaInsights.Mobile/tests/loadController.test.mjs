@@ -120,3 +120,44 @@ test('failure classification distinguishes server, programming, transport and ca
   assert.doesNotMatch(failure.message, /private/);
   assert.equal(classifyLoadFailure(null).kind, 'unexpected');
 });
+
+test('switching scope hides old data and ignores an aborted refresh', async () => {
+  const old = deferred();
+  const current = deferred();
+  let calls = 0;
+  let oldSignal;
+  const controller = new LoadController(async (signal, previous) => {
+    if (++calls === 1) return ['old period'];
+    if (calls === 2) { oldSignal = signal; return old.promise; }
+    assert.equal(previous, undefined);
+    return current.promise;
+  });
+  await controller.activate();
+  const refresh = controller.refresh();
+  await Promise.resolve();
+  const switchPeriod = controller.loadFresh();
+  assert.equal(oldSignal.aborted, true);
+  assert.deepEqual(controller.getSnapshot(), { data: undefined, failure: null, activity: 'initial' });
+  old.resolve(['stale refresh']);
+  await refresh;
+  assert.equal(controller.getSnapshot().data, undefined);
+  current.resolve(['new period']);
+  await switchPeriod;
+  assert.deepEqual(controller.getSnapshot(), { data: ['new period'], failure: null, activity: 'idle' });
+});
+
+test('failed scope change discards previous data and retries the new scope', async () => {
+  let calls = 0;
+  const controller = new LoadController(async () => {
+    if (++calls === 2) throw { statusCode: 0 };
+    return calls === 1 ? ['old period'] : ['new period'];
+  });
+  await controller.activate();
+  await controller.loadFresh();
+  assert.equal(controller.getSnapshot().data, undefined);
+  assert.equal(controller.getSnapshot().failure.kind, 'network');
+  const retry = controller.refresh();
+  assert.equal(controller.getSnapshot().activity, 'initial');
+  await retry;
+  assert.deepEqual(controller.getSnapshot().data, ['new period']);
+});

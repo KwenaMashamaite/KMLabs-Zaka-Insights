@@ -58,7 +58,7 @@ export function FutureOverridesView({ client, navigation, cancelledRule }: Futur
           empty={vm.rules.length === 0}
           emptyTitle={vm.search.trim() ? 'No matching future rules' : 'No future overrides'}
           emptyMessage={vm.search.trim() ? 'Try another bank, description or category.' : 'Category overrides that apply to future imports will appear here.'}
-          onRetry={reload} refreshingLabel="Refreshing future overrides…">
+          onRetry={reload}>
           <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Active rules</Text>
           <View style={styles.rows}>
             {vm.rules.map((rule) => (

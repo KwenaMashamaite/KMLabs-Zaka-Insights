@@ -55,7 +55,7 @@ export function CategoryBreakdownView({ client, navigation, category, month, rou
       <LoadBoundary state={state} loadingLabel="Loading category breakdown" failureTitle="Couldn’t load category"
         empty={transactions.length === 0} emptyTitle="No matching transactions"
         emptyMessage="Transactions assigned to this category for the selected month will appear here."
-        onRetry={reload} refreshingLabel="Refreshing category…">
+        onRetry={reload}>
         <View style={styles.stack}>
           <View style={styles.summaries}>
             {summaries.map((summary) => (

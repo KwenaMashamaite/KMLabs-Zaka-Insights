@@ -98,7 +98,7 @@ export function TransactionNamesView({ client, onBack, originRouteKey }: Transac
         <LoadBoundary state={state} empty={!matches.length} loadingLabel="Loading saved names"
           failureTitle="Couldn’t load transaction names" emptyTitle={query.trim() ? 'No matching names' : 'No saved transaction names'}
           emptyMessage={query.trim() ? 'Try another name.' : 'Name a transaction from its actions menu.'}
-          onRetry={refresh} refreshingLabel="Refreshing names…">
+          onRetry={refresh}>
           <View style={styles.stack}>
             {matches.map((rule) => (
               <Panel key={keyFor(rule)} style={styles.stack}>

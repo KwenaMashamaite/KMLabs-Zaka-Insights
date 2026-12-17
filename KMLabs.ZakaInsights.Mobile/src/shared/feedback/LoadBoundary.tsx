@@ -6,7 +6,6 @@ import { Panel } from '../components/Panel';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { spacing, typography } from '../../theme/layoutTokens';
 import { LoadSnapshot } from './LoadController';
-import { FeedbackNotice } from './FeedbackNotice';
 import { ErrorNotice } from './ErrorNotice';
 import { ErrorState } from './ErrorState';
 import { LoadingSkeleton } from './LoadingSkeleton';
@@ -21,13 +20,12 @@ interface LoadBoundaryProps<T> {
   onRetry: () => void;
   emptyActionLabel?: string;
   onEmptyAction?: () => void;
-  refreshingLabel?: string;
   children: ReactNode;
 }
 
 export function LoadBoundary<T>({
   state, loadingLabel, failureTitle, empty, emptyTitle, emptyMessage, onRetry,
-  emptyActionLabel, onEmptyAction, refreshingLabel = 'Refreshing…', children,
+  emptyActionLabel, onEmptyAction, children,
 }: LoadBoundaryProps<T>) {
   const { colors } = useAppTheme();
 
@@ -42,7 +40,6 @@ export function LoadBoundary<T>({
   return (
     <View style={styles.content}>
       {state.failure ? <ErrorNotice error={state.failure} title="Couldn’t refresh" retained busy={state.activity !== 'idle'} onRetry={onRetry} /> : null}
-      {state.activity === 'refresh' && !state.failure ? <FeedbackNotice title={refreshingLabel} tone="info" busy compact /> : null}
       {empty && !state.failure ? (
         <Panel style={styles.empty}>
           <View style={[styles.icon, { backgroundColor: colors.surfaceRaised }]}><ControlIcon name="inbox" color={colors.muted} /></View>
