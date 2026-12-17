@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { BackLink, MobileBrandProvider, SegmentedControl, SettingRow, SettingsLayout, SettingsNotice } from 'kmlabs.components.reactnative';
+import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
@@ -77,8 +78,9 @@ export function SettingsWorkspace({ client, chatClient, passwordClient, tokenCli
       query={query} results={results} onSearch={(value) => { if (!blocked) setQuery(value); }}
       onSelect={({ destination }) => { if (blocked) return; select(settingsPanelFor(destination)); setQuery(''); }}
       panels={{ options: Object.entries(settingsPanels).map(([value, item]) => ({ value: value as SettingsPanel, label: item.label })),
-        value: panel, onChange: (value) => { if (!blocked) select({ panel: value, child: settingsPanels[value].options[0].value }); } }}
-      subpanels={editors.length > 1 ? { options: editors, value: child, onChange: (value) => { if (!blocked) select({ panel, child: value }); } } : undefined}>
+        value: panel, onChange: (value) => { if (!blocked) select({ panel: value, child: settingsPanels[value].options[0].value }); } }}>
+      {editors.length > 1 ? <PanelTabs label="Settings subsections" level="nested" options={editors} value={child}
+        onChange={(value) => { if (!blocked) select({ panel, child: value }); }} /> : null}
       {!blocked ? <BackLink label="Back" onPress={onBack} /> : null}
       {availability.failure ? <ErrorNotice error={availability.failure} title="Some settings are unavailable"
         retained={!!availability.data} busy={refreshing} onRetry={() => void refresh()} /> : null}
