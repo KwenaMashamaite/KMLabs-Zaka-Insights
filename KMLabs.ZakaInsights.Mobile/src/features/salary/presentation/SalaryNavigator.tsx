@@ -15,9 +15,8 @@ import { BenefitsApiClient } from '../../benefits/services/BenefitsApiClient';
 import { allBenefitProviders } from '../../benefits/viewmodels/petrolCardStatements';
 import { UploadsApiClient } from '../../uploads/services/UploadsApiClient';
 import { SalaryApiClient } from '../services/SalaryApiClient';
-import { SalaryAnnualView } from './SalaryAnnualView';
 import { SalaryDocumentView } from './SalaryDocumentView';
-import { SalaryHistoryView } from './SalaryHistoryView';
+import { SalaryHistoryWorkspace } from './SalaryHistoryWorkspace';
 import { SalaryPayslipDetailsView } from './SalaryPayslipDetailsView';
 import { SalaryPayslipsView } from './SalaryPayslipsView';
 import { SalaryStackParamList } from './SalaryNavigation';
@@ -60,11 +59,8 @@ export function SalaryNavigator({ session }: SalaryNavigatorProps) {
         identity={route.params} onBack={navigation.goBack} onPdf={(identity) => navigation.navigate('PetrolStatementPdf', identity)} />}</Stack.Screen>
       <Stack.Screen name="PetrolStatementPdf">{({ navigation, route }) => <PetrolStatementPdfView client={benefitsClient} pdf={pdfClient}
         passwordClient={passwordClient} identity={route.params} onBack={navigation.goBack} />}</Stack.Screen>
-      <Stack.Screen name="History">{({ navigation }) => <SalaryHistoryView client={client} navigation={navigation} filters={historyFilters} setFilters={setHistoryFilters} />}</Stack.Screen>
-      <Stack.Screen name="Increase">{({ navigation }) => <SalaryHistoryView client={client} navigation={navigation}
-        filters={historyFilters} setFilters={setHistoryFilters} mode="increase" />}</Stack.Screen>
-      <Stack.Screen name="Annual">{({ navigation }) => <SalaryAnnualView client={client} provider={historyFilters.provider}
-        onProviderChange={(provider) => setHistoryFilters((previous) => ({ ...previous, provider }))} onBack={navigation.goBack} />}</Stack.Screen>
+      <Stack.Screen name="History">{({ navigation }) => <SalaryHistoryWorkspace client={client} navigation={navigation}
+        filters={historyFilters} setFilters={setHistoryFilters} />}</Stack.Screen>
       <Stack.Screen name="PayslipDetails">{({ navigation, route }) => <SalaryPayslipDetailsView client={client} navigation={navigation}
         paySlip={route.params.paySlip} onDeleted={confirmRemoval} />}</Stack.Screen>
       <Stack.Screen name="PayslipDocument">{({ navigation, route }) => <SalaryDocumentView client={client} navigation={navigation} paySlip={route.params.paySlip} passwordClient={passwordClient} />}</Stack.Screen>
