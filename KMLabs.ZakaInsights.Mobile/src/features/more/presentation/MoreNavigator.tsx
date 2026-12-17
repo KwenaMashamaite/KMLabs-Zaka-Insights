@@ -87,7 +87,6 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
         document={route.params.document} passwordClient={passwordClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Loans">{({ navigation }) => <LoansView client={loansClient} onBack={navigation.goBack} onUploads={() => navigation.navigate('Uploads')} />}</Stack.Screen>
       <Stack.Screen name="Accounts">{({ navigation }) => <AccountsPortfolioView client={accountsClient} onBack={navigation.goBack} removedAccount={removedAccount} onDismissRemoval={() => setRemovedAccount(undefined)}
-        onCredit={(account) => navigation.navigate('CreditUtilization', account)}
         onCombinedCredit={() => navigation.navigate('CombinedCredit')} onAccount={(account) => navigation.navigate('AccountDetail', account)} />}</Stack.Screen>
       <Stack.Screen name="CombinedCredit">{({ navigation }) => <CombinedCreditView accounts={accountsClient} client={creditClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="AccountDetail">{({ navigation, route }) => <AccountDetailView client={accountsClient} writer={accountDetailsClient} identity={route.params}

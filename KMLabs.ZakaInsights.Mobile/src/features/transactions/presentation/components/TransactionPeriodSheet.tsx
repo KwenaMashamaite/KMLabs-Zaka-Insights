@@ -34,27 +34,28 @@ export function TransactionPeriodSheet({ filter, months, onClose, onConfirm }: T
     <BottomSheet visible title="Choose a period" subtitle="Select an imported month or a custom range." onClose={onClose}
       footer={
         <View style={styles.actions}>
-          <ActionButton label="Cancel" variant="secondary" onPress={onClose} style={styles.secondary} />
           <ActionButton label="Done" disabled={Boolean(error)} onPress={confirm} style={styles.primary} />
         </View>
       }>
+      <View style={styles.customRange}>
+        <SelectablePanel label="Custom range" description="Choose start and end dates" selected={selected === 'custom'} onPress={() => setSelected('custom')} />
+        {selected === 'custom' ? (
+          <View style={styles.fields}>
+            <TextField label="Start date" placeholder="YYYY-MM-DD" autoCapitalize="none" value={fromDate} onChangeText={setFromDate} />
+            <TextField label="End date" placeholder="YYYY-MM-DD" autoCapitalize="none" value={toDate} onChangeText={setToDate} error={error} />
+          </View>
+        ) : null}
+      </View>
       {months.map((month) => (
         <SelectablePanel key={month} label={formatMonth(month)} selected={selected === month} onPress={() => setSelected(month)} />
       ))}
-      <SelectablePanel label="Custom range" description="Choose start and end dates" selected={selected === 'custom'} onPress={() => setSelected('custom')} />
-      {selected === 'custom' ? (
-        <View style={styles.fields}>
-          <TextField label="Start date" placeholder="YYYY-MM-DD" autoCapitalize="none" value={fromDate} onChangeText={setFromDate} />
-          <TextField label="End date" placeholder="YYYY-MM-DD" autoCapitalize="none" value={toDate} onChangeText={setToDate} error={error} />
-        </View>
-      ) : null}
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: spacing.sm, paddingBottom: spacing.sm },
-  secondary: { flex: 1 },
   primary: { flex: 2 },
-  fields: { gap: spacing.md, marginTop: spacing.sm },
+  customRange: { gap: spacing.sm },
+  fields: { gap: spacing.md, paddingHorizontal: spacing.sm },
 });

@@ -34,7 +34,7 @@ export function BudgetTransactionDetailView({ navigation, route }: NativeStackSc
           <Text style={[typography.contentHeading, { color: colors.text }]}>{value}</Text>
         </Panel>)}
         {filter && tabs ? (
-          <ActionButton label="Search in Transactions" variant="secondary"
+          <ActionButton label="Find matching transactions" icon="search" variant="secondary"
             onPress={() => tabs.navigate('Transactions', { screen: 'Ledger', params: { filter } })} />
         ) : null}
       </View>

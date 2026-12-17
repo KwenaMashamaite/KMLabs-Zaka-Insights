@@ -6,7 +6,7 @@ import { panelTabsVariant } from './panelTabsVariant';
 interface PanelTabsProps<T extends string> {
   label: string;
   level?: 'primary' | 'nested';
-  options: readonly { label: string; value: T }[];
+  options: readonly { label: string; value: T; disabled?: boolean }[];
   value: T;
   onChange: (value: T) => void;
 }
@@ -21,8 +21,8 @@ export function PanelTabs<T extends string>({ label, level = 'primary', options,
     <View accessibilityLabel={label} accessibilityRole={variant === 'fixed' ? undefined : 'tablist'}
       onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
       {variant === 'fixed'
-        ? <UnderlineTabs options={options} value={value} onChange={onChange} />
-        : <ScrollableTabs compact={variant === 'compact'} options={options} value={value} onChange={onChange} />}
+        ? <UnderlineTabs appearance="unfilled" options={options} value={value} onChange={onChange} />
+        : <ScrollableTabs appearance="unfilled" compact={variant === 'compact'} options={options} value={value} onChange={onChange} />}
     </View>
   );
 }

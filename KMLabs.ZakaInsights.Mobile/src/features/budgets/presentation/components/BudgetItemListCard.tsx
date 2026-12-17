@@ -4,10 +4,11 @@ import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { FinancialDataRow } from '../../../../shared/components/FinancialDataRow';
 import { Panel } from '../../../../shared/components/Panel';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { spacing, typography } from '../../../../theme/layoutTokens';
+import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import type { BudgetItem } from '../../models/BudgetItem';
 import { budgetItemCardPresentation } from '../../viewmodels/budgetItemCardPresentation';
 import { formatCurrency } from '../../viewmodels/budgetFormatting';
+import { BudgetItemIcon } from './BudgetItemIcon';
 
 export function BudgetItemListCard({ item, details, onPress }: { item: BudgetItem; details?: string; onPress: () => void }) {
   const { colors } = useAppTheme();
@@ -21,7 +22,7 @@ export function BudgetItemListCard({ item, details, onPress }: { item: BudgetIte
     style={({ pressed }) => pressed && styles.pressed}>
     <Panel style={styles.card}>
       <View style={styles.header}>
-        <ControlIcon name={item.isMinimumAmount ? 'wallet' : 'category'} color={colors.muted} size={18} />
+        <BudgetItemIcon icon={item.icon} size={40} />
         <Text style={[typography.contentHeading, styles.title, { color: colors.text }]}>{item.name}</Text>
         <ControlIcon name="chevron-right" color={colors.muted} size={16} />
       </View>
@@ -37,9 +38,14 @@ export function BudgetItemListCard({ item, details, onPress }: { item: BudgetIte
         </Text>
         {state.progress !== null ? <ChartTrack percent={state.progress} color={statusColor} /> : null}
       </> : null}
-      <Text style={[typography.caption, { color: colors.muted }]}>
-        {item.transactionCount} {item.transactionCount === 1 ? 'transaction' : 'transactions'}{item.isRecurring ? ' · Recurring' : ''}{details ? ' · ' + details : ''}
-      </Text>
+      <View style={styles.metadata}>
+        <Text style={[typography.caption, styles.metadataText, { color: colors.muted }]}>
+          {item.transactionCount} {item.transactionCount === 1 ? 'transaction' : 'transactions'}{details ? ' · ' + details : ''}
+        </Text>
+        {item.isRecurring ? <View style={[styles.recurring, { backgroundColor: colors.surfaceRaised, borderColor: colors.softBorder }]}>
+          <Text style={[typography.captionPill, { color: colors.text }]}>Recurring</Text>
+        </View> : null}
+      </View>
     </Panel>
   </Pressable>;
 }
@@ -48,5 +54,8 @@ const styles = StyleSheet.create({
   card: { gap: spacing.xs, padding: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   title: { flex: 1, minWidth: 0 },
+  metadata: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
+  metadataText: { flexShrink: 1 },
+  recurring: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.round, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
   pressed: { opacity: 0.76 },
 });

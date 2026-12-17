@@ -2,7 +2,7 @@ import type { SettingsEditorDefinition } from '../models/SettingsEditorDefinitio
 
 export const chatRetentionPreferences = {
   title: 'Chat history', description: 'Manage how long saved AI conversations are kept', path: 'ai',
-  notice: 'Retention is measured from the last activity. Shortening it can remove chats older than the new limit.',
+  notice: ['Retention is measured from the last activity.', 'Shortening it can remove chats older than the new limit.'],
   locked: (values) => values.persistentChatHistoryEnabled === true ? undefined
     : 'Persistent chat history is off. New conversations won’t appear in saved history. This doesn’t confirm deletion of older conversations.',
   fields: [

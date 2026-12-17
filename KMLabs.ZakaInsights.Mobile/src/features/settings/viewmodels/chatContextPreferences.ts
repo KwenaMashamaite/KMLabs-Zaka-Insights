@@ -12,7 +12,7 @@ function availableOptions(values: PreferenceValues): { value: string; label: str
 export const chatContextPreferences: SettingsEditorDefinition = {
   title: 'Chat context',
   description: 'Choose how much history Financial Chat uses for new replies',
-  notice: 'Changing this setting does not delete, shorten or rewrite saved conversations.',
+  notice: ['Changing this setting does not delete, shorten or rewrite saved conversations.'],
   path: 'ai/context',
   fields: [],
   resolveFields: (values) => [{

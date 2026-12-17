@@ -78,11 +78,23 @@ export class LoadController<T> {
     return this.start('refresh');
   };
 
+  /** Load a different scope without retaining data or an in-flight read from the old one. */
+  public loadFresh = (): Promise<void> => {
+    const flight = this.flight;
+    this.flight = null;
+    flight?.controller.abort();
+    if (!this.active) {
+      this.publish({ data: undefined, failure: null, activity: 'idle' });
+      return Promise.resolve();
+    }
+    return this.start('revalidate', true);
+  };
+
   public reconnect = (): Promise<void> => {
     return this.active && shouldRecoverRead(this.snapshot) ? this.start('revalidate') : Promise.resolve();
   };
 
-  private start(reason: 'refresh' | 'revalidate'): Promise<void> {
+  private start(reason: 'refresh' | 'revalidate', freshScope = false): Promise<void> {
     if (this.flight) {
       if (reason === 'refresh' && this.snapshot.data !== undefined && this.snapshot.activity !== 'refresh') {
         this.publish({ ...this.snapshot, activity: 'refresh' });
@@ -91,7 +103,7 @@ export class LoadController<T> {
       return this.flight.promise;
     }
 
-    const previous = this.snapshot.data;
+    const previous = freshScope ? undefined : this.snapshot.data;
     const flight: Flight = { controller: new AbortController(), promise: Promise.resolve() };
     this.flight = flight;
     flight.promise = Promise.resolve().then(async () => {
@@ -116,7 +128,7 @@ export class LoadController<T> {
 
     this.publish({
       data: previous,
-      failure: this.snapshot.failure,
+      failure: freshScope ? null : this.snapshot.failure,
       activity: previous === undefined ? 'initial' : reason,
     });
     return flight.promise;

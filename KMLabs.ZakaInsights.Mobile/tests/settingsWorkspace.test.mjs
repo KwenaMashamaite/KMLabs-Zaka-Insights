@@ -6,7 +6,7 @@ import { searchIndividualSettings } from '../src/features/settings/viewmodels/se
 test('search opens the inline panel that owns the individual setting', () => {
   const cases = [
     ['automatic sign out', 'general', 'session'], ['chat tool permissions', 'ai', 'permissions'],
-    ['after voice input', 'ai', 'chatDictation'], ['included report sections', 'reports', 'reportSections'],
+    ['show assistant activity', 'ai', 'aiFeatures'], ['after voice input', 'ai', 'chatDictation'], ['included report sections', 'reports', 'reportSections'],
     ['personal access tokens', 'access', 'access'], ['document password', 'security', 'security'],
   ];
   for (const [query, panel, child] of cases) {

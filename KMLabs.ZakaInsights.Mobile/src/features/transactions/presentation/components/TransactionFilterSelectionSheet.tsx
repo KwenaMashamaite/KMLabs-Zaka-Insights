@@ -37,7 +37,6 @@ export function TransactionFilterSelectionSheet({
     <BottomSheet visible title={title} subtitle={subtitle} onClose={onClose}
       footer={
         <View style={styles.actions}>
-          <ActionButton label="Cancel" variant="secondary" onPress={onClose} style={styles.secondary} />
           <ActionButton label="Done" onPress={() => onConfirm(pending)} style={styles.primary} />
         </View>
       }>
@@ -59,7 +58,6 @@ function EmptyOptions() {
 }
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: spacing.sm, paddingBottom: spacing.sm },
-  secondary: { flex: 1 },
   primary: { flex: 2 },
   empty: { ...typography.caption, paddingVertical: spacing.md },
 });

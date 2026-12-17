@@ -1,5 +1,5 @@
 import { SheetActionFooter } from '../../../shared/components/SheetActionFooter';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -16,23 +16,22 @@ import { spacing } from '../../../theme/layoutTokens';
 import { ISalaryApiClient } from '../services/ISalaryApiClient';
 import { buildSalaryIncrease, salaryHistoryMetrics, salaryHistoryPeriods, SalaryHistoryFilters, validateHistoryDates } from '../viewmodels/salaryHistorySeries';
 import { useSalaryHistoryViewModel } from '../viewmodels/useSalaryHistoryViewModel';
-import { SalaryStackParamList } from './SalaryNavigation';
 import { SalaryChoiceSheet } from './components/SalaryChoiceSheet';
 import { SalaryIncreaseComparison } from './components/SalaryIncreaseComparison';
 import { SalaryHistoryChart } from './components/SalaryHistoryChart';
 import { SalaryProviderSheet } from './components/SalaryProviderSheet';
-import { SalaryWorkspaceTabs } from './components/SalaryWorkspaceTabs';
 import { createSalaryStyles } from './salaryStyles';
 
 interface SalaryHistoryViewProps {
   client: ISalaryApiClient;
-  navigation: NativeStackNavigationProp<SalaryStackParamList, 'History' | 'Increase'>;
+  onBack: () => void;
+  workspaceTabs: ReactNode;
   mode?: 'history' | 'increase';
   filters: SalaryHistoryFilters;
   setFilters: (value: SalaryHistoryFilters) => void;
 }
 
-export function SalaryHistoryView({ client, navigation, filters, setFilters, mode = 'history' }: SalaryHistoryViewProps) {
+export function SalaryHistoryView({ client, onBack, workspaceTabs, filters, setFilters, mode = 'history' }: SalaryHistoryViewProps) {
   const { colors } = useAppTheme();
   const model = useSalaryHistoryViewModel(client, filters);
   const [overlay, setOverlay] = useState<'provider' | 'period' | 'metric' | null>(null);
@@ -60,14 +59,10 @@ export function SalaryHistoryView({ client, navigation, filters, setFilters, mod
   }
 
   return (
-    <Screen header={<ScreenHeader title={increasing ? 'Salary increase' : 'Salary history'} eyebrow="Salary" onBack={navigation.goBack}
+    <Screen header={<ScreenHeader title={increasing ? 'Salary increase' : 'Salary history'} eyebrow="Salary" onBack={onBack}
       description={increasing ? 'Compare pay from the earliest and latest imported months.' : 'Track how your imported pay changes over time.'} />} refreshControl={refreshControl}>
       <View style={styles.stack}>
-        <SalaryWorkspaceTabs active="history" onChange={(value) => { if (value === 'payslips') navigation.popTo('Payslips'); }} />
-        {!increasing ? <View style={styles.footer}>
-          <ActionButton style={styles.fill} label="Salary increase" variant="secondary" onPress={() => navigation.navigate('Increase')} />
-          <ActionButton style={styles.fill} label="Annual salary" variant="secondary" onPress={() => navigation.navigate('Annual')} />
-        </View> : null}
+        {workspaceTabs}
         <SelectField label="Provider" value={filters.provider === 'All' ? 'All providers' : filters.provider}
           onPress={() => setOverlay('provider')} expanded={overlay === 'provider'} />
         <SelectField label="Period" value={salaryHistoryPeriods.find(({ id }) => id === filters.period)?.label ?? filters.period}
@@ -105,7 +100,6 @@ export function SalaryHistoryView({ client, navigation, filters, setFilters, mod
         }} />
       {range && !calendar ? <BottomSheet visible title="Custom date range" onClose={() => setRange(null)}
         footer={<SheetActionFooter>
-          <ActionButton label="Cancel" variant="secondary" onPress={() => setRange(null)} />
           <ActionButton label="Apply dates" disabled={!!rangeError}
             onPress={() => { setFilters({ ...filters, ...range, period: 'custom' }); setRange(null); }} />
         </SheetActionFooter>}>
@@ -121,4 +115,4 @@ export function SalaryHistoryView({ client, navigation, filters, setFilters, mod
   );
 }
 
-const styles = StyleSheet.create({ stack: { gap: spacing.md }, footer: { flexDirection: 'row', gap: spacing.sm }, fill: { flex: 1 } });
+const styles = StyleSheet.create({ stack: { gap: spacing.md } });

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { CommonActions, StackActions, StackRouter, TabRouter } from '@react-navigation/routers';
 import { morePreferencesOptions, moreWorkspaceOptions } from '../src/features/more/models/moreMenuOptions.ts';
 import { getActiveMoreDestination, getMoreDestinationRoute } from '../src/features/more/navigation/moreMenuNavigation.ts';
@@ -97,4 +98,16 @@ test('Savings remains the active More destination on a linked goal or target', (
   assert.equal(getActiveMoreDestination(state), 'savings');
   assert.equal(child.routes[child.index].params.linkedTargetId, 21);
   assert.equal(savings.getStateForAction(child, CommonActions.goBack(), savingsOptions).routes[0].name, 'Current');
+});
+
+
+test('every More and Preferences row supplies a distinct description to the shared destination row', () => {
+  const options = [...moreWorkspaceOptions, ...morePreferencesOptions];
+  for (const option of options) {
+    assert.ok(option.description?.trim(), option.id);
+    assert.notEqual(option.description.toLowerCase(), option.label.toLowerCase(), option.id);
+  }
+  assert.equal(new Set(options.map(({ description }) => description)).size, options.length);
+  const view = readFileSync(new URL('../src/features/more/presentation/components/MoreMenu.tsx', import.meta.url), 'utf8');
+  assert.match(view, /<DestinationRow[^>]*description=\{option\.description\}/);
 });

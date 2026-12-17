@@ -1,8 +1,9 @@
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import type { AccountIdentity } from '../models/AccountIdentity';
 import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
+import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
@@ -18,8 +19,6 @@ import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
-import { isEligibleCreditAccount } from '../viewmodels/creditUtilization';
-import type { CreditAccountIdentity } from '../viewmodels/creditUtilization';
 import type { ITransactionsApiClient } from '../../transactions/services/ITransactionsApiClient';
 import { accountBalanceFields, filteredPortfolio, maskedPortfolioNumber, portfolioKindLabel, portfolioProviderLabel, sameAccount } from '../viewmodels/accountPortfolio';
 
@@ -30,7 +29,6 @@ interface AccountsPortfolioViewProps {
   onDismissRemoval: () => void;
   onBack: () => void;
   onAccount: (account: AccountIdentity) => void;
-  onCredit: (account: CreditAccountIdentity) => void;
 }
 
 interface PortfolioFilter {
@@ -41,8 +39,10 @@ interface PortfolioFilter {
 const clear: PortfolioFilter = { provider: null, kind: null };
 const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
 
-export function AccountsPortfolioView({ client, onBack, onCredit, onAccount, onCombinedCredit, removedAccount, onDismissRemoval }: AccountsPortfolioViewProps) {
+export function AccountsPortfolioView({ client, onBack, onAccount, onCombinedCredit, removedAccount, onDismissRemoval }: AccountsPortfolioViewProps) {
   const { colors } = useAppTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const stackBalances = width / Math.max(fontScale, 1) < 375;
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState(clear);
   const [draft, setDraft] = useState<PortfolioFilter>();
@@ -89,23 +89,35 @@ export function AccountsPortfolioView({ client, onBack, onCredit, onAccount, onC
               <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{label}</Text>
               {accounts.map((account) => {
                 const balances = accountBalanceFields(account);
-                return <Panel key={JSON.stringify([account.provider, account.accountNumber])} style={styles.row}>
-                  <ControlIcon name="bank" color={colors.muted} />
-                  <View style={styles.copy}>
-                    <Text style={[typography.contentHeading, { color: colors.text }]}>{account.name || account.accountType || label}</Text>
-                    <Text style={[typography.caption, { color: colors.muted }]}>{portfolioProviderLabel(account.provider)} · {maskedPortfolioNumber(account.accountNumber)}</Text>
-                    {account.accountType ? <Text style={[typography.caption, { color: colors.muted }]}>{account.accountType}</Text> : null}
-                  </View>
-                  <View style={styles.values}>
-                    {balances.length ? balances.map(({ label: field, value }) => <View key={field} style={styles.values}>
-                      <Text style={[typography.caption, { color: colors.muted }]}>{field}</Text>
-                      <Text style={[typography.compactLabel, { color: colors.text }]}>{money.format(value)}</Text>
-                    </View>) : <Text style={[typography.caption, { color: colors.muted }]}>Balance unavailable</Text>}
-                  </View>
-                  <ActionButton label="View account" variant="secondary" onPress={() => onAccount({ provider: account.provider, accountNumber: account.accountNumber })} />
-                  {isEligibleCreditAccount(account) ? <ActionButton label="Credit utilisation" variant="secondary"
-                    onPress={() => onCredit({ provider: account.provider, accountNumber: account.accountNumber, kind: account.kind })} /> : null}
-                </Panel>;
+                return (
+                  <Panel key={JSON.stringify([account.provider, account.accountNumber])} style={styles.row}
+                    onPress={() => onAccount({ provider: account.provider, accountNumber: account.accountNumber })}>
+                    <BankProviderIcon provider={account.provider} />
+                    <View style={[styles.content, stackBalances && styles.contentStacked]}>
+                      <View style={styles.copy}>
+                        <Text numberOfLines={stackBalances ? undefined : 2}
+                          style={[typography.contentHeading, { color: colors.text }]}>
+                          {account.name || account.accountType || label}
+                        </Text>
+                        <Text style={[typography.caption, { color: colors.muted }]}>
+                          {portfolioProviderLabel(account.provider)} · {maskedPortfolioNumber(account.accountNumber)}
+                        </Text>
+                        {account.accountType ? <Text style={[typography.caption, { color: colors.muted }]}>{account.accountType}</Text> : null}
+                      </View>
+                      <View style={[styles.balances, stackBalances && styles.balancesStacked]}>
+                        {balances.length ? balances.map(({ label: field, value }) => (
+                          <View key={field}>
+                            <Text style={[typography.caption, { color: colors.muted }, !stackBalances && styles.alignEnd]}>{field}</Text>
+                            <Text style={[typography.compactLabel, { color: colors.text }, !stackBalances && styles.alignEnd]}>
+                              {money.format(value)}
+                            </Text>
+                          </View>
+                        )) : <Text style={[typography.caption, { color: colors.muted }, !stackBalances && styles.alignEnd]}>Balance unavailable</Text>}
+                      </View>
+                    </View>
+                    <ControlIcon name="chevron-right" size={16} color={colors.muted} />
+                  </Panel>
+                );
               })}
             </View>)}
           </View>
@@ -118,8 +130,7 @@ export function AccountsPortfolioView({ client, onBack, onCredit, onAccount, onC
         <SelectField label="Account type" value={draft.kind ?? 'All account types'} onPress={() => setPicker('kind')} />
         <ActionButton label="Reset filters" variant="secondary" onPress={() => setDraft(clear)} />
       </BottomSheet> : null}
-      {draft && picker ? <BottomSheet visible title={picker === 'provider' ? 'Choose a provider' : 'Choose an account type'} onClose={() => setPicker(undefined)}
-        footer={<ActionButton label="Done" onPress={() => setPicker(undefined)} />}>
+      {draft && picker ? <BottomSheet visible title={picker === 'provider' ? 'Choose a provider' : 'Choose an account type'} onClose={() => setPicker(undefined)}>
         {[null, ...(picker === 'provider' ? providers : types)].map((option) => <SelectablePanel key={option ?? 'all'}
           selected={draft[picker] === option} label={picker === 'provider' ? providerLabel(option) : option ?? 'All account types'}
           onPress={() => setDraft({ ...draft, [picker]: option })} />)}
@@ -129,6 +140,12 @@ export function AccountsPortfolioView({ client, onBack, onCredit, onAccount, onC
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: spacing.md }, row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing.sm },
-  copy: { flexGrow: 1, flexShrink: 1, flexBasis: 130, gap: spacing.xs }, values: { flexShrink: 1, gap: spacing.xs, alignItems: 'flex-end' },
+  stack: { gap: spacing.md },
+  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm },
+  content: { minWidth: 0, flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  contentStacked: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.sm },
+  copy: { minWidth: 0, flexShrink: 1, flexGrow: 1, gap: spacing.xs },
+  balances: { minWidth: 0, maxWidth: '48%', flexShrink: 1, gap: spacing.xs },
+  balancesStacked: { maxWidth: '100%' },
+  alignEnd: { textAlign: 'right' },
 });

@@ -9,6 +9,7 @@ import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SheetAction } from '../../../shared/components/SheetAction';
+import { SelectablePanel } from '../../../shared/components/SelectablePanel';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
@@ -102,8 +103,7 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
             onPress={() => setSheet('status')} />
         </View>
       </LoadBoundary>
-      <BottomSheet visible={sheet === 'status'} title="Current financial status" onClose={() => setSheet(null)}
-        footer={<ActionButton label="Done" variant="secondary" onPress={() => setSheet(null)} />}>
+      <BottomSheet visible={sheet === 'status'} title="Current financial status" onClose={() => setSheet(null)}>
         <View style={styles.stack}>
           <SheetAction icon="budgets" label="Budget status" hint={budgetStatus} onPress={() => { setSheet(null); onOpenBudgets(); }} />
           <SheetAction icon="wallet" label="Savings plan" hint={savingsStatus} onPress={() => { setSheet(null); onOpenSavings(); }} />
@@ -122,12 +122,11 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
       </BottomSheet>
       <BottomSheet visible={sheet === 'mode'} title="Choose insights view" onClose={() => setSheet(null)}>
         <View style={styles.stack}>
-          <SheetAction icon="chart" label="Financial overview" hint="Current view" onPress={() => setSheet(null)} />
+          <SelectablePanel label="Financial overview" description="Current view" selected onPress={() => setSheet(null)} />
           <SheetAction icon="info" label="Agent insights unavailable" hint="View availability information" onPress={() => setSheet('agent')} />
         </View>
       </BottomSheet>
-      <BottomSheet visible={sheet === 'agent'} title="Agent insights unavailable" onClose={() => setSheet(null)}
-        footer={<ActionButton label="Back to overview" onPress={() => setSheet(null)} />}>
+      <BottomSheet visible={sheet === 'agent'} title="Agent insights unavailable" onClose={() => setSheet(null)}>
         <FeedbackNotice title="Agent insights aren’t available on mobile" message="The financial overview uses your imported records." tone="info" />
       </BottomSheet>
     </Screen>

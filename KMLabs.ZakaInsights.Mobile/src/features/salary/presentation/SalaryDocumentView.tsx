@@ -90,7 +90,6 @@ export function SalaryDocumentView({ client, navigation, paySlip, passwordClient
       <BottomSheet visible={sheet === 'share'} title="Share original PDF" subtitle={`${paySlip.provider} · ${title}`}
         dismissible={!isSharing} onClose={() => setSheet(null)}
         footer={<SheetActionFooter>
-          <ActionButton label="Done" variant="secondary" disabled={isSharing} onPress={() => setSheet(null)} />
           <ActionButton label={isSharing ? 'Preparing PDF…' : 'Open share sheet'} busy={isSharing}
             disabled={!model.canShare} onPress={() => { void model.share(); }} />
         </SheetActionFooter>}>

@@ -14,6 +14,7 @@ import { SettingsEditor } from './SettingsEditor';
 import { SettingsPanelContext, SettingsPanelFrame } from './SettingsPanelFrame';
 import { settingsHelp } from './SettingsInformation';
 import { AppTimeoutSettings } from './AppTimeoutSettings';
+import { ChatActivitySettings } from './ChatActivitySettings';
 import { DocumentSecurityView } from './DocumentSecurityView';
 import { AgentToolPermissionsView } from './AgentToolPermissionsView';
 import { PersonalAccessTokensView } from './PersonalAccessTokensView';
@@ -61,12 +62,13 @@ export function SettingsWorkspace({ client, passwordClient, tokenClient, onBack,
   const editors = settingsPanels[panel].options;
   const show = (id: SettingsEditorId) => {
     const definition = id === 'reportSections' ? reportSectionPreferences(features.has('AdvancedBudgetReports')) : settingsEditors[id];
-    return <SettingsEditor key={id} client={client} definition={definition} onBack={onBack} onReportSections={id === 'reportGeneration'
+    return <SettingsEditor key={id} client={client} definition={definition} onBack={onBack}
+      additionalSettings={id === 'aiFeatures' ? <ChatActivitySettings /> : undefined} onReportSections={id === 'reportGeneration'
       ? () => select({ panel: 'reports', child: 'reportSections' }) : undefined} />;
   };
 
   return <MobileBrandProvider brand={settingsBrand}><SettingsPanelContext.Provider value={panelContext}>
-    <SettingsLayout screen={{ title: 'Settings', subtitle: 'Tune how ZakaInsights works for you.',
+    <SettingsLayout tabAppearance="unfilled" screen={{ title: 'Settings', subtitle: 'Tune how ZakaInsights works for you.',
       description: 'Configure application behaviour and preferences.',
       onRefresh: query.trim() ? undefined : () => void refresh(), refreshing }}
       query={query} results={results} onSearch={(value) => { if (!blocked) setQuery(value); }}

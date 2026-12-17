@@ -19,7 +19,6 @@ export function CalendarDatePicker({ value, start, end, onClose, onSelect }: Cal
 
   return <BottomSheet visible title="Choose a date" onClose={onClose}
     footer={<SheetActionFooter>
-      <ActionButton label="Cancel" variant="secondary" onPress={onClose} />
       <ActionButton label="Use date" disabled={!draft} onPress={() => { onSelect(draft); onClose(); }} />
     </SheetActionFooter>}>
     <DatePicker value={draft || from} selectedValue={draft} min={from} max={until} choose={setDraft} />

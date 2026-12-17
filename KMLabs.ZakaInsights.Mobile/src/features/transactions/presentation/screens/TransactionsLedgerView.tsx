@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMemo } from 'react';
@@ -25,6 +25,7 @@ import { groupLedgerByDate, ledgerDateLabel, ledgerRowKey, ledgerSortLabel } fro
 import { TransactionChangeKind, useTransactionChangeListener } from '../TransactionChanges';
 import { TransactionActionSheet } from '../components/TransactionActionSheet';
 import { LedgerTransactionRow } from '../components/LedgerTransactionRow';
+import { TransactionSortSheet } from '../components/TransactionSortSheet';
 import { TransactionTabs } from '../components/TransactionTabs';
 import { createTransactionStyles } from '../transactionStyles';
 
@@ -40,6 +41,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
   const styles = createTransactionStyles(colors);
   const viewModel = useTransactionLedgerViewModel(client, filter);
   const sheet = useTransactionActionSheet();
+  const [sortOpen, setSortOpen] = useState(false);
   const handleChange = useCallback((transaction: TransactionRecord, kind: TransactionChangeKind) => {
     viewModel.updateTransaction(transaction);
     if (kind === 'category') {
@@ -100,6 +102,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
             }} />
             <ListActionRow>
               <ActionButton label="Filters" icon="filter" variant="secondary" onPress={() => navigation.navigate('Filters', { filter: viewModel.filter })} />
+              <ActionButton label="Sort" variant="secondary" disabled={!viewModel.state.data} onPress={() => setSortOpen(true)} />
               <ActionButton label="Summary" icon="chart" variant="secondary" disabled={!viewModel.state.data}
                 onPress={() => navigation.navigate('Summary', { filter: viewModel.filter, summaries: viewModel.summaries, searchActive: searching })} />
               <ActionButton label="Transaction names" icon="edit" variant="secondary"
@@ -123,7 +126,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
             emptyMessage={searching ? 'Try another description or clear your search.' : noAccounts ? 'Import a bank statement to see your transactions here.' : 'Try a different period or adjust your filters.'}
             emptyActionLabel={searching ? 'Clear search' : noAccounts ? 'Go to Uploads' : undefined}
             onEmptyAction={searching ? () => viewModel.setSearch('') : noAccounts ? openUploads : undefined}
-            onRetry={() => void viewModel.refresh()} refreshingLabel="Refreshing transactions…">
+            onRetry={() => void viewModel.refresh()}>
             <View />
           </LoadBoundary>
         }
@@ -133,6 +136,8 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
           </Text>
         ) : null}
       />
+      {sortOpen ? <TransactionSortSheet sort={viewModel.filter.sort} singleAccount={singleAccount}
+        onClose={() => setSortOpen(false)} onConfirm={(sort) => { viewModel.setSort(sort); setSortOpen(false); }} /> : null}
       {sheet.transaction ? (
         <TransactionActionSheet key={ledgerRowKey(sheet.transaction)} client={client} transaction={sheet.transaction}
           onClose={() => sheet.close()}

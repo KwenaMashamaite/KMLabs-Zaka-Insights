@@ -86,7 +86,7 @@ export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMor
             accessibilityLabel: options.tabBarAccessibilityLabel ?? label,
             onPress,
             onLongPress: () => navigation.emit({ target: route.key, type: 'tabLongPress' }),
-            renderIcon: (color, size) => <BottomTabIcon name={iconNames[routeName]} color={color} size={size} />,
+            renderIcon: (_color, size) => <BottomTabIcon name={iconNames[routeName]} size={size} />,
           };
         })} />
       <MoreMenu

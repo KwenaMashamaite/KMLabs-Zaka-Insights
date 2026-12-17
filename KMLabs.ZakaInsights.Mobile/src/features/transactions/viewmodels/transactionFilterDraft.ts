@@ -165,3 +165,10 @@ export function validateTransactionDraft(filter: TransactionFilterState, account
 export function commitTransactionDraft(filter: TransactionFilterState, accounts: TransactionAccount[]): TransactionFilterState | undefined {
   return Object.keys(validateTransactionDraft(filter, accounts)).length ? undefined : copyTransactionFilter(filter);
 }
+
+/** A balance sort becomes invalid if the ledger no longer represents one account. */
+export function normalizeTransactionSort(filter: TransactionFilterState, accounts: TransactionAccount[]): TransactionFilterState {
+  return filter.sort.sortBy === 7 && !hasSingleAccountScope(accounts, filter)
+    ? selectTransactionSort(filter, { sortBy: 1, direction: 2 })
+    : filter;
+}

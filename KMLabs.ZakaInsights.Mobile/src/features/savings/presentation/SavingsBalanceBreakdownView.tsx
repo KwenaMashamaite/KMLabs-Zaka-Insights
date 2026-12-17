@@ -44,7 +44,6 @@ export function SavingsBalanceBreakdownView({ accountKey, accounts: accountState
         emptyActionLabel="Open Uploads"
         onEmptyAction={onOpenUploads}
         onRetry={() => { void refresh(); }}
-        refreshingLabel="Refreshing savings…"
       >
         {!balances.selectionFound ? (
           <FeedbackNotice
