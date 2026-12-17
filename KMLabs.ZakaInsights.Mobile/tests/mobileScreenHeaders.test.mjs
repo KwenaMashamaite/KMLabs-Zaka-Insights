@@ -43,6 +43,10 @@ test('full-screen wrappers identify a header and ordinary headers provide exactl
       }
       if (tag !== 'ScreenHeader' && tag !== 'SettingsPanelFrame') continue;
       assert.ok(!props.has('showBrand') && !props.has('brand'), path + ':' + line);
+      for (const name of ['eyebrow', 'subtitle']) {
+        const label = props.get(name);
+        if (label && ts.isStringLiteral(label)) assert.notEqual(label.text, 'ZakaInsights', path + ':' + line);
+      }
       calls.push(path);
       assert.ok(props.get('title'), path + ':' + line);
       assert.ok(props.get('description'), path + ':' + line);
@@ -61,7 +65,7 @@ test('full-screen wrappers identify a header and ordinary headers provide exactl
   }
 });
 
-test('Home and authentication use the same heading typography, without duplicating the brand name or losing the profile action', () => {
+test('Home keeps the name and icon above the shared heading, with a working profile action', () => {
   const require = createRequire(import.meta.url);
   const packageRoot = dirname(require.resolve('kmlabs.components.reactnative'));
   const heading = readFileSync(join(packageRoot, 'shared/components/ScreenHeading.js'), 'utf8');
@@ -70,7 +74,14 @@ test('Home and authentication use the same heading typography, without duplicati
   assert.match(heading, /accessibilityRole: "header"[^\n]*children: title/);
   assert.match(heading, /typography\.bodyLarge, \{ color: colors\.muted \}[^\n]*children: description/);
   assert.doesNotMatch(heading, /numberOfLines|ellipsizeMode/);
-  assert.doesNotMatch(home, /<BrandLockup/);
+  assert.equal((home.match(/<BrandLockup isHeading=\{false\} \/>/g) ?? []).length, 1);
+  assert.match(home, /<View style=\{styles\.brandRow\}>[\s\S]*<BrandLockup[\s\S]*onPress=\{onProfile\}[\s\S]*<ScreenHeading title="Home"/);
+  const lockupHosts = files.filter((path) => markup(path).some(({ tag }) => tag === 'BrandLockup'));
+  assert.deepEqual([...lockupHosts].sort(), [
+    'features/auth/presentation/components/IntroHeader.tsx',
+    'features/auth/presentation/components/StartupBrand.tsx',
+    'features/home/presentation/HomeDashboardHeader.tsx',
+  ]);
   assert.match(home, /onPress=\{onProfile\}/);
   assert.match(home, /<ScreenHeading title="Home"/);
   assert.doesNotMatch(home, /good morning|hello,|welcome back/i);
