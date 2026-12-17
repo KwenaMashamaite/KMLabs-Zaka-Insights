@@ -1,7 +1,8 @@
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { BackHandler, Keyboard, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import { useFocusedBack } from '../../../shared/navigation/useFocusedBack';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
@@ -87,11 +88,7 @@ export function BudgetItemFormView({ budget, budgetItem, client, items, navigati
       setSection('item');
     } else navigation.goBack();
   }
-  useEffect(() => {
-    if (section === 'item') return;
-    const back = BackHandler.addEventListener('hardwareBackPress', () => { goBack(); return true; });
-    return () => back.remove();
-  });
+  useFocusedBack(section !== 'item' ? goBack : undefined);
 
   const selectedRule = ruleIndex === null ? null : model.rules[ruleIndex];
   const selectedComponent = model.availableComponents.find((component) => component.id === componentId);

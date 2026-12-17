@@ -1,4 +1,6 @@
 import { TransactionMatchPanel } from '../components/TransactionMatchPanel';
+import { useRecordBack } from '../../../../application/navigation/useRecordBack';
+import type { RecordReturnTab } from '../../../../application/navigation/workspaceBack';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { StyleSheet, Text, View } from 'react-native';
 import { Panel } from '../../../../shared/components/Panel';
@@ -14,10 +16,12 @@ import { ledgerAccountSuffix, ledgerAmount, transactionAmountColor } from '../..
 interface TransactionDetailsViewProps {
   navigation: NativeStackNavigationProp<TransactionStackParamList, 'Details'>;
   transaction: TransactionRecord;
+  returnTab?: RecordReturnTab;
 }
 
-export function TransactionDetailsView({ navigation, transaction }: TransactionDetailsViewProps) {
+export function TransactionDetailsView({ navigation, transaction, returnTab }: TransactionDetailsViewProps) {
   const { colors } = useAppTheme();
+  const goBack = useRecordBack(navigation, returnTab);
   const name = transaction.nameOverride || transaction.descriptionOverride || transaction.description;
   const amount = ledgerAmount(transaction);
   const signedAmount = amount.amount == null ? '—'
@@ -35,7 +39,7 @@ export function TransactionDetailsView({ navigation, transaction }: TransactionD
   ];
 
   return (
-    <Screen header={<ScreenHeader title="Transaction details" description="Review the amount, account and category for this transaction." onBack={() => navigation.goBack()} />}>
+    <Screen header={<ScreenHeader title="Transaction details" description="Review the amount, account and category for this transaction." onBack={goBack} />}>
       <TransactionMatchPanel transaction={transaction} style={styles.summary}>
         <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
         <Text style={[styles.amount, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
