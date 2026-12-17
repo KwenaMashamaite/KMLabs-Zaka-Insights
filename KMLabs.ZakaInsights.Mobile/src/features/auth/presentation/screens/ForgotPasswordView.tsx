@@ -14,7 +14,7 @@ export function ForgotPasswordView({ colors, styles, themeMode }: AuthScreenProp
   const viewModel = useForgotPasswordViewModel(navigation);
 
   return (
-    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
+    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode}>
       <PasswordRecoveryHeader
         colors={colors}
         icon="lock"

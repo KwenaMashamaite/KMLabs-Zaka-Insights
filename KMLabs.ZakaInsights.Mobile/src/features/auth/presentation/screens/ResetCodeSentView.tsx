@@ -15,7 +15,7 @@ export function ResetCodeSentView({ colors, styles, themeMode }: AuthScreenProps
   const viewModel = useResetCodeSentViewModel({ email: route.params.email, navigation });
 
   return (
-    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
+    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode}>
       <PasswordRecoveryHeader
         colors={colors}
         icon="mail"

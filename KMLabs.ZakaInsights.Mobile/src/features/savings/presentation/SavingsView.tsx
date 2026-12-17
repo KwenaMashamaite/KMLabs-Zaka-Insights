@@ -49,7 +49,7 @@ export function SavingsView({ accounts: accountState, onBack, onOpenUploads, onB
     <Screen
       backdrop="home"
       edges={['top', 'right', 'left']}
-      header={<ScreenHeader showBrand title="Savings" description="Review your balances, contributions and progress towards goals." onBack={onBack} />}
+      header={<ScreenHeader title="Savings" description="Review your balances, contributions and progress towards goals." onBack={onBack} />}
       refreshControl={refreshControl}
     >
       <LoadBoundary

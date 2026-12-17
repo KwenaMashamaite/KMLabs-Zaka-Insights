@@ -14,7 +14,7 @@ export function VerifyEmailView({ colors, styles, themeMode, onAuthenticated }: 
   const viewModel = useVerifyEmailViewModel({ email: route.params.email, navigation, onAuthenticated });
 
   return (
-    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
+    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode}>
       <VerificationHeader
         colors={colors}
         title="Verify your email"

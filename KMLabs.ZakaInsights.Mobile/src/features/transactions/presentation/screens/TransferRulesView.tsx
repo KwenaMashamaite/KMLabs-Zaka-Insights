@@ -43,7 +43,7 @@ export function TransferRulesView({ client, navigation, deletedRuleId, deletedRu
   const personal = state.data?.personal.filter(({ id }) => id !== deletedRuleId) ?? [];
 
   return (
-    <Screen edges={['top', 'left', 'right']} header={<ScreenHeader showBrand title="Transfers" description="Browse the rules that match transfers between accounts." onBack={navigation.goBack} />}
+    <Screen edges={['top', 'left', 'right']} header={<ScreenHeader title="Transfers" description="Browse the rules that match transfers between accounts." onBack={navigation.goBack} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
         <PanelTabs label="Transfer rules" value={tab} onChange={setTab}

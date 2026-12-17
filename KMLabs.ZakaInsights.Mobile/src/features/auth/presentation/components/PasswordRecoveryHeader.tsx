@@ -1,9 +1,9 @@
+import { BackLink } from 'kmlabs.components.reactnative';
 import { StyleSheet, View } from 'react-native';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { AppColors } from '../../../../theme/appTheme';
 import { radius, spacing } from '../../../../theme/layoutTokens';
 import { ScreenHeading } from '../../../../shared/components/ScreenHeading';
-import { LoginHeader } from './LoginHeader';
 
 interface PasswordRecoveryHeaderProps {
   colors: AppColors;
@@ -19,11 +19,11 @@ export function PasswordRecoveryHeader({ colors, title, description, icon, onBac
 
   return (
     <>
-      <LoginHeader colors={colors} onBack={onBack} disabled={busy} />
       <View style={[local.icon, { backgroundColor: success ? colors.noticeSurface : colors.informationSurface }]}>
         <ControlIcon name={icon} color={success ? colors.positive : colors.informationText} />
       </View>
       <ScreenHeading title={title} description={description} />
+      {!busy ? <BackLink label="Back" onPress={onBack} /> : null}
     </>
   );
 }

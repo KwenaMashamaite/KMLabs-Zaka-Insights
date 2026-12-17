@@ -106,7 +106,7 @@ export function UploadsView({ session }: UploadsViewProps) {
     <Screen
       edges={['top', 'right', 'left']}
       refreshControl={busy ? undefined : refresh}
-      header={<ScreenHeader title="Uploads" showBrand description="Import statements, transactions, payslips and benefits." />}
+      header={<ScreenHeader title="Uploads" description="Import statements, transactions, payslips and benefits." />}
       footer={<ActionButton busy={viewModel.isUploading} disabled={busy || !viewModel.canUpload} label={buttonText} onPress={async () => { if (await viewModel.upload()) setResultsVisible(true); }} />}
     >
       <View style={layout.stack}>
