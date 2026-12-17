@@ -1,3 +1,4 @@
+import { MenuRow } from 'kmlabs.components.reactnative';
 import { useState } from 'react';
 import { Keyboard, Linking, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../theme/AppThemeProvider';
@@ -26,13 +27,17 @@ export function PrivacyPolicyLink({ registration = false }: { registration?: boo
 
   return (
     <>
-      <Text style={[typography.body, { color: colors.muted }]}>
-        {registration ? `${policy.registrationDisclosure} ` : ''}
-        <Text accessibilityRole="link" onPress={open} style={[styles.link, { color: colors.informationText }]}>
-          {policy.title}
+      {registration ? (
+        <Text style={[typography.body, { color: colors.muted }]}>
+          {`${policy.registrationDisclosure} `}
+          <Text accessibilityRole="link" onPress={open} style={[styles.link, { color: colors.informationText }]}>
+            {policy.title}
+          </Text>
+          {'.'}
         </Text>
-        {registration ? '.' : ''}
-      </Text>
+      ) : (
+        <MenuRow icon="lock" label={policy.title} onPress={open} />
+      )}
       <BottomSheet
         visible={visible}
         title={policy.title}
