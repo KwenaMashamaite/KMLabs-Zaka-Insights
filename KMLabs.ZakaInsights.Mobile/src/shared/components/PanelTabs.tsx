@@ -22,7 +22,8 @@ export function PanelTabs<T extends string>({ label, level = 'primary', options,
       onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
       {variant === 'fixed'
         ? <UnderlineTabs appearance="unfilled" options={options} value={value} onChange={onChange} />
-        : <ScrollableTabs appearance="unfilled" compact={variant === 'compact'} options={options} value={value} onChange={onChange} />}
+        : <ScrollableTabs appearance={variant === 'compact' ? 'default' : 'unfilled'} compact={variant === 'compact'}
+          options={options} value={value} onChange={onChange} />}
     </View>
   );
 }
