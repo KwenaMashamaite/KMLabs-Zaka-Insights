@@ -13,7 +13,7 @@ import { PersonalAccessTokenClient } from '../../settings/services/PersonalAcces
 import { CombinedCreditView } from '../../accounts/presentation/CombinedCreditView';
 import { AccountDetailView } from '../../accounts/presentation/AccountDetailView';
 import { AccountDetailsClient } from '../../accounts/services/AccountDetailsClient';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
 import { AboutView } from '../../about/presentation/AboutView';
 import type { FeatureGuideId } from '../../about/viewmodels/featureGuides';
@@ -30,6 +30,7 @@ import { AccountsPortfolioView } from '../../accounts/presentation/AccountsPortf
 import { TransactionsApiClient } from '../../transactions/services/TransactionsApiClient';
 import { BudgetReportSnapshotView } from '../../reports/presentation/BudgetReportSnapshotView';
 import { BudgetReportsClient } from '../../reports/services/BudgetReportsClient';
+import { getBudgetKey } from '../../budgets/viewmodels/useBudgetsOverviewViewModel';
 import { BudgetsApiClient } from '../../budgets/services/BudgetsApiClient';
 import { FinancialChatClient } from '../../chat/services/FinancialChatClient';
 import { SettingsWorkspace } from '../../settings/presentation/SettingsWorkspace';
@@ -59,6 +60,7 @@ interface MoreNavigatorProps {
 export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: MoreNavigatorProps) {
   const [removedAccount, setRemovedAccount] = useState<AccountIdentity>();
   const [insightsScope, setInsightsScope] = useState<TransactionFilterState>();
+  const budgetPeriodRequest = useRef(0);
   const { settingsClient, chatClient, reportsClient, budgetClient, accountsClient, profileClient, passwordClient, documentClient, documentPdfClient, budgetEmailClient, creditClient, accountDetailsClient, tokenClient, loansClient } = useMemo(() => {
     const http = createAuthenticatedApiHttpClient(session.accessToken);
     return { loansClient: new LoansClient(http), settingsClient: new SettingsReadClient(http), chatClient: new FinancialChatClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http), profileClient: new ProfileApiClient(http, session.profile.id), passwordClient: new UploadsApiClient(http), documentClient: new DocumentLibraryClient(http), documentPdfClient: new DocumentPdfClient(http), budgetEmailClient: new BudgetReportEmailClient(http), tokenClient: new PersonalAccessTokenClient(http), accountDetailsClient: new AccountDetailsClient(http), creditClient: new CreditUtilizationClient(http) };
@@ -108,7 +110,8 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
         return <BudgetReportSnapshotView client={reportsClient} budgets={budgetClient}
           onOpenBudget={(budget, item) => {
             if (item) tabs?.navigate('Budgets', { screen: 'BudgetItemDetail', params: { budget, budgetItem: item, returnTab: 'More' }, initial: false });
-            else tabs?.navigate('Budgets', { screen: 'ManagedBudgetItems', params: { budget, returnTab: 'More' }, initial: false });
+            else tabs?.navigate('Budgets', { screen: 'Overview',
+              params: { linkedBudgetKey: getBudgetKey(budget), linkedBudgetRequestId: ++budgetPeriodRequest.current }, initial: false, pop: true });
           }} />;
       }}</Stack.Screen>
       <Stack.Screen name="Settings">{() => <SettingsWorkspace client={settingsClient} chatClient={chatClient} passwordClient={passwordClient} tokenClient={tokenClient} />}</Stack.Screen>
