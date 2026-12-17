@@ -93,7 +93,7 @@ export function BudgetPeriodFormView({ budget, budgets, client, navigation }: Bu
   return (
     <Screen header={<ScreenHeader title={budget ? 'Edit budget period' : 'New budget period'} eyebrow="Budgets"
       description={budget ? 'Update the dates and planned amount for this period.' : 'Choose the dates and amount to plan for.'}
-      subtitle={formatLongMonth(model.fromMonth)} onBack={isSaving ? undefined : navigation.goBack} />}
+      onBack={isSaving ? undefined : navigation.goBack} />}
       refreshControl={budget ? undefined : refreshControl}
       footer={<SheetActionFooter>
         <ActionButton label="Cancel" variant="secondary" disabled={isSaving} onPress={navigation.goBack} />

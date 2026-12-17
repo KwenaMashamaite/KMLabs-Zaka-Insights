@@ -39,7 +39,7 @@ export function OverrideHistoryView({ client, navigation, transaction }: Overrid
   return (
     <Screen
       header={<ScreenHeader eyebrow="Transactions" title="Override history" description="See which overrides were applied or reverted for this transaction."
-        subtitle={name + ' · ' + transaction.provider} onBack={close} />}
+        onBack={close} />}
       footer={<ActionButton label="Close" onPress={close} />}
       refreshControl={refreshControl}
     >

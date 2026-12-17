@@ -66,7 +66,7 @@ export function ChangeTransactionCategoryView({ client, navigation, transaction,
 
   return (
     <Screen
-      header={<ScreenHeader eyebrow="Transactions" title="Change category" description="Choose where this transaction should be grouped." subtitle={name + ' · ' + transaction.provider} onBack={goBack} />}
+      header={<ScreenHeader eyebrow="Transactions" title="Change category" description="Choose where this transaction should be grouped." onBack={goBack} />}
       footer={<ConfirmationActions
         confirmLabel="Save category" busy={viewModel.isSaving}
         confirmDisabled={!viewModel.categoriesLoaded || viewModel.isLoadingCategories || Boolean(viewModel.loadFailure) || viewModel.categoryOptions.length === 0}
