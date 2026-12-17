@@ -1,5 +1,4 @@
 import { BudgetItemListCard } from './components/BudgetItemListCard';
-import { Pill } from 'kmlabs.components.reactnative';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
@@ -8,7 +7,6 @@ import { ActionButton } from '../../../shared/components/ActionButton';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../shared/components/SearchField';
-import { SheetAction } from '../../../shared/components/SheetAction';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
@@ -16,8 +14,9 @@ import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
 import { BudgetChartType } from '../models/BudgetChartType';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
-import { formatCurrency, formatDayMonth, formatLongMonth } from '../viewmodels/budgetFormatting';
+import { formatCurrency, formatLongMonth } from '../viewmodels/budgetFormatting';
 import { budgetAmounts, filterBudgetItems, SpendView } from '../viewmodels/budgetWorkspaceData';
+import { isBudgetPeriodReadOnly } from '../viewmodels/budgetPeriodRules';
 import { canFinalizeBudget } from '../viewmodels/budgetMutationRules';
 import { getBudgetKey, useBudgetsOverviewViewModel } from '../viewmodels/useBudgetsOverviewViewModel';
 import { BudgetStackParamList } from './BudgetNavigation';
@@ -25,6 +24,7 @@ import { createBudgetStyles } from './budgetStyles';
 import { BudgetAllocationCard } from './components/BudgetAllocationCard';
 import { BudgetBreakdownView } from './components/BudgetBreakdownView';
 import { BudgetConfirmationSheet } from './components/BudgetConfirmationSheet';
+import { BudgetPeriodCard } from './components/BudgetPeriodCard';
 import { BudgetPeriodSheet } from './components/BudgetPeriodSheet';
 import { BudgetWorkspaceTabs } from './components/BudgetWorkspaceTabs';
 
@@ -60,8 +60,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
 
   return (
     <Screen edges={['top', 'left', 'right']} refreshControl={refreshControl}
-      header={<ScreenHeader title="Budgets" description="Plan your spending and compare it with actual transactions."
-        titleAction={<ActionButton label="New period" icon="calendar" variant="secondary" disabled={!state.data} onPress={addPeriod} />} />}>
+      header={<ScreenHeader title="Budgets" description="Plan your spending and compare it with actual transactions." />}>
       <View style={styles.workspaceTabs}>
         <BudgetWorkspaceTabs active={model.workspaceView} onChange={model.setWorkspaceView} />
       </View>
@@ -70,9 +69,11 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
         onRetry={refresh} emptyActionLabel="Create budget period" onEmptyAction={addPeriod}>
         {budget ? (
           <View style={styles.stack}>
-            <SheetAction icon="budgets" label={formatLongMonth(budget.month)}
-              hint={`${formatDayMonth(budget.periodStartDate)} – ${formatDayMonth(budget.periodEndDate)}`}
-              onPress={() => { if (state.activity === 'idle') setPeriodSheetVisible(true); }} />
+            <BudgetPeriodCard budget={budget} disabled={state.activity !== 'idle' || model.isFinalizing}
+              expanded={periodSheetVisible} onChoose={() => setPeriodSheetVisible(true)}
+              onCreate={model.workspaceView === 'budgets' ? addPeriod : undefined}
+              onEdit={model.workspaceView === 'budgets' && !isBudgetPeriodReadOnly(budget)
+                ? () => navigation.navigate('BudgetPeriodForm', { budget, budgets }) : undefined} />
             {savedPeriod?.savedBudgetKey === getBudgetKey(budget) && savedPeriod?.savedBudgetMonth ? (
               <FeedbackNotice title={savedPeriod.editedBudget ? 'Budget period updated' : 'Budget period created'}
                 message={formatLongMonth(savedPeriod.savedBudgetMonth)} tone="success" compact />
@@ -88,20 +89,12 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
                   if (item) navigation.navigate('BudgetItemDetail', { budget, budgetItem: item });
                 }} />
             ) : null}
-            <View style={styles.periodMeta}>
-              <ActionButton label="Period details" variant="text" onPress={() => navigation.navigate('BudgetPeriodForm', { budget, budgets })} />
-              {model.workspaceView === 'budgets' && budget.isFinalized ? (
-                <View accessibilityLiveRegion="polite">
-                  <Pill compact label="Finalised" tone="neutral" />
-                </View>
-              ) : null}
-            </View>
             {model.workspaceView === 'breakdown' ? (
               <BudgetBreakdownView budget={budget} items={items} mode={spendView} chartType={chartType}
                 onModeChange={setSpendView} onChartTypeChange={setChartType} onShowItems={() => model.setWorkspaceView('budgets')} />
             ) : (
               <>
-                {items.length > 0 ? <BudgetAllocationCard budget={budget} items={items} /> : null}
+                <BudgetAllocationCard budget={budget} items={items} />
                 <View style={styles.heading}>
                   <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Budget items</Text>
                   {canFinalize ? <ActionButton label="Finalize" variant="text" disabled={state.activity !== 'idle'} onPress={() => {
@@ -145,7 +138,6 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
 const styles = StyleSheet.create({
   workspaceTabs: { marginBottom: spacing.md },
   stack: { gap: spacing.md },
-  periodMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   heading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.sm },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stacked: { flexDirection: 'column', alignItems: 'stretch' },

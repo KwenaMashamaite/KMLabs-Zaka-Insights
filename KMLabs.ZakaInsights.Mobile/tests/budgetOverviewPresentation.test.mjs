@@ -2,40 +2,52 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
-import { filterBudgetItems, isOtherIncome, isUnallocated } from '../src/features/budgets/viewmodels/budgetWorkspaceData.ts';
+import { budgetAmounts, filterBudgetItems, isOtherIncome, isUnallocated } from '../src/features/budgets/viewmodels/budgetWorkspaceData.ts';
+import { isBudgetPeriodReadOnly } from '../src/features/budgets/viewmodels/budgetPeriodRules.ts';
 import { budgetItemCardPresentation } from '../src/features/budgets/viewmodels/budgetItemCardPresentation.ts';
 
-const source = readFileSync(new URL('../src/features/budgets/presentation/BudgetsOverviewView.tsx', import.meta.url), 'utf8');
-const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
 const jsx = (type, props) => ({ type, props });
 const spacing = { sm: 8, md: 12 };
-const budget = { id: 1, month: '2026-10-01', periodStartDate: '2026-09-25', periodEndDate: '2026-10-24' };
+const budget = { id: 1, month: '2026-10-01', periodStartDate: '2026-09-25', periodEndDate: '2026-10-24',
+  amount: 250, availableAmount: 0, payDay: 25, budgetItemCount: 0 };
+const colors = { muted: 'muted', softBorder: 'border', feedback: { success: { foreground: 'green' }, warning: { foreground: 'amber' } } };
 
-function render({ state, selectedBudget = null, workspaceView = 'budgets', search = '', navigation = {} }) {
+function loadView(name, overrides = {}) {
+  const source = readFileSync(new URL(`../src/features/budgets/presentation/${name}.tsx`, import.meta.url), 'utf8');
+  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const exports = {};
   const modules = {
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
-    react: { useState: (initial) => [initial, () => {}] },
-    'react-native': { View: 'View', Text: 'Text', StyleSheet: { create: (value) => value },
+    react: { useState: (initial) => [initial, () => {}], Fragment: 'Fragment' },
+    'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', StyleSheet: { create: (value) => value },
       useWindowDimensions: () => ({ width: 360, fontScale: 1 }) },
     '@react-navigation/native': { usePreventRemove: () => {} },
     'kmlabs.components.reactnative': { Pill: 'Pill' },
-    AppThemeProvider: { useAppTheme: () => ({ colors: {} }) },
-    layoutTokens: { spacing, typography: {} },
-    useBudgetsOverviewViewModel: { useBudgetsOverviewViewModel: () => ({ state, selectedBudget, workspaceView, search }),
-      getBudgetKey: ({ id }) => String(id) },
-    budgetWorkspaceData: { budgetAmounts: () => ({ budgeted: 100, remaining: 20 }), filterBudgetItems },
+    AppThemeProvider: { useAppTheme: () => ({ colors }) },
+    SessionActivity: { useSessionInteraction: () => () => {} },
+    layoutTokens: { spacing, typography: {}, radius: {} },
+    budgetPeriodRules: { isBudgetPeriodReadOnly },
+    budgetWorkspaceData: { budgetAmounts, filterBudgetItems },
     budgetMutationRules: { canFinalizeBudget: () => false },
-    budgetFormatting: { formatCurrency: String, formatLongMonth: () => 'October 2026', formatDayMonth: (value) => value.slice(-2) },
+    budgetFormatting: { formatCurrency: String, formatDate: String, formatLongMonth: () => 'October 2026' },
     useLoadRefreshControl: { useLoadRefreshControl: () => undefined },
     budgetStyles: { createBudgetStyles: () => ({}) },
+    ...overrides,
   };
   new Function('require', 'exports', js)((id) => {
     if (Object.hasOwn(modules, id)) return modules[id];
     const last = id.split('/').at(-1);
     return modules[last] ?? { [last]: last };
   }, exports);
-  return exports.BudgetsOverviewView({ client: {}, navigation });
+  return exports[name.split('/').at(-1)];
+}
+
+function render({ state, selectedBudget = null, workspaceView = 'budgets', search = '', navigation = {} }) {
+  const view = loadView('BudgetsOverviewView', {
+    useBudgetsOverviewViewModel: { useBudgetsOverviewViewModel: () => ({ state, selectedBudget, workspaceView, search }),
+      getBudgetKey: ({ id }) => String(id) },
+  });
+  return view({ client: {}, navigation });
 }
 
 function find(node, name) {
@@ -55,21 +67,58 @@ test('the tab margin precedes the same loading boundary in both loading and load
   }
 });
 
-test('only a finalised Budget items panel has the compact status, with no repeated status in the period selector', () => {
-  const state = { data: { budgets: [budget], items: [] }, activity: 'idle' };
-  for (const [isFinalized, workspaceView, expected] of [
-    [true, 'budgets', 1], [false, 'budgets', 0], [true, 'breakdown', 0],
-  ]) {
-    const view = render({ state, selectedBudget: { ...budget, isFinalized }, workspaceView });
-    const pills = find(view, 'Pill');
-    assert.equal(pills.length, expected);
-    if (expected) assert.deepEqual(pills[0], { compact: true, label: 'Finalised', tone: 'neutral' });
-    assert.equal(find(view, 'SheetAction')[0].hint, '25 – 24');
-    assert.ok(find(view, 'FeedbackNotice').every(({ title }) => !/finali[sz]ed/i.test(title)));
-    assert.equal(find(view, 'ActionButton').some(({ label }) => label === 'Add item'), !isFinalized);
-  }
+test('the period selector shows exact dates and owns New period and finalised status only in Budget items', () => {
+  const renderCard = loadView('components/BudgetPeriodCard');
+  const selectedBudget = { ...budget, isFinalized: true };
+  const state = { data: { budgets: [selectedBudget], items: [] }, activity: 'idle' };
+  const calls = [];
+  const navigation = { navigate: (...args) => calls.push(args) };
+  const view = render({ state, selectedBudget, navigation });
+  const card = renderCard(find(view, 'BudgetPeriodCard')[0]);
+  assert.equal(view.props.header.props.titleAction, undefined);
+  assert.equal(find(card, 'Pressable')[0].accessibilityLabel, 'Choose budget period, October 2026, 2026-09-25 – 2026-10-24');
+  assert.deepEqual(find(card, 'Pill')[0], { compact: true, icon: 'lock', label: 'Finalised', tone: 'purple' });
+  assert.deepEqual(find(card, 'BudgetCardMetrics')[0].metrics.map(({ label, value }) => [label, value]),
+    [['Budget amount', '250'], ['Pay day', '25']]);
+  const buttons = find(card, 'ActionButton');
+  assert.deepEqual(buttons.map(({ label }) => label), ['New period']);
+  buttons[0].onPress();
+  assert.deepEqual(calls, [['BudgetPeriodForm', { budgets: [selectedBudget] }]]);
+  assert.ok(!find(view, 'ActionButton').some(({ label }) => ['Add item', 'Period details'].includes(label)));
+  assert.equal(find(view, 'BudgetAllocationCard').length, 1);
+  const breakdown = render({ state, selectedBudget, workspaceView: 'breakdown' });
+  const compact = renderCard(find(breakdown, 'BudgetPeriodCard')[0]);
+  assert.equal(find(compact, 'Pressable').length, 1);
+  for (const type of ['Pill', 'BudgetCardMetrics', 'ActionButton']) assert.equal(find(compact, type).length, 0);
 });
 
+test('only editable periods link to the existing Edit period form, and empty workspace keeps creation', () => {
+  const navigation = { navigate: (...args) => calls.push(args) };
+  const calls = [];
+  for (const [fields, canEdit] of [[{}, true], [{ isCommitted: true }, false], [{ budgetItemCount: 1 }, false]]) {
+    const selectedBudget = { ...budget, ...fields };
+    const state = { data: { budgets: [selectedBudget], items: [] }, activity: 'idle' };
+    const card = find(render({ state, selectedBudget, navigation }), 'BudgetPeriodCard')[0];
+    assert.equal(!!card.onEdit, canEdit);
+    card.onEdit?.();
+  }
+  assert.deepEqual(calls, [['BudgetPeriodForm', { budget, budgets: [budget] }]]);
+  const empty = render({ state: { data: { budgets: [], items: [] }, activity: 'idle' }, navigation });
+  assert.equal(find(empty, 'BudgetPeriodCard').length, 0);
+  find(empty, 'LoadBoundary')[0].onEmptyAction();
+  assert.deepEqual(calls.at(-1), ['BudgetPeriodForm', { budgets: [] }]);
+});
+
+test('allocation summary preserves financial math, with no fabricated percent for a zero base', () => {
+  const renderCard = loadView('components/BudgetAllocationCard');
+  const items = [{ isSystemGenerated: true, name: 'Unallocated transactions', spentAmount: 20 }];
+  const card = renderCard({ budget: { ...budget, availableAmount: 100 }, items });
+  assert.deepEqual(find(card, 'BudgetCardMetrics')[0].metrics.map(({ label, value }) => [label, value]),
+    [['Budgeted', '150'], ['Remaining', '80'], ['Allocated', '60%']]);
+  assert.deepEqual(find(card, 'Text').map(({ children }) => children), ['Unallocated transactions', '20']);
+  const zero = renderCard({ budget: { ...budget, amount: 0 }, items: [] });
+  assert.equal(find(zero, 'BudgetCardMetrics')[0].metrics[2].value, 'Not available');
+});
 
 test('the main list opens managed and regular items in the same Budget item detail route', () => {
   const selectedBudget = { ...budget, isFinalized: false };
