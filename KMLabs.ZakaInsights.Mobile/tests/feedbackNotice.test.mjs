@@ -86,8 +86,10 @@ test('loan overview scopes empty and populated data, with the qualification next
 });
 
 test('finalized budget restrictions and dialogs use shared notices without changing confirmation behavior', async () => {
-  const budget = await load('features/budgets/presentation/BudgetItemDetailView.tsx');
-  assert.match(budget, /<FeedbackNotice title="Finalized budget" message="Budget item changes are unavailable\." tone="info" compact/);
+  const overview = await load('features/budgets/presentation/BudgetsOverviewView.tsx');
+  assert.match(overview, /<FeedbackNotice title="Budget finalized" message="Items are read-only\." tone="info" compact/);
+  const period = await load('features/budgets/presentation/BudgetPeriodFormView.tsx');
+  assert.match(period, /!budget\.isFinalized \? <FeedbackNotice title="Budget period committed"/);
   const confirmation = await load('shared/components/ConfirmationSheet.tsx');
   assert.match(confirmation, /dismissible=\{!busy\}/);
   assert.match(confirmation, /purposeTone=\{danger \? 'warning' : 'info'\}/);

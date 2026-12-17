@@ -62,8 +62,8 @@ export function BudgetPeriodFormView({ budget, budgets, client, navigation }: Bu
       <Screen header={<ScreenHeader title="Budget period" description="Review the committed dates and planned amount." eyebrow="Budgets" subtitle={formatLongMonth(budget.month)} onBack={navigation.goBack} />}>
         <View style={styles.stack}>
           <PeriodSummary amount={budget.amount} payDay={budget.payDay} />
-          <FeedbackNotice title={budget.isFinalized ? 'Budget finalized' : 'Budget period committed'}
-            message="This period’s amount and dates can’t be edited." tone="info" />
+          {!budget.isFinalized ? <FeedbackNotice title="Budget period committed"
+            message="This period’s amount and dates can’t be edited." tone="info" /> : null}
           <Panel>
             <Text style={[typography.contentHeading, { color: colors.text }]}>Current dates</Text>
             <Text style={[typography.body, { color: colors.muted }]}>{formatDate(budget.periodStartDate)} – {formatDate(budget.periodEndDate)}</Text>

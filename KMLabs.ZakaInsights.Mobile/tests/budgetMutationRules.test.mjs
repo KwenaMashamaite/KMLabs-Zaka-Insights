@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { canChangeBudgetItem, canFinalizeBudget } from '../src/features/budgets/viewmodels/budgetMutationRules.ts';
 
 const budget = { id: 2, month: '2027-01-01', isCommitted: true, isFinalized: false, periodEndDate: '2027-01-24T00:00:00Z' };
@@ -16,4 +17,15 @@ test('read-only and off-period items cannot be edited or removed', () => {
   assert.equal(canChangeBudgetItem(budget, { ...item, isSystemGenerated: true }), false);
   assert.equal(canChangeBudgetItem(budget, { ...item, budgetId: 3 }), false);
   assert.equal(canChangeBudgetItem(budget, { ...item, budgetMonth: '2026-12-01' }), false);
+});
+
+test('finalized-period status stays on Budgets rather than the item overview', () => {
+  const read = (file) => readFileSync(new URL('../src/features/budgets/presentation/' + file, import.meta.url), 'utf8');
+  const main = read('BudgetsOverviewView.tsx');
+  const item = read('BudgetItemDetailView.tsx');
+  assert.match(main, /budget\.isFinalized && model\.finalizedKey !== getBudgetKey\(budget\) \? <FeedbackNotice title="Budget finalized"/);
+  assert.doesNotMatch(item, /Finalized budget|Budget item changes are unavailable/);
+  assert.match(item, /item\.isSystemGenerated \? \(\s*<FeedbackNotice title="Managed by ZakaInsights"/);
+  assert.match(item, /action=\{model\.editable \? <ActionButton label="Actions"/);
+  assert.match(item, /visible=\{deleteVisible && model\.editable\}/);
 });

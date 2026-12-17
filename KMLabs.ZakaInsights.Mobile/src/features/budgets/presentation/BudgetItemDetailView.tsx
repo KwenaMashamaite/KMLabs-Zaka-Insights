@@ -107,8 +107,6 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation }:
         {model.state.data !== null ? <ItemSummary item={item} /> : null}
         {model.state.data !== null && item.isSystemGenerated ? (
           <FeedbackNotice title="Managed by ZakaInsights" message="This item can’t be edited or removed." tone="info" compact />
-        ) : model.state.data !== null && period.isFinalized ? (
-          <FeedbackNotice title="Finalized budget" message="Budget item changes are unavailable." tone="info" compact />
         ) : null}
         <BudgetDetailTabs active={model.detailView} onChange={model.setDetailView} />
         <LoadBoundary state={model.state} loadingLabel="Loading budget item transactions" failureTitle="Couldn’t load transactions"
