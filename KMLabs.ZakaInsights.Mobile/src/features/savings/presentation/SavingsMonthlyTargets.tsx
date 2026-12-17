@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
-import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
+import { SheetConfirmationAction } from '../../../shared/components/ConfirmationActions';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
 import { SelectablePanel } from '../../../shared/components/SelectablePanel';
 import { SelectField } from '../../../shared/components/SelectField';
@@ -108,8 +108,8 @@ export function SavingsMonthlyTargets({ goal, client, refresh, onAllocate, linke
     </BottomSheet> : null}
     {draft && !picker ? <BottomSheet visible title={editing === undefined ? 'Add monthly target' : 'Edit monthly target'} dismissible={!busy}
       onClose={() => { if (!flight.current) setDraft(undefined); }}
-      footer={<ConfirmationActions confirmLabel="Save target" busy={busy} confirmDisabled={!validation || 'error' in validation}
-        onCancel={() => setDraft(undefined)} onConfirm={() => { void save(); }} />}>
+      footer={<SheetConfirmationAction confirmLabel="Save target" busy={busy} confirmDisabled={!validation || 'error' in validation}
+        onConfirm={() => { void save(); }} />}>
       <TextField label="Target name" value={draft.name} disabled={busy} onChangeText={(name) => setDraft({ ...draft, name })} />
       <TextField label="Target amount (ZAR)" value={draft.amount} disabled={busy} keyboardType="decimal-pad" onChangeText={(amount) => setDraft({ ...draft, amount })} />
       <SelectField label="Target month" value={draft.month ? monthLabel(draft.month) : 'Choose month'} disabled={busy} onPress={() => setPicker(true)} />

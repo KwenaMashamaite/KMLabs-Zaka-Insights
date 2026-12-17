@@ -6,7 +6,7 @@ import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
 import { SavingsAccountTrigger } from './SavingsAccountControls';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { CalendarDatePicker } from '../../../shared/components/CalendarDatePicker';
-import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
+import { SheetConfirmationAction } from '../../../shared/components/ConfirmationActions';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
@@ -97,15 +97,15 @@ export function SavingsContributionsView({ client, accountKey: scope, onAccountC
       </View>
       <SavingsAccountSheet accounts={accounts} selectedKey={scope} visible={choosingAccount} onSelect={onAccountChange} onClose={() => setChoosingAccount(false)} />
       {draftPeriod ? <BottomSheet visible title="Contribution period" onClose={() => setDraftPeriod(undefined)}
-        footer={<ConfirmationActions confirmLabel="Done" onCancel={() => setDraftPeriod(undefined)} onConfirm={() => {
+        footer={<SheetConfirmationAction confirmLabel="Done" onConfirm={() => {
           if (draftPeriod === 'custom') setDraft(range); else setPeriod(draftPeriod);
           setDraftPeriod(undefined);
         }} />}>
         {contributionPeriods.map(({ key, label: name }) => <SelectablePanel key={key} label={name} selected={draftPeriod === key} onPress={() => setDraftPeriod(key)} />)}
       </BottomSheet> : null}
       {draft && !calendar ? <BottomSheet visible title="Custom date range" onClose={() => setDraft(undefined)}
-        footer={<ConfirmationActions confirmLabel="Apply dates" confirmDisabled={!validContributionRange(draft.from, draft.to)}
-          onCancel={() => setDraft(undefined)} onConfirm={() => { setRange(draft); setPeriod('custom'); setDraft(undefined); }} />}>
+        footer={<SheetConfirmationAction confirmLabel="Apply dates" confirmDisabled={!validContributionRange(draft.from, draft.to)}
+          onConfirm={() => { setRange(draft); setPeriod('custom'); setDraft(undefined); }} />}>
         <SelectField label="Start date" value={draft.from} onPress={() => setCalendar('from')} />
         <SelectField label="End date" value={draft.to} onPress={() => setCalendar('to')} />
         {!validContributionRange(draft.from, draft.to) ? <FeedbackNotice title="Check the date range" message="Choose an end date on or after the start date." compact /> : null}

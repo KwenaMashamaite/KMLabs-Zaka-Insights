@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { CalendarDatePicker } from '../../../shared/components/CalendarDatePicker';
-import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
+import { SheetConfirmationAction } from '../../../shared/components/ConfirmationActions';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SelectablePanel } from '../../../shared/components/SelectablePanel';
@@ -65,8 +65,8 @@ export function CombinedCreditView({ client, accounts, onBack }: {
       {picker === 'period' ? <ActionButton label="Custom range" variant="secondary" onPress={() => { setPicker(undefined); setDraft(dates); }} /> : null}
     </BottomSheet> : null}
     {draft && !calendar ? <BottomSheet visible title="Custom range" onClose={() => setDraft(undefined)}
-      footer={<ConfirmationActions confirmLabel="Apply range" confirmDisabled={!validCreditRange(draft)}
-        onCancel={() => setDraft(undefined)} onConfirm={() => { setRange(draft); setPeriod('custom'); setDraft(undefined); }} />}>
+      footer={<SheetConfirmationAction confirmLabel="Apply range" confirmDisabled={!validCreditRange(draft)}
+        onConfirm={() => { setRange(draft); setPeriod('custom'); setDraft(undefined); }} />}>
       <SelectField label="From" value={draft.from} onPress={() => setCalendar('from')} />
       <SelectField label="To" value={draft.to} onPress={() => setCalendar('to')} />
       {!validCreditRange(draft) ? <FeedbackNotice title="Choose a valid date range" message="The end date must be on or after the start date and no later than today." /> : null}

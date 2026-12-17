@@ -38,7 +38,6 @@ export function DocumentPasswordDialog({ client, required, visible, onCancel, on
       eyebrow="Document security" subtitle="This password is separate from your sign-in password."
       onClose={onCancel} dismissible={!busy}
       footer={<SheetActionFooter>
-        <ActionButton label="Cancel" variant="secondary" onPress={onCancel} disabled={busy} />
         <ActionButton label={model.activity === 'saving' ? 'Saving…' : 'Save password'}
           disabled={!model.canSave} busy={model.activity === 'saving'} onPress={() => { void save(); }} />
       </SheetActionFooter>}>

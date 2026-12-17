@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
-import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
+import { SheetConfirmationAction } from '../../../shared/components/ConfirmationActions';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
@@ -125,8 +125,8 @@ export function AccountDetailView({ identity, client, writer, onBack, onCredit, 
       <FeedbackNotice title="This can’t be undone" tone="warning" message="This removes the imported account, its transactions, retained statement PDFs and related savings data from ZakaInsights. It doesn’t close your bank account." />
       {removeFailed ? <ErrorNotice error={removeFailed} title="Couldn’t confirm removal" detail="The account is still shown. Refresh before trying again." /> : null}
     </ConfirmationSheet> : null}
-    {draft !== undefined && account ? <BottomSheet visible title="Edit account" onClose={close}
-      footer={<ConfirmationActions confirmLabel={failure ? 'Try again' : 'Save name'} onCancel={close}
+    {draft !== undefined && account ? <BottomSheet visible title="Edit account" onClose={close} dismissible={!saving}
+      footer={<SheetConfirmationAction confirmLabel={failure ? 'Try again' : 'Save name'}
         onConfirm={() => { void rename(); }} busy={saving} confirmDisabled={!draft.trim() || draft.trim() === account.name} />}>
       <TextField label="Account name" value={draft} disabled={saving} onChangeText={(value) => { setDraft(value); setFailure(undefined); }} />
       <Detail label="Bank" value={portfolioProviderLabel(account.provider)} />
