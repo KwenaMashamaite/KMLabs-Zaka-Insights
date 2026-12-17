@@ -126,7 +126,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
           </View>
         ) : null}
       </LoadBoundary>
-      <BudgetPeriodSheet budgets={budgets} onAdd={() => { setPeriodSheetVisible(false); addPeriod(); }}
+      <BudgetPeriodSheet budgets={budgets}
         onClose={() => setPeriodSheetVisible(false)} onSelect={(key) => { void model.selectBudget(key); }}
         selected={budget ? getBudgetKey(budget) : ''} visible={periodSheetVisible} />
       <BudgetConfirmationSheet busy={model.isFinalizing} error={model.actionError} pendingTitle="Finalizing budget…" danger confirmLabel="Finalize budget"
