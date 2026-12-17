@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
+import { ActionButton } from '../../../../shared/components/ActionButton';
+import { BottomSheet } from '../../../../shared/components/BottomSheet';
+import { SheetActionFooter } from '../../../../shared/components/SheetActionFooter';
 import { SearchField } from '../../../../shared/components/SearchField';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
 import { SelectField } from '../../../../shared/components/SelectField';
@@ -27,6 +29,7 @@ export function ProviderCategorySelector({
   const [search, setSearch] = useState('');
   const [pending, setPending] = useState<string>();
   const visibleOptions = filterProviderCategories(options, search);
+  const canConfirm = pending !== undefined && options.includes(pending);
 
   function close() {
     setOpen(false);
@@ -48,19 +51,20 @@ export function ProviderCategorySelector({
         }}
       />
       {open ? (
-        <ConfirmationSheet
+        <BottomSheet
           visible
           title="Provider categories"
           subtitle={`Categories available for ${provider}.`}
-          confirmLabel="Use category"
-          confirmDisabled={pending === undefined || !options.includes(pending)}
-          onCancel={close}
-          onConfirm={() => {
-            if (pending !== undefined && options.includes(pending)) {
-              onChange(pending);
-              close();
-            }
-          }}
+          purposeTone="info"
+          onClose={close}
+          footer={<SheetActionFooter>
+            <ActionButton label="Use category" disabled={!canConfirm} variant="primary"
+              onPress={() => {
+                if (!canConfirm) return;
+                onChange(pending);
+                close();
+              }} />
+          </SheetActionFooter>}
         >
           <View style={styles.search}>
             <SearchField placeholder="Search categories" value={search} onChangeText={setSearch} />
@@ -73,12 +77,11 @@ export function ProviderCategorySelector({
             <SelectablePanel
               key={option}
               label={option}
-              description={provider}
               selected={option === pending}
               onPress={() => setPending(option)}
             />
           ))}
-        </ConfirmationSheet>
+        </BottomSheet>
       ) : null}
     </>
   );
