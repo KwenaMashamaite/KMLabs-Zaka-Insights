@@ -14,10 +14,11 @@ test('allocation uses the server’s available amount and subtracts unallocated 
   assert.deepEqual(budgetAmounts({ amount: 1000, availableAmount: 400 }, items), { budgeted: 600, unallocated: 75, remaining: 325 });
 });
 
-test('managed items are not returned as editable search results', () => {
+test('budget search includes managed and regular items but excludes components', () => {
   assert.deepEqual(filterBudgetItems(items, ' ReCurring '), [rent]);
-  assert.deepEqual(filterBudgetItems(items, 'income'), []);
-  assert.deepEqual(filterBudgetItems(items, ''), [rent, groceries]);
+  assert.deepEqual(filterBudgetItems(items, 'income'), [system[1]]);
+  assert.deepEqual(filterBudgetItems(items, ' system '), system);
+  assert.deepEqual(filterBudgetItems([...items, { ...rent, id: 5, isComponent: true }], ''), items);
 });
 
 test('budgeted and actual series keep protected income out and use real unallocated spend', () => {

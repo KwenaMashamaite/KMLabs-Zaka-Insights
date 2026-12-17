@@ -41,7 +41,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
   const [finalizeKey, setFinalizeKey] = useState<string | null>(null);
   const [spendView, setSpendView] = useState<SpendView>('budgeted');
   const [chartType, setChartType] = useState<BudgetChartType>('bar');
-  const model = useBudgetsOverviewViewModel(client, savedPeriod?.savedBudgetKey ?? savedPeriod?.itemBudgetKey, savedPeriod?.linkedBudgetKey);
+  const model = useBudgetsOverviewViewModel(client, savedPeriod?.savedBudgetKey ?? savedPeriod?.itemBudgetKey, savedPeriod?.linkedBudgetKey, savedPeriod?.linkedBudgetRequestId);
   const { state, selectedBudget: budget } = model;
   usePreventRemove(model.isFinalizing, () => {});
   const refresh = () => { void state.refresh(); };
@@ -49,8 +49,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
   const budgets = state.data?.budgets ?? [];
   const allItems = state.data?.items ?? [];
   const items = allItems.filter((item) => !item.isComponent);
-  const list = filterBudgetItems(items, model.search);
-  const managed = items.some((item) => item.isSystemGenerated);
+  const list = filterBudgetItems(allItems, model.search);
   const canFinalize = budget && canFinalizeBudget(budget);
   const amounts = budget ? budgetAmounts(budget, items) : null;
   const budgetStyles = createBudgetStyles(colors);
@@ -105,8 +104,6 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
                 {items.length > 0 ? <BudgetAllocationCard budget={budget} items={items} /> : null}
                 <View style={styles.heading}>
                   <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Budget items</Text>
-                  {managed ? <ActionButton label="Managed items" variant="text"
-                    onPress={() => navigation.navigate('ManagedBudgetItems', { budget })} /> : null}
                   {canFinalize ? <ActionButton label="Finalize" variant="text" disabled={state.activity !== 'idle'} onPress={() => {
                     model.clearActionError();
                     setFinalizeKey(getBudgetKey(budget));
@@ -121,7 +118,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
                 {list.length === 0 ? (
                   model.search.trim() ? <FeedbackNotice title="No matching items" message="Try a different name without changing the period."
                     tone="info" variant="panel" actionLabel="Clear search" onAction={() => model.setSearch('')} />
-                    : <FeedbackNotice title="No budget items yet" message="There are no editable items for this period."
+                    : <FeedbackNotice title="No budget items yet" message="There are no budget items for this period."
                       tone="info" variant="panel" actionLabel={!budget.isFinalized ? 'Add budget item' : undefined} onAction={addItem} />
                 ) : list.map((item) => (
                   <BudgetItemListCard key={item.id} item={item}

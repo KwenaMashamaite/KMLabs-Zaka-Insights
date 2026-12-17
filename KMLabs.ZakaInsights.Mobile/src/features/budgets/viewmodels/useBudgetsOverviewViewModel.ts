@@ -7,12 +7,13 @@ import { BudgetWorkspaceView } from '../models/BudgetWorkspaceView';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
 import { formatMonth, monthInputDate, monthKey } from './budgetFormatting';
 
-export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudgetKey?: string, linkedBudgetKey?: string) {
+export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudgetKey?: string, linkedBudgetKey?: string, linkedBudgetRequestId?: number) {
   const requestedKey = useRef(linkedBudgetKey ?? savedBudgetKey ?? '');
   const exactLink = useRef(linkedBudgetKey);
-  const previousLink = useRef(linkedBudgetKey);
-  if (previousLink.current !== linkedBudgetKey) {
-    previousLink.current = linkedBudgetKey;
+  const linkIdentity = linkedBudgetKey ? `${linkedBudgetKey}:${linkedBudgetRequestId ?? ''}` : undefined;
+  const previousLink = useRef(linkIdentity);
+  if (previousLink.current !== linkIdentity) {
+    previousLink.current = linkIdentity;
     exactLink.current = linkedBudgetKey;
     if (linkedBudgetKey) requestedKey.current = linkedBudgetKey;
   }
@@ -49,7 +50,13 @@ export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudg
     return { budgets, budget, items };
   }, [client]);
 
-  const state = useLoadBoundary(`budget-workspace:${linkedBudgetKey ?? ''}`, load);
+  const state = useLoadBoundary(`budget-workspace:${linkIdentity ?? ''}`, load);
+  useEffect(() => {
+    if (linkIdentity) {
+      setWorkspaceView('budgets');
+      setSearch('');
+    }
+  }, [linkIdentity]);
   const selectedBudget = state.data?.budget ?? null;
   const selectedKey = selectedBudget ? getBudgetKey(selectedBudget) : undefined;
   useEffect(() => {

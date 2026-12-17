@@ -20,8 +20,9 @@ export function budgetAmounts(budget: Budget, items: BudgetItem[]) {
 
 export function filterBudgetItems(items: BudgetItem[], search: string): BudgetItem[] {
   const query = search.trim().toLowerCase();
-  return items.filter((item) => !item.isSystemGenerated &&
-    (!query || `${item.name} ${item.transactionCount} ${item.isRecurring ? 'recurring' : ''}`.toLowerCase().includes(query)));
+  return items.filter((item) => !item.isComponent &&
+    (!query || `${item.name} ${item.transactionCount} ${item.isRecurring ? 'recurring' : ''} ${item.isSystemGenerated ? 'system' : ''}`
+      .toLowerCase().includes(query)));
 }
 
 export function budgetSpendRows(items: BudgetItem[], mode: SpendView, remaining: number) {

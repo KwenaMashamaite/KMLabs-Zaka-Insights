@@ -28,7 +28,6 @@ Verified against the Mobile navigation and screen components, including nested s
 | budgets | `src/features/budgets/presentation/BudgetRecurringHistoryView.tsx` | Spending history |
 | budgets | `src/features/budgets/presentation/BudgetTransactionDetailView.tsx` | transaction.description  /  /  'Transaction' |
 | budgets | `src/features/budgets/presentation/BudgetsOverviewView.tsx` | Budgets |
-| budgets | `src/features/budgets/presentation/ManagedBudgetItemsView.tsx` | Managed budget items |
 | chat | `src/features/chat/presentation/ReferencedTransactionsView.tsx` | Referenced transactions |
 | chat | `src/features/chat/presentation/SavedConversationsView.tsx` | Saved conversations |
 | documents | `src/features/documents/presentation/DocumentAccessView.tsx` | Documents |
