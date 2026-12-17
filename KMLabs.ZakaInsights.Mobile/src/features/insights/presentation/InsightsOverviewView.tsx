@@ -25,7 +25,7 @@ import { financialMovement, financialPosition } from '../viewmodels/insightsOver
 
 interface InsightsOverviewViewProps {
   session: AuthSession;
-  onBack: () => void;
+  onBack?: () => void;
   onOpenBudgets: () => void;
   onOpenSavings: () => void;
   scope?: TransactionFilterState;

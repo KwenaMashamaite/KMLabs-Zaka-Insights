@@ -37,6 +37,7 @@ function MainTabs({ session, onProfileSaved, onAccountDeleted }: Pick<MainTabNav
 
   return (
     <Tab.Navigator
+      backBehavior="none"
       tabBar={(props) => (
         <MainTabBar
           {...props}

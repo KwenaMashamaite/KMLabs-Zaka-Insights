@@ -16,7 +16,7 @@ import { SavingsBalancePanel } from './SavingsBalancePanel';
 
 interface SavingsViewProps {
   accounts: ReturnType<typeof useSavingsAccounts>;
-  onBack: () => void;
+  onBack?: () => void;
   onOpenUploads: () => void;
   selectedKey: string | null;
   onSelect: (accountKey: string | null) => void;

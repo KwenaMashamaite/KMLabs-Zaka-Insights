@@ -29,7 +29,7 @@ import { budgetReportSnapshot } from '../viewmodels/budgetReportSnapshot';
 interface BudgetReportSnapshotViewProps {
   client: BudgetReportsClient;
   budgets: Pick<IBudgetsApiClient, 'getBudgets' | 'getBudgetItems'>;
-  onBack: () => void;
+  onBack?: () => void;
   onOpenBudget: (budget: Budget, item?: BudgetItem) => void;
 }
 

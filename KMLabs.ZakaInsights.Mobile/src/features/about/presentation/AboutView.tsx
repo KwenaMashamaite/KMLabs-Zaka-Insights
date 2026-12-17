@@ -24,7 +24,7 @@ const steps: readonly { icon: ControlIconName; title: string; detail: string }[]
 ];
 
 export interface AboutViewProps {
-  onBack: () => void;
+  onBack?: () => void;
   onOpenWorkspace: (id: FeatureGuideId) => void;
   initialTopic?: FeatureGuideId;
 }

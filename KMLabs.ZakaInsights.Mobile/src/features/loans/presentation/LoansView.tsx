@@ -19,7 +19,7 @@ import type { LoansClient } from '../services/LoansClient';
 const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
 const percent = new Intl.NumberFormat('en-ZA', { maximumFractionDigits: 2 });
 
-export function LoansView({ client, onBack, onUploads }: { client: LoansClient; onBack: () => void; onUploads: () => void }) {
+export function LoansView({ client, onBack, onUploads }: { client: LoansClient; onBack?: () => void; onUploads: () => void }) {
   const { colors } = useAppTheme();
   const [tab, setTab] = useState<LoansTab>('overview');
   const load = useCallback((signal: AbortSignal) => tab === 'overview' ? client.getOverview(signal) : Promise.resolve(null), [client, tab]);

@@ -27,7 +27,7 @@ import { useSignOutConfirmation } from './SignOutConfirmationProvider';
 
 interface ProfileViewProps {
   client: ProfileApiClient;
-  onBack: () => void;
+  onBack?: () => void;
   onAccountDeleted: () => Promise<void>;
   onProfileSaved: (profile: AuthProfile) => void;
 }

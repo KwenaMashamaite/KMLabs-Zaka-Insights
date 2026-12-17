@@ -26,7 +26,7 @@ interface DocumentLibraryViewProps {
   client: DocumentLibraryClient;
   passwordClient: IUploadsApiClient;
   emailClient: BudgetReportEmailClient;
-  onBack: () => void;
+  onBack?: () => void;
   onOpen: (document: LibraryDocument) => void;
 }
 

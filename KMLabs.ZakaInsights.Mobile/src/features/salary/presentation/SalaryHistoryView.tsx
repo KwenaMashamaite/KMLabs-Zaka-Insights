@@ -24,7 +24,7 @@ import { createSalaryStyles } from './salaryStyles';
 
 interface SalaryHistoryViewProps {
   client: ISalaryApiClient;
-  onBack: () => void;
+  onBack?: () => void;
   workspaceTabs: ReactNode;
   mode?: 'history' | 'increase';
   filters: SalaryHistoryFilters;

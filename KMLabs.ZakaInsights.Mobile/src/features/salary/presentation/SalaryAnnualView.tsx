@@ -23,7 +23,7 @@ const labels: Record<AnnualSalaryMetric, string> = { ctc: 'CTC', bonus: 'Bonus',
 const allMetrics: AnnualSalaryMetric[] = ['ctc', 'bonus', 'gross', 'deductions', 'nett'];
 
 export function SalaryAnnualView({ client, provider, onProviderChange, onBack, workspaceTabs }: {
-  client: ISalaryApiClient; provider: string; onProviderChange: (provider: string) => void; onBack: () => void;
+  client: ISalaryApiClient; provider: string; onProviderChange: (provider: string) => void; onBack?: () => void;
   workspaceTabs: ReactNode;
 }) {
   const { colors } = useAppTheme();
