@@ -21,6 +21,7 @@ import { SalaryHistoryView } from './SalaryHistoryView';
 import { SalaryPayslipDetailsView } from './SalaryPayslipDetailsView';
 import { SalaryPayslipsView } from './SalaryPayslipsView';
 import { SalaryStackParamList } from './SalaryNavigation';
+import { SalaryWorkspaceTabs } from './components/SalaryWorkspaceTabs';
 
 const Stack = createNativeStackNavigator<SalaryStackParamList>();
 
@@ -50,6 +51,10 @@ export function SalaryNavigator({ session }: SalaryNavigatorProps) {
         removedPayslips={removedPayslips} lastRemovedPayslip={lastRemovedPayslip} onDismissRemoval={() => setLastRemovedPayslip(undefined)} />}</Stack.Screen>
       <Stack.Screen name="Benefits">{({ navigation }) => <BenefitsView client={benefitsClient} provider={benefitProvider}
         search={benefitSearch} onProviderChange={setBenefitProvider} onSearchChange={setBenefitSearch} onBack={navigation.goBack}
+        workspaceTabs={<SalaryWorkspaceTabs active="benefits" onChange={(value) => {
+          if (value === 'payslips') navigation.popTo('Payslips');
+          if (value === 'history') navigation.popTo('History');
+        }} />}
         onOpen={(identity) => navigation.navigate('PetrolStatement', identity)} />}</Stack.Screen>
       <Stack.Screen name="PetrolStatement">{({ navigation, route }) => <PetrolStatementView client={benefitsClient}
         identity={route.params} onBack={navigation.goBack} onPdf={(identity) => navigation.navigate('PetrolStatementPdf', identity)} />}</Stack.Screen>

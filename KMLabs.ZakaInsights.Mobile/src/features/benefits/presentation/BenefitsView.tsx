@@ -1,5 +1,6 @@
 import { SheetActionFooter } from '../../../shared/components/SheetActionFooter';
 import { useCallback, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
@@ -27,10 +28,11 @@ interface BenefitsViewProps {
   onProviderChange: (provider: string) => void;
   onSearchChange: (query: string) => void;
   onBack: () => void;
+  workspaceTabs: ReactNode;
   onOpen: (identity: PetrolStatementIdentity) => void;
 }
 
-export function BenefitsView({ client, provider, search, onProviderChange, onSearchChange, onBack, onOpen }: BenefitsViewProps) {
+export function BenefitsView({ client, provider, search, onProviderChange, onSearchChange, onBack, workspaceTabs, onOpen }: BenefitsViewProps) {
   const { colors } = useAppTheme();
   const load = useCallback((signal: AbortSignal) => client.getPetrolCards(signal), [client]);
   const state = useLoadBoundary('petrol-card-benefits', load);
@@ -47,6 +49,7 @@ export function BenefitsView({ client, provider, search, onProviderChange, onSea
     <Screen header={<ScreenHeader eyebrow="Salary" title="Benefits" description="Browse imported petrol-card statements by provider." onBack={onBack} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
+        {workspaceTabs}
         <SearchField label="Search petrol-card statements" placeholder="Month, company or provider" value={search} onChangeText={onSearchChange} />
         <SelectField label="Provider" value={providerLabel(provider)} expanded={draftProvider !== undefined} onPress={() => setDraftProvider(provider)} />
         <LoadBoundary state={state} loadingLabel="Loading petrol-card statements" failureTitle="Couldn’t load petrol-card statements"

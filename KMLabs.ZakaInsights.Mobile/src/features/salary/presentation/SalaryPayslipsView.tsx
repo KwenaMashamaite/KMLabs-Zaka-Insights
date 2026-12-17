@@ -1,7 +1,6 @@
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ActionButton } from '../../../shared/components/ActionButton';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
@@ -42,10 +41,13 @@ export function SalaryPayslipsView({ client, navigation, removedPayslips, lastRe
 
   return (
     <Screen header={<ScreenHeader title="Salary" description="Browse payslips and follow changes in your pay."
-        titleAction={<ActionButton label="Benefits" icon="wallet" variant="secondary" onPress={() => navigation.navigate('Benefits')} />} onBack={navigation.getParent() ? () => navigation.getParent()?.goBack() : undefined} />}
+        onBack={navigation.getParent() ? () => navigation.getParent()?.goBack() : undefined} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
-        <SalaryWorkspaceTabs active="payslips" onChange={(value) => { if (value === 'history') navigation.navigate('History'); }} />
+        <SalaryWorkspaceTabs active="payslips" onChange={(value) => {
+          if (value === 'history') navigation.navigate('History');
+          if (value === 'benefits') navigation.navigate('Benefits');
+        }} />
         <SelectField label="Provider" value={model.selectedProvider === allSalaryProviders ? 'All providers' : model.selectedProvider}
           onPress={() => setChoosingProvider(true)} expanded={choosingProvider} disabled={!hasPayslips && !filtered} />
         <SearchField label="Search payslips" placeholder="Month, provider or line item" value={model.search} onChangeText={model.setSearch} />
