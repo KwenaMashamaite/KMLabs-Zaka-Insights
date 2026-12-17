@@ -22,6 +22,7 @@ const artwork = {
   category: require('../../../assets/about/tag.webp'),
   search: require('../../../assets/about/search.webp'),
   filter: require('../../../assets/feature-icons/filter.webp'),
+  sort: require('../../../assets/feature-icons/sort.webp'),
   microphone: require('../../../assets/feature-icons/microphone.webp'),
   split: require('../../../assets/feature-icons/split.webp'),
   lock: require('../../../assets/feature-icons/lock.webp'),
