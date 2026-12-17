@@ -4,7 +4,7 @@ import type { AppError } from '../../../shared/errors/AppError';
 import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
 import { bankProviderPresentation } from '../../../shared/components/bankProviderPresentation';
 import { usePreventRemove } from '@react-navigation/native';
-import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
+import { SheetConfirmationAction } from '../../../shared/components/ConfirmationActions';
 import { TextField } from '../../../shared/components/TextField';
 import { parseCompanyLimit, petrolEmployeeContribution } from '../viewmodels/petrolCompanyLimit';
 import { PetrolVehiclePanel } from './PetrolVehiclePanel';
@@ -144,8 +144,8 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
       </LoadBoundary>
       {limitDraft !== undefined ? <BottomSheet visible title="Company limit" subtitle="Recurring employer contribution" dismissible={!limitBusy}
         onClose={() => { if (!limitFlight.current) setLimitDraft(undefined); }}
-        footer={<ConfirmationActions confirmLabel="Save limit" busy={limitBusy} confirmDisabled={amount === undefined}
-          onCancel={() => setLimitDraft(undefined)} onConfirm={() => { void saveLimit(); }} />}>
+        footer={<SheetConfirmationAction confirmLabel="Save limit" busy={limitBusy} confirmDisabled={amount === undefined}
+          onConfirm={() => { void saveLimit(); }} />}>
         <TextField label="Monthly company limit (ZAR)" value={limitDraft} disabled={limitBusy} keyboardType="decimal-pad"
           error={limitDraft && amount === undefined ? 'Enter an amount of zero or more, with up to two decimal places.' : undefined}
           onChangeText={(value) => { setLimitDraft(value); setLimitFailed(undefined); }} />

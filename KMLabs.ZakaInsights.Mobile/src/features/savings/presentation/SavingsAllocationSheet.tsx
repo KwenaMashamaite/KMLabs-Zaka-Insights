@@ -5,7 +5,7 @@ import { usePreventRemove } from '@react-navigation/native';
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
-import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
+import { SheetConfirmationAction } from '../../../shared/components/ConfirmationActions';
 import { Panel } from '../../../shared/components/Panel';
 import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
 import { TextField } from '../../../shared/components/TextField';
@@ -60,8 +60,8 @@ export function SavingsAllocationSheet({ goal, targetId, client, onCancel, onSav
 
   return <BottomSheet visible title={targetId === undefined ? 'Allocate savings' : 'Allocate to target'} subtitle={goal.name}
     dismissible={!durable} onClose={() => { if (!flight.current) onCancel(); }}
-    footer={<ConfirmationActions confirmLabel="Commit allocation" confirmDisabled={!canSubmit} busy={durable}
-      onCancel={onCancel} onConfirm={() => { void commit(); }} />}>
+    footer={<SheetConfirmationAction confirmLabel="Commit allocation" confirmDisabled={!canSubmit} busy={durable}
+      onConfirm={() => { void commit(); }} />}>
     <Panel style={{ gap: spacing.xs }}>
       <Text style={[typography.caption, { color: colors.muted }]}>Available to allocate</Text>
       <Text style={[typography.display, { color: colors.text }]}>{money.format(goal.allocationBudget)}</Text>

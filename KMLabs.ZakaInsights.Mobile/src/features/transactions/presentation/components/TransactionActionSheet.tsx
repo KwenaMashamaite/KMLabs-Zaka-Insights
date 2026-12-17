@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
-import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
+import { SheetConfirmationAction } from '../../../../shared/components/ConfirmationActions';
 import { SheetAction } from '../../../../shared/components/SheetAction';
 import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
@@ -123,7 +123,7 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
       subtitle={page === 'revertDescription' ? name + ' · ' + selected.provider + '\nRestore the original bank description.'
         : undefined}
       footer={isRevert ? (
-        <ConfirmationActions busy={isBusy} confirmLabel="Revert description" danger onCancel={onClose} onConfirm={() => void confirmRevert()} />
+        <SheetConfirmationAction busy={isBusy} confirmLabel="Revert description" danger onConfirm={() => void confirmRevert()} />
       ) : page !== 'actions' ? <ActionButton label="Back to actions" variant="secondary" onPress={backToActions} /> : undefined}
     >
       {page === 'actions' ? (

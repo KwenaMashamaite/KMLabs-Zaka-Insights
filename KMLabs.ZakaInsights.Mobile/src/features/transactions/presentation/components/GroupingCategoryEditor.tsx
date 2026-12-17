@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
-import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
+import { SheetConfirmationAction } from '../../../../shared/components/ConfirmationActions';
 import { SearchField } from '../../../../shared/components/SearchField';
 import { SelectField } from '../../../../shared/components/SelectField';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
@@ -137,8 +137,8 @@ export function GroupingCategoryEditor({ client, categories, category, parentId,
   return (
     <BottomSheet visible dismissible={!busy} title={choice?.title ?? (rule ? 'Matching rule' : formTitle)}
       subtitle={choice ? undefined : rule ? 'Choose when a transaction belongs to this group.' : 'Grouping category'}
-      onClose={close} footer={<ConfirmationActions busy={busy} confirmLabel={choice ? 'Apply' : rule ? 'Use rule' : 'Save category'}
-        confirmDisabled={Boolean(choice && !choice.multiple && choice.selected.length === 0)} onCancel={close} onConfirm={confirm} />}>
+      onClose={close} footer={<SheetConfirmationAction busy={busy} confirmLabel={choice ? 'Apply' : rule ? 'Use rule' : 'Save category'}
+        confirmDisabled={Boolean(choice && !choice.multiple && choice.selected.length === 0)} onConfirm={confirm} />}>
       <View style={styles.stack}>
         {choice ? (
           <>

@@ -95,5 +95,6 @@ test('finalized budget restrictions and dialogs use shared notices without chang
   const confirmation = await load('shared/components/ConfirmationSheet.tsx');
   assert.match(confirmation, /dismissible=\{!busy\}/);
   assert.match(confirmation, /purposeTone=\{danger \? 'warning' : 'info'\}/);
-  assert.match(confirmation, /onCancel=\{onCancel\}[\s\S]*onConfirm=\{onConfirm\}/);
+  assert.match(confirmation, /onClose=\{onCancel\}/);
+  assert.match(confirmation, /onConfirm=\{onConfirm\}/);
 });

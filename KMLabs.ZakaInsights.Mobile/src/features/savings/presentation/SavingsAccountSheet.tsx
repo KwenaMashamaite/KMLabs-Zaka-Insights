@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
-import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
+import { SheetConfirmationAction } from '../../../shared/components/ConfirmationActions';
 import { spacing } from '../../../theme/layoutTokens';
 import type { SavingsAccount } from '../models/SavingsAccount';
 import { savingsAccountDetail, savingsAccountKey, savingsAccountLabel } from '../viewmodels/savingsBalances';
@@ -40,7 +40,7 @@ export function SavingsAccountSheet({ accounts, selectedKey, visible, onClose, o
       title="Savings account"
       subtitle="Choose the account scope for this workspace"
       onClose={onClose}
-      footer={<ConfirmationActions confirmLabel="Done" onCancel={onClose} onConfirm={confirm} confirmDisabled={!valid} />}
+      footer={<SheetConfirmationAction confirmLabel="Done" onConfirm={confirm} confirmDisabled={!valid} />}
     >
       <View style={styles.options}>
         <SavingsAccountOption title="All savings accounts" detail="Show balances for every account"
