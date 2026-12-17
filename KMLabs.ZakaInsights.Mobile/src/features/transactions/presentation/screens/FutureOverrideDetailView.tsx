@@ -69,9 +69,9 @@ export function FutureOverrideDetailView({ client, navigation, rule }: FutureOve
       footer={<ConfirmationActions cancelLabel="Back" confirmLabel="Cancel rule" danger busy={busy}
         onCancel={goBack} onConfirm={() => setConfirming(true)} />}>
       <View style={styles.stack}>
-        <Panel style={styles.stack}>
-          {fields.map(([label, value]) => (
-            <View key={label} style={styles.field}>
+        <Panel>
+          {fields.map(([label, value], index) => (
+            <View key={label} style={[styles.field, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.softBorder }]}>
               <Text style={[typography.caption, { color: colors.muted }]}>{label}</Text>
               <Text style={[styles.value, { color: colors.text }]}>{value}</Text>
             </View>
@@ -94,6 +94,6 @@ export function FutureOverrideDetailView({ client, navigation, rule }: FutureOve
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
-  field: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm },
-  value: { ...typography.body, flexShrink: 1, fontWeight: '700' },
+  field: { gap: spacing.xs, paddingVertical: spacing.sm },
+  value: { ...typography.body, fontWeight: '600' },
 });
