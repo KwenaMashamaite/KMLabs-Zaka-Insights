@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { CartesianChart } from '../../../shared/charts/CartesianChart';
 import { datePosition } from '../../../shared/charts/chartScale';
@@ -21,8 +22,9 @@ import { createSalaryStyles } from './salaryStyles';
 const labels: Record<AnnualSalaryMetric, string> = { ctc: 'CTC', bonus: 'Bonus', gross: 'Gross', deductions: 'Deductions', nett: 'Nett' };
 const allMetrics: AnnualSalaryMetric[] = ['ctc', 'bonus', 'gross', 'deductions', 'nett'];
 
-export function SalaryAnnualView({ client, provider, onProviderChange, onBack }: {
+export function SalaryAnnualView({ client, provider, onProviderChange, onBack, workspaceTabs }: {
   client: ISalaryApiClient; provider: string; onProviderChange: (provider: string) => void; onBack: () => void;
+  workspaceTabs: ReactNode;
 }) {
   const { colors } = useAppTheme();
   const [sheet, setSheet] = useState<'provider' | 'metric' | null>(null);
@@ -41,6 +43,7 @@ export function SalaryAnnualView({ client, provider, onProviderChange, onBack }:
     <Screen header={<ScreenHeader title="Annual salary" eyebrow="Salary history" description="Compare the imported pay totals for each calendar year." onBack={onBack} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
+        {workspaceTabs}
         <SelectField label="Provider" value={provider === 'All' ? 'All providers' : provider} expanded={sheet === 'provider'}
           onPress={() => setSheet('provider')} />
         <SelectField label="Metric" value={active ? labels[active] : 'All metrics'} expanded={sheet === 'metric'}

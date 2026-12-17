@@ -6,8 +6,6 @@ export type SalaryStackParamList = {
   Benefits: undefined;
   PetrolStatementPdf: PetrolStatementIdentity;
   PetrolStatement: PetrolStatementIdentity;
-  Increase: undefined;
-  Annual: undefined;
   PayslipDetails: { paySlip: PaySlip };
   PayslipDocument: { paySlip: PaySlip };
   Payslips: undefined;
