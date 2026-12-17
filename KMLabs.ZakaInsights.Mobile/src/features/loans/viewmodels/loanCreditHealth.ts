@@ -2,7 +2,7 @@ import type { LoanCreditOverview } from '../models/LoanCreditOverview';
 
 export function creditHealthBand(percent: number) {
   if (!Number.isFinite(percent)) return undefined;
-  return percent < 30 ? 'Healthy' : percent <= 50 ? 'Watch' : 'High';
+  return percent < 30 ? 'Healthy' : percent <= 50 ? 'Moderate' : 'High';
 }
 
 export function readLoanCreditOverview(value: unknown): LoanCreditOverview {
