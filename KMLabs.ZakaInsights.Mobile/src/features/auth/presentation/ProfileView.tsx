@@ -92,27 +92,33 @@ export function ProfileView({ client, onBack, onProfileSaved, onAccountDeleted }
 
   const profile = state.data;
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Profile" description="Update your name and manage your ZakaInsights account." onBack={busy ? undefined : onBack} />}
-      refreshControl={busy ? undefined : refreshControl}>
-      <View style={styles.stack}>
-        {saved ? <FeedbackNotice title="Profile updated" tone="success" actionLabel="Dismiss" onAction={() => setSaved(false)} /> : null}
-        <LoadBoundary state={state} loadingLabel="Loading profile" failureTitle="Couldn’t load your profile" empty={!profile}
-          emptyTitle="No profile available" emptyMessage="Refresh to check your profile." onRetry={refresh}>
-          {profile ? <>
-            <Panel style={styles.stack}>
-              <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{profile.name} {profile.surname}</Text>
-              <Text style={[typography.caption, { color: colors.muted }]}>Email address · read only</Text>
-              <Text style={[typography.body, { color: colors.text }]}>{profile.email}</Text>
-            </Panel>
-            <SheetAction icon="edit" label="Edit profile" hint="Update your name and surname" onPress={() => {
-              setDraft({ name: profile.name, surname: profile.surname });
-              setError(undefined);
-              setSaved(false);
-            }} />
-          </> : null}
-        </LoadBoundary>
-        {profile ? <ActionButton label="Delete account" variant="danger" disabled={busy} onPress={() => { setDeleteFailed(undefined); setDeleteOpen(true); }} /> : null}
-        <ActionButton disabled={busy} label="Sign out" variant="secondary" onPress={signOut} />
+    <Screen backdrop="home" header={<ScreenHeader title="Profile" description="View and manage your ZakaInsights profile and account." onBack={busy ? undefined : onBack} />}
+      refreshControl={busy ? undefined : refreshControl} contentStyle={styles.content}>
+      <View style={styles.content}>
+        <View style={styles.stack}>
+          {saved ? <FeedbackNotice title="Profile updated" tone="success" actionLabel="Dismiss" onAction={() => setSaved(false)} /> : null}
+          <LoadBoundary state={state} loadingLabel="Loading profile" failureTitle="Couldn’t load your profile" empty={!profile}
+            emptyTitle="No profile available" emptyMessage="Refresh to check your profile." onRetry={refresh}>
+            {profile ? <>
+              <Panel style={styles.profileCard}>
+                <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{profile.name} {profile.surname}</Text>
+                <View style={styles.email}>
+                  <Text style={[typography.caption, { color: colors.muted }]}>Email address</Text>
+                  <Text style={[typography.body, { color: colors.text }]}>{profile.email}</Text>
+                </View>
+              </Panel>
+              <SheetAction icon="edit" label="Edit profile" hint="Update your name and surname" onPress={() => {
+                setDraft({ name: profile.name, surname: profile.surname });
+                setError(undefined);
+                setSaved(false);
+              }} />
+            </> : null}
+          </LoadBoundary>
+        </View>
+        <View style={styles.actions}>
+          {profile ? <ActionButton label="Delete account" variant="danger" disabled={busy} onPress={() => { setDeleteFailed(undefined); setDeleteOpen(true); }} /> : null}
+          <ActionButton disabled={busy} label="Sign out" variant="secondary" onPress={signOut} />
+        </View>
       </View>
       <ConfirmationSheet visible={deleteOpen} title="Delete your account?" subtitle="This can’t be undone."
         confirmLabel={deleteFailed ? 'Retry deletion' : 'Delete account'} danger busy={busy}
@@ -135,4 +141,10 @@ export function ProfileView({ client, onBack, onProfileSaved, onAccountDeleted }
   );
 }
 
-const styles = StyleSheet.create({ stack: { gap: spacing.md } });
+const styles = StyleSheet.create({
+  content: { flexGrow: 1 },
+  stack: { gap: spacing.md },
+  profileCard: { gap: spacing.md, minWidth: 0 },
+  email: { gap: spacing.xs, minWidth: 0 },
+  actions: { marginTop: 'auto', paddingTop: spacing.lg, gap: spacing.sm },
+});
