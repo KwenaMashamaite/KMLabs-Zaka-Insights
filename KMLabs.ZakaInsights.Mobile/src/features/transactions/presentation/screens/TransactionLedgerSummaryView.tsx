@@ -105,7 +105,7 @@ export function TransactionLedgerSummaryView({ client, navigation, filter, summa
       <LoadBoundary state={state} empty={currentSummaries.length === 0}
         loadingLabel="Loading summary" failureTitle="Couldn’t load summary"
         emptyTitle="No summary available" emptyMessage="Choose a period with imported transactions to see its summary."
-        onRetry={() => void refresh()} refreshingLabel="Refreshing summary…">
+        onRetry={() => void refresh()}>
         <View style={styles.content}>
           {searchActive ? <Text style={[typography.caption, { color: colors.muted }]}>Description search applies to the ledger list.</Text> : null}
           {(['in', 'out', 'fees'] as const).map((key) => {

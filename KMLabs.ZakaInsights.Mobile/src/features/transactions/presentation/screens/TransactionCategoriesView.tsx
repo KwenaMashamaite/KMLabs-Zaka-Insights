@@ -50,7 +50,7 @@ export function TransactionCategoriesView({ client, navigation, initialMonth }: 
         }} />
         <SearchField placeholder="Search grouping categories" value={vm.search} onChangeText={vm.setSearch} />
         <LoadBoundary state={vm.state} empty={false} loadingLabel="Loading managed categories" failureTitle="Couldn’t load categories"
-          emptyTitle="No grouping categories" emptyMessage="" onRetry={refresh} refreshingLabel="Refreshing categories…">
+          emptyTitle="No grouping categories" emptyMessage="" onRetry={refresh}>
           <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Grouping categories</Text>
           {vm.items.length === 0 ? (
             <Panel><Text style={[typography.body, { color: colors.muted }]}>{vm.search.trim()

@@ -60,7 +60,7 @@ export function DerivedCategoriesView({ client, navigation }: DerivedCategoriesV
         <LoadBoundary state={state} loadingLabel="Loading derived categories" failureTitle="Couldn’t load categories"
           empty={items.length === 0} emptyTitle="No categories in this period"
           emptyMessage="Categories appear after transactions are imported for this period."
-          onRetry={refresh} refreshingLabel="Refreshing categories…">
+          onRetry={refresh}>
           <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Categories in this period</Text>
           <View style={styles.rows}>
             {items.map((item) => {

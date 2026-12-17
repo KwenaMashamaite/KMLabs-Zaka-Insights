@@ -57,7 +57,7 @@ export function OverrideHistoryView({ client, navigation, transaction }: Overrid
         <LoadBoundary state={state} loadingLabel="Loading override history" failureTitle="Couldn’t load history"
           empty={entries.length === 0} emptyTitle="No override history"
           emptyMessage="Changes already made to this transaction will appear here."
-          onRetry={refresh} refreshingLabel="Refreshing history…">
+          onRetry={refresh}>
           <View style={styles.content}>
             <View style={styles.summary}>
               <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Latest changes</Text>

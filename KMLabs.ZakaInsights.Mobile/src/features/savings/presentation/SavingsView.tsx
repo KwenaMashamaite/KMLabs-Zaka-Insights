@@ -62,7 +62,6 @@ export function SavingsView({ accounts: accountState, onBack, onOpenUploads, onB
         emptyActionLabel="Open Uploads"
         onEmptyAction={onOpenUploads}
         onRetry={() => { void refresh(); }}
-        refreshingLabel="Refreshing savings…"
       >
         <View style={styles.content}>
           <SelectField

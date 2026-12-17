@@ -126,7 +126,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
             emptyMessage={searching ? 'Try another description or clear your search.' : noAccounts ? 'Import a bank statement to see your transactions here.' : 'Try a different period or adjust your filters.'}
             emptyActionLabel={searching ? 'Clear search' : noAccounts ? 'Go to Uploads' : undefined}
             onEmptyAction={searching ? () => viewModel.setSearch('') : noAccounts ? openUploads : undefined}
-            onRetry={() => void viewModel.refresh()} refreshingLabel="Refreshing transactions…">
+            onRetry={() => void viewModel.refresh()}>
             <View />
           </LoadBoundary>
         }
