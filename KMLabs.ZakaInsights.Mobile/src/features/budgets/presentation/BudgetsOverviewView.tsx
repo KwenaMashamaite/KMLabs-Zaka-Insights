@@ -1,4 +1,5 @@
 import { BudgetItemListCard } from './components/BudgetItemListCard';
+import { Pill } from 'kmlabs.components.reactnative';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
@@ -62,21 +63,20 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
     <Screen edges={['top', 'left', 'right']} refreshControl={refreshControl}
       header={<ScreenHeader title="Budgets" description="Plan your spending and compare it with actual transactions."
         titleAction={<ActionButton label="New period" icon="calendar" variant="secondary" disabled={!state.data} onPress={addPeriod} />} />}>
-      <BudgetWorkspaceTabs active={model.workspaceView} onChange={model.setWorkspaceView} />
+      <View style={styles.workspaceTabs}>
+        <BudgetWorkspaceTabs active={model.workspaceView} onChange={model.setWorkspaceView} />
+      </View>
       <LoadBoundary state={state} loadingLabel="Loading budget period" failureTitle="Couldn’t load budgets"
         empty={!budget} emptyTitle="Plan a budget period" emptyMessage="Create a period before adding budget items."
         onRetry={refresh} emptyActionLabel="Create budget period" onEmptyAction={addPeriod}>
         {budget ? (
           <View style={styles.stack}>
             <SheetAction icon="budgets" label={formatLongMonth(budget.month)}
-              hint={`${formatDayMonth(budget.periodStartDate)} – ${formatDayMonth(budget.periodEndDate)}${budget.isFinalized ? ' · Finalized' : ''}`}
+              hint={`${formatDayMonth(budget.periodStartDate)} – ${formatDayMonth(budget.periodEndDate)}`}
               onPress={() => { if (state.activity === 'idle') setPeriodSheetVisible(true); }} />
             {savedPeriod?.savedBudgetKey === getBudgetKey(budget) && savedPeriod?.savedBudgetMonth ? (
               <FeedbackNotice title={savedPeriod.editedBudget ? 'Budget period updated' : 'Budget period created'}
                 message={formatLongMonth(savedPeriod.savedBudgetMonth)} tone="success" compact />
-            ) : null}
-            {model.finalizedKey === getBudgetKey(budget) && budget.isFinalized ? (
-              <FeedbackNotice title="Budget finalized" message="This period is now read-only." tone="success" compact />
             ) : null}
             {savedPeriod?.itemBudgetKey === getBudgetKey(budget) && savedPeriod?.removedItemName ? (
               <FeedbackNotice title="Budget item removed" message={savedPeriod.removedItemName} tone="success" compact />
@@ -89,14 +89,20 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
                   if (item) navigation.navigate('BudgetItemDetail', { budget, budgetItem: item });
                 }} />
             ) : null}
-            <ActionButton label="Period details" variant="text" onPress={() => navigation.navigate('BudgetPeriodForm', { budget, budgets })} />
+            <View style={styles.periodMeta}>
+              <ActionButton label="Period details" variant="text" onPress={() => navigation.navigate('BudgetPeriodForm', { budget, budgets })} />
+              {model.workspaceView === 'budgets' && budget.isFinalized ? (
+                <View accessibilityLiveRegion="polite">
+                  <Pill compact label="Finalised" tone="neutral" />
+                </View>
+              ) : null}
+            </View>
             {model.workspaceView === 'breakdown' ? (
               <BudgetBreakdownView budget={budget} items={items} mode={spendView} chartType={chartType}
                 onModeChange={setSpendView} onChartTypeChange={setChartType} onShowItems={() => model.setWorkspaceView('budgets')} />
             ) : (
               <>
                 {items.length > 0 ? <BudgetAllocationCard budget={budget} items={items} /> : null}
-                {budget.isFinalized && model.finalizedKey !== getBudgetKey(budget) ? <FeedbackNotice title="Budget finalized" message="Items are read-only." tone="info" compact /> : null}
                 <View style={styles.heading}>
                   <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Budget items</Text>
                   {managed ? <ActionButton label="Managed items" variant="text"
@@ -140,7 +146,9 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
 }
 
 const styles = StyleSheet.create({
+  workspaceTabs: { marginBottom: spacing.md },
   stack: { gap: spacing.md },
+  periodMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   heading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.sm },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stacked: { flexDirection: 'column', alignItems: 'stretch' },
