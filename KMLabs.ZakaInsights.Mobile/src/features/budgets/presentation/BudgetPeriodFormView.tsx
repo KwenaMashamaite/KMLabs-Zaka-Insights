@@ -17,7 +17,7 @@ import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
 import { Budget } from '../models/Budget';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
-import { formatCurrency, formatDate, formatLongMonth } from '../viewmodels/budgetFormatting';
+import { formatCurrency, formatLongMonth } from '../viewmodels/budgetFormatting';
 import { useBudgetPeriodViewModel } from '../viewmodels/useBudgetPeriodViewModel';
 import { getBudgetKey } from '../viewmodels/useBudgetsOverviewViewModel';
 import { BudgetStackParamList } from './BudgetNavigation';
@@ -44,6 +44,10 @@ export function BudgetPeriodFormView({ budget, budgets, client, navigation }: Bu
     if (saved && !isSaving) navigation.popTo('Overview', { savedBudgetKey: getBudgetKey(saved), savedBudgetMonth: saved.month, editedBudget: !!budget });
   }, [budget, isSaving, navigation, saved]);
 
+  useEffect(() => {
+    if (model.readOnly) navigation.goBack();
+  }, [model.readOnly, navigation]);
+
   const openMonth = (field: 'from' | 'until') => {
     Keyboard.dismiss();
     setMonthPicker(field);
@@ -57,22 +61,7 @@ export function BudgetPeriodFormView({ budget, budgets, client, navigation }: Bu
     }
   };
 
-  if (budget && model.readOnly) {
-    return (
-      <Screen header={<ScreenHeader title="Budget period" description="Review the committed dates and planned amount." eyebrow="Budgets" subtitle={formatLongMonth(budget.month)} onBack={navigation.goBack} />}>
-        <View style={styles.stack}>
-          <PeriodSummary amount={budget.amount} payDay={budget.payDay} />
-          {!budget.isFinalized ? <FeedbackNotice title="Budget period committed"
-            message="This period’s amount and dates can’t be edited." tone="info" /> : null}
-          <Panel>
-            <Text style={[typography.contentHeading, { color: colors.text }]}>Current dates</Text>
-            <Text style={[typography.body, { color: colors.muted }]}>{formatDate(budget.periodStartDate)} – {formatDate(budget.periodEndDate)}</Text>
-          </Panel>
-          <ActionButton label="Set up next budget period" variant="secondary" onPress={() => navigation.replace('BudgetPeriodForm', { budgets })} />
-        </View>
-      </Screen>
-    );
-  }
+  if (model.readOnly) return null;
 
   const form = (
     <View style={styles.stack}>

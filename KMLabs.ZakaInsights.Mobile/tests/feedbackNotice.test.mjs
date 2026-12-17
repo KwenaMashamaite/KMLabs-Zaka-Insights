@@ -92,7 +92,8 @@ test('budget confirmation explains finalisation without repeating the warning as
   assert.doesNotMatch(overview, /<FeedbackNotice title="Budget finalized"/);
   assert.match(overview, /copy="Once finalized, budget items cannot be added, changed, or removed\."/);
   const period = await load('features/budgets/presentation/BudgetPeriodFormView.tsx');
-  assert.match(period, /!budget\.isFinalized \? <FeedbackNotice title="Budget period committed"/);
+  assert.doesNotMatch(period, /title="Budget period committed"/);
+  assert.match(period, /title="This period can’t be changed once saved"/);
   const confirmation = await load('shared/components/ConfirmationSheet.tsx');
   assert.match(confirmation, /dismissible=\{!busy\}/);
   assert.match(confirmation, /purposeTone=\{danger \? 'warning' : 'info'\}/);
