@@ -4,6 +4,7 @@ import test from 'node:test';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import ts from 'typescript';
+import { primaryPanelArtwork } from '../src/shared/components/primaryPanelArtwork.ts';
 import { panelTabsVariant } from '../src/shared/components/panelTabsVariant.ts';
 
 const workspace = [{ label: 'Ledger' }, { label: 'Categories' }, { label: 'Overrides' }];
@@ -74,7 +75,8 @@ function resolveTabs(themeMode) {
     module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
   } }).outputText;
   const { PanelTabs } = evaluate(adapter, { ...imports, 'kmlabs.components.reactnative': controls,
-    react: { useState: () => [250, () => {}] }, './panelTabsVariant': { panelTabsVariant } });
+    react: { useState: () => [250, () => {}] }, './panelTabsVariant': { panelTabsVariant },
+    './AppArtwork': { AppArtwork: 'AppArtwork' }, './primaryPanelArtwork': { primaryPanelArtwork } });
   return { colors, controls, PanelTabs };
 }
 
@@ -111,11 +113,12 @@ test('SettingsLayout keeps the nested child directly below the primary row and h
   const tabs = { options: [{ value: 'chat', label: 'AI Chat' }], value: 'chat', onChange: () => {} };
   const subsections = PanelTabs({ ...tabs, label: 'Settings subsections', level: 'nested' });
   const settings = { tabAppearance: 'unfilled', screen: {}, query: '', results: [], panels: tabs, children: [subsections] };
-  const [search, body] = SettingsLayout(settings).props.children;
+  const [slot, search, body] = SettingsLayout(settings).props.children;
+  assert.equal(slot, undefined);
   const [primary, packageSubtabs, children] = body.props.children;
   assert.equal(search.type, 'Search');
   assert.equal(primary.props.appearance, 'unfilled');
   assert.equal(packageSubtabs, null);
   assert.equal(children[0], subsections);
-  assert.equal(SettingsLayout({ ...settings, query: 'history' }).props.children[1], null);
+  assert.equal(SettingsLayout({ ...settings, query: 'history' }).props.children[2], null);
 });

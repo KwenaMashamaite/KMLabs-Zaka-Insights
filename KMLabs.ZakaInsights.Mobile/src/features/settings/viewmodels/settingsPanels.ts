@@ -1,23 +1,24 @@
+import type { AppArtworkName } from '../../../shared/components/AppArtwork';
 import type { SettingsSectionId } from '../models/SettingsSectionId';
 import type { SettingsEditorId } from './settingsEditors';
 
 type PanelChild = Exclude<SettingsEditorId, 'chatRetention'> | 'appearance' | 'session' | 'security' | 'access' | 'permissions' | 'history';
 export type SettingsPanel = 'general' | 'notifications' | 'financial' | 'reports' | 'ai' | 'security' | 'access';
 type Option = { label: string; value: PanelChild };
-export const settingsPanels: Record<SettingsPanel, { label: string; options: [Option, ...Option[]] }> = {
-  general: { label: 'General', options: [{ label: 'Appearance', value: 'appearance' }, { label: 'App timeout', value: 'session' }] },
-  notifications: { label: 'Notifications', options: [{ label: 'Email preferences', value: 'email' },
+export const settingsPanels: Record<SettingsPanel, { label: string; icon: AppArtworkName; options: [Option, ...Option[]] }> = {
+  general: { label: 'General', icon: 'settings', options: [{ label: 'Appearance', value: 'appearance' }, { label: 'App timeout', value: 'session' }] },
+  notifications: { label: 'Notifications', icon: 'mail', options: [{ label: 'Email preferences', value: 'email' },
     { label: 'Reminder schedule', value: 'payslipSchedule' }, { label: 'Budget delivery', value: 'budgetDelivery' }] },
-  financial: { label: 'Financial data', options: [{ label: 'Transactions', value: 'transactions' }] },
-  reports: { label: 'Reports', options: [{ label: 'Delivery', value: 'budgetDelivery' }, { label: 'Generation', value: 'reportGeneration' },
+  financial: { label: 'Financial data', icon: 'transactions', options: [{ label: 'Transactions', value: 'transactions' }] },
+  reports: { label: 'Reports', icon: 'reports', options: [{ label: 'Delivery', value: 'budgetDelivery' }, { label: 'Generation', value: 'reportGeneration' },
     { label: 'Included sections', value: 'reportSections' }] },
-  ai: { label: 'AI Chat', options: [{ label: 'General', value: 'aiFeatures' }, { label: 'Permissions', value: 'permissions' },
+  ai: { label: 'AI Chat', icon: 'chat', options: [{ label: 'General', value: 'aiFeatures' }, { label: 'Permissions', value: 'permissions' },
     { label: 'History', value: 'history' }, { label: 'Context', value: 'chatContext' },
     { label: 'Approvals', value: 'chatWriteApproval' }, { label: 'Decision style', value: 'chatWriteDecisions' },
     { label: 'Web search', value: 'chatPublicWebSearch' }, { label: 'Follow-ups', value: 'chatFollowUp' },
     { label: 'Chat opening', value: 'chatOpening' }, { label: 'Dictation', value: 'chatDictation' }] },
-  security: { label: 'Document security', options: [{ label: 'Document password', value: 'security' }] },
-  access: { label: 'API access', options: [{ label: 'Personal access tokens', value: 'access' }] },
+  security: { label: 'Document security', icon: 'lock', options: [{ label: 'Document password', value: 'security' }] },
+  access: { label: 'API access', icon: 'profile', options: [{ label: 'Personal access tokens', value: 'access' }] },
 };
 
 export type SettingsSelection = { panel: SettingsPanel; child: PanelChild };

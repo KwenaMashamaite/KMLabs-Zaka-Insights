@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { BackLink, MobileBrandProvider, SegmentedControl, SettingRow, SettingsLayout, SettingsNotice } from 'kmlabs.components.reactnative';
+import { AppArtwork } from '../../../shared/components/AppArtwork';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { useFocusedBack } from '../../../shared/navigation/useFocusedBack';
 import { settingsBackTarget, type SettingsReturnPoint } from '../viewmodels/settingsBack';
@@ -102,11 +103,12 @@ export function SettingsWorkspace({ client, chatClient, passwordClient, tokenCli
       onRefresh: query.trim() ? undefined : () => void refresh(), refreshing }}
       query={query} results={results} onSearch={(value) => { if (!blocked) setQuery(value); }}
       onSelect={({ destination }) => openChild(settingsPanelFor(destination))}
-      panels={{ options: Object.entries(settingsPanels).map(([value, item]) => ({ value: value as SettingsPanel, label: item.label })),
+      afterHeading={!blocked ? <BackLink label="Back" onPress={goBack} /> : undefined}
+      panels={{ options: Object.entries(settingsPanels).map(([value, item]) => ({ value: value as SettingsPanel, label: item.label,
+        renderIcon: (_color: string, size: number) => <AppArtwork name={item.icon} size={size} /> })),
         value: panel, onChange: (value) => choosePeer({ panel: value, child: settingsPanels[value].options[0].value }) }}>
       {editors.length > 1 ? <PanelTabs label="Settings subsections" level="nested" options={editors} value={child}
         onChange={(value) => choosePeer({ panel, child: value })} /> : null}
-      {!blocked ? <BackLink label="Back" onPress={goBack} /> : null}
       {availability.failure ? <ErrorNotice error={availability.failure} title="Some settings are unavailable"
         retained={!!availability.data} busy={refreshing} onRetry={() => void refresh()} /> : null}
       {child === 'appearance' ? <AppearanceSettings /> : child === 'session' ? <AppTimeoutSettings onBack={goBack} />
