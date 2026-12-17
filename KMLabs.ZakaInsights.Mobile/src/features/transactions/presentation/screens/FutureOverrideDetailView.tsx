@@ -2,6 +2,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
+import { ActionButton } from '../../../../shared/components/ActionButton';
 import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
 import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
@@ -66,8 +67,8 @@ export function FutureOverrideDetailView({ client, navigation, rule }: FutureOve
   return (
     <Screen header={<ScreenHeader eyebrow="Transactions" title="Future override" description="Review how this rule categorises matching future imports."
       subtitle={rule.provider + ' · ' + futureOverrideDate(rule.createdAtUtc)} onBack={goBack} />}
-      footer={<ConfirmationActions cancelLabel="Back" confirmLabel="Cancel rule" danger busy={busy}
-        onCancel={goBack} onConfirm={() => setConfirming(true)} />}>
+      footer={<ActionButton label="Cancel rule" variant="danger" busy={busy} disabled={busy}
+        onPress={() => setConfirming(true)} />}>
       <View style={styles.stack}>
         <Panel>
           {fields.map(([label, value], index) => (

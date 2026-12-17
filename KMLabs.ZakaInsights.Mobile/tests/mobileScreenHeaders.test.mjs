@@ -128,10 +128,10 @@ test('shared screen header renders the accessible Back link after the descriptio
   const element = (type, props) => ({ type, props });
   const mocks = {
     'react/jsx-runtime': { jsx: element, jsxs: element },
-    'react-native': { View: 'View', StyleSheet: { create: (style) => style } },
+    'react-native': { View: 'View', Text: 'Text', StyleSheet: { create: (style) => style } },
     'kmlabs.components.reactnative': { ScreenHeader: 'SharedHeader', BackLink: 'BackLink' },
     '../../theme/AppThemeProvider': { useAppTheme: () => ({ colors: { informationText: '#eee' } }) },
-    '../../theme/layoutTokens': { spacing: { screen: 20, md: 12, sm: 8 } },
+    '../../theme/layoutTokens': { spacing: { screen: 20, md: 12, sm: 8 }, typography: { compactLabel: { fontSize: 12 } } },
   };
   const source = ts.transpileModule(read('shared/components/ScreenHeader.tsx'), {
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
@@ -141,11 +141,14 @@ test('shared screen header renders the accessible Back link after the descriptio
   const props = { title: 'About ZakaInsights', description: 'Find out what each part does.', subtitle: 'More details' };
   const action = element('Action', {});
   const titleAction = element('TitleAction', {});
-  const [heading, navigation] = module.exports.ScreenHeader({ ...props, titleAction, action, onBack: () => backCalls++ }).props.children;
+  const [heading, navigation, subtitle] = module.exports.ScreenHeader({ ...props, titleAction, action, onBack: () => backCalls++ }).props.children;
   assert.equal(heading.type, 'SharedHeader');
   assert.equal(heading.props.title, props.title);
   assert.equal(heading.props.description, props.description);
-  assert.equal(heading.props.subtitle, props.subtitle);
+  assert.equal(heading.props.subtitle, undefined);
+  assert.equal(subtitle.type, 'Text');
+  assert.equal(subtitle.props.children, props.subtitle);
+  assert.equal(subtitle.props.style[1].color, '#eee');
   assert.equal(heading.props.titleAction, titleAction);
   assert.equal(heading.props.brand, undefined);
   assert.equal(heading.props.onBack, undefined);
@@ -156,4 +159,32 @@ test('shared screen header renders the accessible Back link after the descriptio
   assert.equal(backCalls, 1);
   assert.equal(trailing.props.children, action);
   assert.equal(module.exports.ScreenHeader(props).props.children[1], null);
+  const titleOnly = module.exports.ScreenHeader({ title: props.title, description: props.description });
+  assert.equal(titleOnly.props.children[2], null);
+});
+
+
+test('transaction edit and history headers do not duplicate transaction-card metadata', () => {
+  const root = 'features/transactions/presentation/screens/';
+  for (const file of ['SplitTransactionView.tsx', 'ChangeTransactionCategoryView.tsx',
+    'EditTransactionDescriptionView.tsx', 'OverrideHistoryView.tsx']) {
+    const [header] = markup(root + file).filter(({ tag }) => tag === 'ScreenHeader');
+    assert.ok(header.attributes.some(({ name }) => name.getText() === 'onBack'));
+    assert.ok(!header.attributes.some(({ name }) => name.getText() === 'subtitle'));
+  }
+  assert.match(read(root + 'SplitTransactionView.tsx'), /const meta = \[formatDate\(record\.date\), record\.provider, account\]/);
+  assert.match(read(root + 'SplitTransactionView.tsx'), /<Text style=\{\[typography\.caption, \{ color: colors\.muted \}\]\}>\{meta\}<\/Text>/);
+});
+
+test('detail and result views keep one header Back action without a second Back button', () => {
+  for (const path of [
+    'features/documents/presentation/DocumentAccessView.tsx',
+    'features/salary/presentation/SalaryDocumentView.tsx',
+    'features/transactions/presentation/screens/FutureOverrideDetailView.tsx',
+    'features/transactions/presentation/screens/TransactionLedgerSummaryView.tsx',
+    'features/uploads/presentation/UploadsView.tsx',
+  ]) {
+    assert.match(read(path), /<ScreenHeader[\s\S]+?onBack=/, path);
+    assert.doesNotMatch(read(path), /<ActionButton label="Back(?: to [^"]+)?"|<ConfirmationActions cancelLabel="Back"/, path);
+  }
 });

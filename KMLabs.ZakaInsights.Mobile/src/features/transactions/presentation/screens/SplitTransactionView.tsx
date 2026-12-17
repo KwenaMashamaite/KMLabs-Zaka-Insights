@@ -117,7 +117,7 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
     <Screen
       refreshControl={!viewModel.draftChanged ? <RefreshControl refreshing={viewModel.isRefreshing}
         onRefresh={() => void viewModel.refresh()} /> : undefined}
-      header={<ScreenHeader eyebrow="Transactions" title={title} description={direct ? 'Adjust how this part of the transaction is recorded.' : record.isSplitParent ? 'Review or change how this transaction is divided.' : 'Divide one transaction into parts without changing its total.'} subtitle={meta} onBack={goBack} />}
+      header={<ScreenHeader eyebrow="Transactions" title={title} description={direct ? 'Adjust how this part of the transaction is recorded.' : record.isSplitParent ? 'Review or change how this transaction is divided.' : 'Divide one transaction into parts without changing its total.'} onBack={goBack} />}
       footer={parent ? (
         <View style={styles.footer}>
           <View style={styles.balance} accessibilityLiveRegion="polite">

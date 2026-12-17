@@ -70,8 +70,7 @@ export function TransactionLedgerSummaryView({ client, navigation, filter, summa
 
   if (graph) return (
     <Screen backdrop="home" header={<ScreenHeader title="Transaction insights" description="Visualise the transactions that match your filters." subtitle={formatTransactionPeriod(filter, true) + ' · Active ledger filters'}
-      onBack={() => setGraph(undefined)} />} refreshControl={refreshControl}
-      footer={<ActionButton label="Back to summary" onPress={() => setGraph(undefined)} />}>
+      onBack={() => setGraph(undefined)} />} refreshControl={refreshControl}>
       <View style={styles.content}>
         <SelectField label="Graph" value={graphTitle} expanded={picker} onPress={() => setPicker(true)} />
         {potentiallyLine ? <SegmentedTabs label="Chart view" value={display} onChange={setDisplay}

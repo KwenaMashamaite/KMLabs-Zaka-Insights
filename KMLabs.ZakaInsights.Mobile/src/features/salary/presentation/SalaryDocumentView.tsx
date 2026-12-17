@@ -40,11 +40,11 @@ export function SalaryDocumentView({ client, navigation, paySlip, passwordClient
   usePreventRemove(isSharing, () => {});
 
   return (
-    <Screen header={<ScreenHeader title="Payslip PDF" description="Preview or share the original imported payslip." eyebrow="Salary" subtitle={`${paySlip.provider} · ${title}`}
+    <Screen header={<ScreenHeader title="Payslip PDF" description="Preview or share the original imported payslip." eyebrow="Salary"
+      subtitle={state.data?.kind === 'ready' ? undefined : `${paySlip.provider} · ${title}`}
       onBack={isSharing ? undefined : navigation.goBack} />}
       refreshControl={refreshControl}
       footer={<SheetActionFooter>
-        <ActionButton label="Back" variant="secondary" disabled={isSharing} onPress={navigation.goBack} />
         <ActionButton label="Download / share" disabled={!model.canShare} busy={isSharing}
           onPress={() => { model.clearShareError(); setSheet('share'); }} />
       </SheetActionFooter>}>

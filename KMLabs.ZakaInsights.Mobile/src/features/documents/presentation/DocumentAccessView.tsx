@@ -2,7 +2,6 @@ import { ErrorState } from '../../../shared/feedback/ErrorState';
 import { useCallback, useState } from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ActionButton } from '../../../shared/components/ActionButton';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
@@ -41,7 +40,6 @@ export function DocumentAccessView({ client, onBack, children }: DocumentAccessV
         {gate === 'ready' ? children ?? <>
           <FeedbackNotice title="Document password is set" variant="panel" tone="success"
             message="Your protected documents use this password." />
-          <ActionButton label="Back" variant="secondary" onPress={onBack} />
         </> : null}
       </View>
       {open && gate === 'required' ? <DocumentPasswordDialog required visible client={client} onCancel={() => setOpen(false)}
