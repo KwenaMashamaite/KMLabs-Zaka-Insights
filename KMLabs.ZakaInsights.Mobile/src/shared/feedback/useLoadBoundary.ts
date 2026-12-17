@@ -4,13 +4,14 @@ import { useOnReconnect } from '../connectivity/ConnectivityProvider';
 import { AppState } from 'react-native';
 import { LoadController, LoadOperation } from './LoadController';
 
-export function useLoadBoundary<T>(key: string, load: LoadOperation<T>) {
+export function useLoadBoundary<T>(key: string, load: LoadOperation<T>, enabled = true) {
   const controller = useMemo(() => new LoadController(load), [key, load]);
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
 
-  useOnReconnect(() => { void controller.reconnect(); });
+  useOnReconnect(() => { if (enabled) void controller.reconnect(); });
 
   useFocusEffect(useCallback(() => {
+    if (!enabled) return;
     let backgrounded = AppState.currentState === 'background';
     if (!backgrounded) {
       void controller.activate();
@@ -30,7 +31,7 @@ export function useLoadBoundary<T>(key: string, load: LoadOperation<T>) {
       subscription.remove();
       controller.deactivate();
     };
-  }, [controller]));
+  }, [controller, enabled]));
 
   return { ...snapshot, refresh: controller.refresh, loadFresh: controller.loadFresh, updateData: controller.updateData };
 }

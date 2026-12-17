@@ -8,6 +8,7 @@ import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { BudgetHealthAnalysis } from './BudgetHealthAnalysis';
+import { useBudgetReportHistory } from './BudgetReportHistoryView';
 import { SelectField } from '../../../shared/components/SelectField';
 import { SheetAction } from '../../../shared/components/SheetAction';
 import { SelectablePanel } from '../../../shared/components/SelectablePanel';
@@ -29,7 +30,6 @@ interface BudgetReportSnapshotViewProps {
   client: BudgetReportsClient;
   budgets: Pick<IBudgetsApiClient, 'getBudgets' | 'getBudgetItems'>;
   onBack: () => void;
-  onHistory: () => void;
   onOpenBudget: (budget: Budget, item?: BudgetItem) => void;
 }
 
@@ -38,9 +38,11 @@ const month = new Intl.DateTimeFormat('en-ZA', { month: 'long', year: 'numeric',
 const monthLabel = (date: string) => month.format(new Date(date.slice(0, 7) + '-01T12:00:00Z'));
 const periodLabel = ({ periodStartDate, periodEndDate }: ReportPeriod) => periodStartDate.slice(0, 10) + ' to ' + periodEndDate.slice(0, 10);
 
-export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, onOpenBudget }: BudgetReportSnapshotViewProps) {
+export function BudgetReportSnapshotView({ client, budgets, onBack, onOpenBudget }: BudgetReportSnapshotViewProps) {
   const { colors } = useAppTheme();
-  const [mode, setMode] = useState<'snapshot' | 'analysis'>('snapshot');
+  const [mode, setMode] = useState<'snapshot' | 'analysis' | 'history'>('snapshot');
+  const [visitedHistory, setVisitedHistory] = useState(false);
+  const history = useBudgetReportHistory({ client, budgets, enabled: visitedHistory, active: mode === 'history', onOpen: onOpenBudget });
   const requested = useRef<ReportPeriod | undefined>(undefined);
   const [picker, setPicker] = useState<'month' | 'period'>();
   const [pendingMonth, setPendingMonth] = useState<string>();
@@ -94,11 +96,15 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, o
   }
 
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Budget reports" description="Review planned and actual spending for the selected month." onBack={onBack}
-      action={<ActionButton label="History" icon="history" variant="secondary" onPress={onHistory} />} />} refreshControl={refreshControl}>
+    <Screen backdrop="home" header={<ScreenHeader title="Budget reports" description="Review planned and actual spending for the selected month." onBack={onBack} />}
+      refreshControl={mode === 'history' ? history.refreshControl : refreshControl}>
       <View style={styles.stack}>
-        <PanelTabs label="Budget report view" value={mode} onChange={setMode}
-          options={[{ value: 'snapshot', label: 'Snapshot' }, { value: 'analysis', label: 'Analysis' }]} />
+        <PanelTabs label="Budget report view" value={mode} onChange={(next) => {
+          if (next === 'history') setVisitedHistory(true);
+          setMode(next);
+        }} options={[{ value: 'snapshot', label: 'Snapshot' }, { value: 'analysis', label: 'Analysis' }, { value: 'history', label: 'History' }]} />
+        {mode === 'history' ? history.content : null}
+        <View style={[styles.stack, mode === 'history' && styles.hidden]}>
         <SelectField label="Report month" value={selected ? monthLabel(selected.month) : 'No report month'} expanded={picker === 'month'}
           disabled={!months.length || state.activity !== 'idle' || opening !== undefined} onPress={() => setPicker('month')} />
         <SelectField label="Salary period" value={selected ? periodLabel(selected) : 'No salary period'} expanded={picker === 'period'}
@@ -108,9 +114,12 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, o
           emptyTitle="No budget periods" emptyMessage="Create a budget period to see its report here." onRetry={refresh}>
           <View style={styles.stack}>
             {!state.data?.selectedPeriodItems.length ? <FeedbackNotice title="No report activity"
-              message="This budget period has no reportable budget items yet." tone="info" variant="panel" /> : mode === 'analysis'
-              ? <BudgetHealthAnalysis currentPeriod={currentPeriod} rows={state.data.selectedPeriodItems} opening={opening} openError={openError}
-                canOpen={opening === undefined && state.activity === 'idle'} onOpen={(id) => void openBudget(id)} /> : <>
+              message="This budget period has no reportable budget items yet." tone="info" variant="panel" /> : <>
+              <View style={mode === 'analysis' ? undefined : styles.hidden}>
+              <BudgetHealthAnalysis currentPeriod={currentPeriod} rows={state.data.selectedPeriodItems} opening={opening} openError={openError}
+                canOpen={opening === undefined && state.activity === 'idle'} onOpen={(id) => void openBudget(id)} />
+              </View>
+              <View style={[styles.stack, mode === 'snapshot' ? undefined : styles.hidden]}>
               <Panel style={styles.stack}>
                 <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{summary.health ?? 'Budget usage'}</Text>
                 {[
@@ -131,12 +140,14 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, o
                 <ActionButton label="Open budget item" variant="secondary" busy={opening === item.budgetItemId}
                   disabled={opening !== undefined || state.activity !== 'idle'} onPress={() => void openBudget(item.budgetItemId)} />
               </Panel>)}
+              </View>
             </>}
             {selected ? <ActionButton label="Open this budget period" variant="secondary" busy={opening === 'budget'}
               disabled={opening !== undefined || state.activity !== 'idle'} onPress={() => void openBudget()} /> : null}
             {openError ? <FeedbackNotice title="Couldn’t open the budget" message={openError} /> : null}
           </View>
         </LoadBoundary>
+        </View>
       </View>
       {picker ? <BottomSheet visible title={picker === 'month' ? 'Select report month' : 'Choose salary period'} onClose={() => setPicker(undefined)}>
         {picker === 'month' ? months.map((key) => {
@@ -153,5 +164,6 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, o
 }
 
 const styles = StyleSheet.create({
+  hidden: { display: 'none' },
   stack: { gap: spacing.md }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'space-between' },
 });

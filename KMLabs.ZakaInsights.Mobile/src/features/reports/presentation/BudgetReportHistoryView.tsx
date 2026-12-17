@@ -4,8 +4,6 @@ import { CartesianChart } from '../../../shared/charts/CartesianChart';
 import { datePosition } from '../../../shared/charts/chartScale';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { Panel } from '../../../shared/components/Panel';
-import { Screen } from '../../../shared/components/Screen';
-import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { FeedbackNotice, loadFailureCopy } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
@@ -21,15 +19,16 @@ import type { BudgetReportsClient } from '../services/BudgetReportsClient';
 import { budgetReportStatus } from '../viewmodels/budgetReportSnapshot';
 import { mergeReportHistory, reportHistoryKey } from '../viewmodels/mergeReportHistory';
 
-interface BudgetReportHistoryViewProps {
+interface BudgetReportHistoryOptions {
   client: BudgetReportsClient;
   budgets: Pick<IBudgetsApiClient, 'getBudgets'>;
-  onBack: () => void;
+  enabled: boolean;
+  active: boolean;
   onOpen: (budget: Budget) => void;
 }
 const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
 
-export function BudgetReportHistoryView({ client, budgets, onBack, onOpen }: BudgetReportHistoryViewProps) {
+export function useBudgetReportHistory({ client, budgets, enabled, active, onOpen }: BudgetReportHistoryOptions) {
   const { colors } = useAppTheme();
   const [mode, setMode] = useState<'periods' | 'graph'>('periods');
   const [busy, setBusy] = useState<string>();
@@ -37,9 +36,11 @@ export function BudgetReportHistoryView({ client, budgets, onBack, onOpen }: Bud
   const [openFailure, setOpenFailure] = useState<string>();
   const [end, setEnd] = useState(false);
   const flight = useRef<AbortController | null>(null);
+  const activeRef = useRef(active);
+  activeRef.current = active;
   useEffect(() => () => flight.current?.abort(), []);
   const load = useCallback(async (signal: AbortSignal) => mergeReportHistory(undefined, await client.getHistory(0, signal)), [client]);
-  const state = useLoadBoundary('budget-report-history', load);
+  const state = useLoadBoundary('budget-report-history', load, enabled);
   const refresh = () => { if (!flight.current) { setEnd(false); setOlderFailure(undefined); void state.refresh(); } };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
   const rows = state.data?.rows ?? [];
@@ -76,7 +77,7 @@ export function BudgetReportHistoryView({ client, budgets, onBack, onOpen }: Bud
       const actual = (await budgets.getBudgets(controller.signal)).find((item) => item.id === row.budgetId
         && item.month.slice(0, 10) === row.month.slice(0, 10));
       if (!actual) throw new Error('Budget period not found.');
-      if (!controller.signal.aborted) onOpen(actual);
+      if (!controller.signal.aborted && activeRef.current) onOpen(actual);
     } catch (failure) {
       if (!controller.signal.aborted) setOpenFailure(loadFailureCopy(classifyLoadFailure(failure), false));
     } finally {
@@ -85,11 +86,9 @@ export function BudgetReportHistoryView({ client, budgets, onBack, onOpen }: Bud
     }
   }
 
-  return (
-    <Screen backdrop="home" header={<ScreenHeader eyebrow="Budget reports" title="Budget history" description="Compare planned and actual spending across past budget periods." onBack={onBack} />}
-      refreshControl={busy ? undefined : refreshControl}>
+  const content = (
       <View style={styles.stack}>
-        <PanelTabs label="Budget history view" value={mode} onChange={setMode}
+        <PanelTabs level="nested" label="Budget history view" value={mode} onChange={setMode}
           options={[{ value: 'periods', label: 'Periods' }, { value: 'graph', label: 'Graph' }]} />
         <LoadBoundary state={state} loadingLabel="Loading budget history" failureTitle="Couldn’t load budget history"
           empty={!rows.length} emptyTitle="No budget history" emptyMessage="Budget periods will appear here as reports become available." onRetry={refresh}>
@@ -116,8 +115,8 @@ export function BudgetReportHistoryView({ client, budgets, onBack, onOpen }: Bud
           </View>
         </LoadBoundary>
       </View>
-    </Screen>
   );
+  return { content, refreshControl: busy ? undefined : refreshControl };
 }
 
 const styles = StyleSheet.create({ stack: { gap: spacing.md } });

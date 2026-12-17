@@ -27,7 +27,6 @@ import { CreditUtilizationView } from '../../accounts/presentation/CreditUtiliza
 import { CreditUtilizationClient } from '../../accounts/services/CreditUtilizationClient';
 import { AccountsPortfolioView } from '../../accounts/presentation/AccountsPortfolioView';
 import { TransactionsApiClient } from '../../transactions/services/TransactionsApiClient';
-import { BudgetReportHistoryView } from '../../reports/presentation/BudgetReportHistoryView';
 import { BudgetReportSnapshotView } from '../../reports/presentation/BudgetReportSnapshotView';
 import { BudgetReportsClient } from '../../reports/services/BudgetReportsClient';
 import { BudgetsApiClient } from '../../budgets/services/BudgetsApiClient';
@@ -103,15 +102,9 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
         accounts={accountsClient} pdf={documentPdfClient} passwordClient={passwordClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="CreditUtilization">{({ navigation, route }) => <CreditUtilizationView client={creditClient}
         account={route.params} onBack={navigation.goBack} />}</Stack.Screen>
-      <Stack.Screen name="BudgetReportHistory">{({ navigation }) => {
-        const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
-        return <BudgetReportHistoryView client={reportsClient} budgets={budgetClient} onBack={navigation.goBack}
-          onOpen={(budget) => tabs?.navigate('Budgets', { screen: 'ManagedBudgetItems', params: { budget, returnTab: 'More' }, initial: false })} />;
-      }}</Stack.Screen>
       <Stack.Screen name="Reports">{({ navigation }) => {
         const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
         return <BudgetReportSnapshotView client={reportsClient} budgets={budgetClient} onBack={navigation.goBack}
-          onHistory={() => navigation.navigate('BudgetReportHistory')}
           onOpenBudget={(budget, item) => {
             if (item) tabs?.navigate('Budgets', { screen: 'BudgetItemDetail', params: { budget, budgetItem: item, returnTab: 'More' }, initial: false });
             else tabs?.navigate('Budgets', { screen: 'ManagedBudgetItems', params: { budget, returnTab: 'More' }, initial: false });

@@ -22,7 +22,6 @@ export type MoreStackParamList = {
   PersonalAccessTokens: undefined;
   SettingsEditor: { id: SettingsEditorId; featureNames?: string[] };
   Reports: undefined;
-  BudgetReportHistory: undefined;
   Accounts: undefined;
   Loans: undefined;
   CombinedCredit: undefined;
