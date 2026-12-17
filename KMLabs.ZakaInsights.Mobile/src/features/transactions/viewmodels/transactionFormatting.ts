@@ -167,3 +167,30 @@ export function formatTransactionPeriod(filter: TransactionFilterState, compact 
   }
   return compact ? formatMonth(filter.month) : formatMonthRange(filter.month);
 }
+
+/** Fetch options from the draft's date and account scope, independently of the chosen category. */
+export function transactionCategoryQueries(accounts: TransactionAccount[], filter: TransactionFilterState): ProviderTransactionQuery[] {
+  const providers = filter.providers.length ? filter.providers : uniqueProviders(accounts);
+  const scope = {
+    ...createTransactionFilter(filter.month),
+    fromDate: filter.fromDate,
+    toDate: filter.toDate,
+    accountNumbers: filter.accountNumbers,
+  };
+  return buildProviderTransactionQueries(accounts, providers, dateRangeFilter(scope), filter.accountSelections);
+}
+
+export function transactionCategoryOptions(transactions: TransactionRecord[], summaries: TransactionSummary[]): string[] {
+  const options = new Map<string, string>();
+  const names = [...summaries.flatMap(({ items }) => items.map(({ name }) => name)), ...transactions.map(({ category }) => category)];
+  for (const value of names) {
+    const name = value?.trim();
+    if (name && !options.has(name.toLowerCase())) options.set(name.toLowerCase(), name);
+  }
+  return Array.from(options.values()).sort((a, b) => a.localeCompare(b, 'en-ZA'));
+}
+
+export function searchTransactionCategories(categories: string[], search: string): string[] {
+  const query = search.trim().toLowerCase();
+  return categories.filter((category) => category.toLowerCase().includes(query));
+}
