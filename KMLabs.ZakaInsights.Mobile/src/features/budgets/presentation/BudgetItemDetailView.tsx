@@ -2,12 +2,13 @@ import { ChartProgress } from '../../../shared/charts/ChartTrack';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
-import { SheetAction } from '../../../shared/components/SheetAction';
+import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
@@ -20,6 +21,9 @@ import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
 import { formatCurrency, formatDayMonth, formatLongMonth } from '../viewmodels/budgetFormatting';
 import { useBudgetItemDetailsViewModel } from '../viewmodels/useBudgetItemDetailsViewModel';
 import { BudgetStackParamList } from './BudgetNavigation';
+import { BudgetItemRelationshipsContent } from './BudgetItemRelationshipsView';
+import { BudgetRecurringHistoryContent } from './BudgetRecurringHistoryView';
+import type { BudgetHistoryMode } from './BudgetRecurringHistoryView';
 import { getBudgetKey } from '../viewmodels/useBudgetsOverviewViewModel';
 import { BudgetConfirmationSheet } from './components/BudgetConfirmationSheet';
 import { createBudgetStyles } from './budgetStyles';
@@ -29,6 +33,8 @@ import { BudgetItemActionSheet } from './components/BudgetItemActionSheet';
 import { BudgetItemBreakdownView } from './components/BudgetItemBreakdownView';
 import { BudgetItemIcon } from './components/BudgetItemIcon';
 import { BudgetTransactionList } from './components/BudgetTransactionList';
+
+type BudgetItemPanel = 'overview' | 'rules' | 'history';
 
 interface BudgetItemDetailViewProps {
   budget: Budget;
@@ -43,6 +49,8 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation }:
   const [actionsVisible, setActionsVisible] = useState(false);
   const [deleteVisible, setDeleteVisible] = useState(false);
   const [removed, setRemoved] = useState(false);
+  const [panel, setPanel] = useState<BudgetItemPanel>('overview');
+  const [historyMode, setHistoryMode] = useState<BudgetHistoryMode>('periods');
   const [dailyMode, setDailyMode] = useState<DailySpendMode>('bars');
   const [breakdownMode, setBreakdownMode] = useState<BudgetChartType>('bar');
   const item = model.data?.item ?? budgetItem;
@@ -56,27 +64,52 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation }:
     if (removed && !isDeleting) navigation.popTo('Overview', { itemBudgetKey: getBudgetKey(period), removedItemName: item.name });
   }, [isDeleting, item.name, navigation, period, removed]);
 
-  return (
-    <Screen refreshControl={refreshControl} header={<ScreenHeader title={item.name} eyebrow="Budgets"
-      description={period.isFinalized ? 'Review final spending and matching transactions for this item.' : 'See how spending on this item compares with the planned amount.'}
-      subtitle={`${formatLongMonth(period.month)} · ${formatDayMonth(item.fromDate ?? period.periodStartDate)} – ${formatDayMonth(item.toDate ?? period.periodEndDate)}`}
-      titleAction={<BudgetItemIcon icon={item.icon} size={48} />}
-      onBack={isDeleting ? undefined : navigation.goBack}
-      action={model.editable ? <ActionButton label="Actions" variant="secondary" disabled={isDeleting} onPress={() => setActionsVisible(true)} /> : undefined} />}>
-      <View style={styles.stack}>
+  const panels: { value: BudgetItemPanel; label: string }[] = [{ value: 'overview', label: 'Overview' }];
+  if (model.data && !item.isSystemGenerated) panels.push({ value: 'rules', label: 'Rules & relationships' });
+  if (model.data && item.isRecurring) panels.push({ value: 'history', label: 'Spending history' });
+  const selectedPanel = panels.some(({ value }) => value === panel) ? panel : 'overview';
+
+  function renderWorkspace(content: ReactNode, control = refreshControl) {
+    return (
+      <Screen refreshControl={control} header={<ScreenHeader title={item.name} eyebrow="Budgets"
+        description={period.isFinalized ? 'Review final spending and matching transactions for this item.' : 'See how spending on this item compares with the planned amount.'}
+        subtitle={`${formatLongMonth(period.month)} · ${formatDayMonth(item.fromDate ?? period.periodStartDate)} – ${formatDayMonth(item.toDate ?? period.periodEndDate)}`}
+        titleAction={<BudgetItemIcon icon={item.icon} size={48} />}
+        onBack={isDeleting ? undefined : navigation.goBack}
+        action={model.editable ? <ActionButton label="Actions" variant="secondary" disabled={isDeleting} onPress={() => setActionsVisible(true)} /> : undefined} />}>
+        <View style={styles.stack}>
+          <PanelTabs<BudgetItemPanel> label="Budget item sections" options={panels} value={selectedPanel} onChange={setPanel} />
+          {content}
+        </View>
+        <BudgetItemActionSheet visible={actionsVisible && model.editable} title={item.name}
+          onCancel={() => setActionsVisible(false)} onEdit={() => {
+            setActionsVisible(false);
+            if (model.data && model.editable) navigation.navigate('BudgetItemForm', { budget: period, budgetItem: item, items: model.data.items });
+          }} onDelete={() => { model.clearActionError(); setActionsVisible(false); setDeleteVisible(true); }} />
+        <BudgetConfirmationSheet visible={deleteVisible && model.editable} title="Remove budget item" styles={budgetStyles}
+          eyebrow={item.name} copy="The budget item and its rules are removed. Imported transactions are not removed."
+          busy={isDeleting} error={model.actionError} pendingTitle="Removing budget item…" danger confirmLabel="Remove budget item"
+          onCancel={() => { setDeleteVisible(false); model.clearActionError(); }}
+          onConfirm={async () => { if (await model.deleteItem(item.id)) { setDeleteVisible(false); setRemoved(true); } }} />
+      </Screen>
+    );
+  }
+
+  if (selectedPanel === 'history') {
+    return <BudgetRecurringHistoryContent client={client} item={item} navigation={navigation}
+      mode={historyMode} onModeChange={setHistoryMode} renderWorkspace={renderWorkspace} />;
+  }
+  if (selectedPanel === 'rules' && model.data) {
+    return renderWorkspace(<BudgetItemRelationshipsContent budget={period} item={item}
+      items={model.data.items} navigation={navigation} />);
+  }
+  return renderWorkspace(<>
         {model.state.data !== null ? <ItemSummary item={item} /> : null}
         {model.state.data !== null && item.isSystemGenerated ? (
           <FeedbackNotice title="Managed by ZakaInsights" message="This item can’t be edited or removed." tone="info" compact />
         ) : model.state.data !== null && period.isFinalized ? (
           <FeedbackNotice title="Finalized budget" message="Budget item changes are unavailable." tone="info" compact />
         ) : null}
-        {model.data && !item.isSystemGenerated ? (
-          <SheetAction icon="category" label="Rules & relationships"
-            hint={item.parentBudgetItemName ?? `${item.transactionCategoryName || 'No category'} · ${item.rules.length} ${item.rules.length === 1 ? 'rule' : 'rules'}`}
-            onPress={() => navigation.push('BudgetItemRelationships', { budget: period, item, items: model.data?.items ?? [] })} />
-        ) : null}
-        {model.data && item.isRecurring ? <SheetAction icon="history" label="Spending history" hint="View this recurring item across periods"
-          onPress={() => navigation.push('RecurringHistory', { budget: period, item })} /> : null}
         <BudgetDetailTabs active={model.detailView} onChange={model.setDetailView} />
         <LoadBoundary state={model.state} loadingLabel="Loading budget item transactions" failureTitle="Couldn’t load transactions"
           empty={model.state.data === null} emptyTitle="Budget item unavailable"
@@ -101,19 +134,7 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation }:
             )
           ) : null}
         </LoadBoundary>
-      </View>
-      <BudgetItemActionSheet visible={actionsVisible && model.editable} title={item.name}
-        onCancel={() => setActionsVisible(false)} onEdit={() => {
-          setActionsVisible(false);
-          if (model.data && model.editable) navigation.navigate('BudgetItemForm', { budget: period, budgetItem: item, items: model.data.items });
-        }} onDelete={() => { model.clearActionError(); setActionsVisible(false); setDeleteVisible(true); }} />
-      <BudgetConfirmationSheet visible={deleteVisible && model.editable} title="Remove budget item" styles={budgetStyles}
-        eyebrow={item.name} copy="The budget item and its rules are removed. Imported transactions are not removed."
-        busy={isDeleting} error={model.actionError} pendingTitle="Removing budget item…" danger confirmLabel="Remove budget item"
-        onCancel={() => { setDeleteVisible(false); model.clearActionError(); }}
-        onConfirm={async () => { if (await model.deleteItem(item.id)) { setDeleteVisible(false); setRemoved(true); } }} />
-    </Screen>
-  );
+  </>);
 }
 
 function ItemSummary({ item }: { item: BudgetItem }) {
