@@ -1,4 +1,5 @@
 import type { TransactionAccount, TransactionFilterState, TransactionRecord, TransactionSummary } from '../models/TransactionApiTypes';
+import { normalizeTransactionSort } from './transactionFilterDraft';
 import type { ITransactionsApiClient } from '../services/ITransactionsApiClient';
 import { buildProviderTransactionQueries, dateRangeFilter, latestStatementMonth, uniqueProviders } from './transactionFormatting';
 export interface LedgerData {
@@ -16,10 +17,10 @@ export async function loadTransactionLedger(
   previous: LedgerData | undefined,
 ): Promise<LedgerData> {
   const accounts = await client.getAccounts(signal);
-  const filter = initialFilter ?? previous?.filter ?? {
+  const filter = normalizeTransactionSort(initialFilter ?? previous?.filter ?? {
     ...defaults,
     month: latestStatementMonth(accounts) ?? defaults.month,
-  };
+  }, accounts);
   const providers = filter.providers.length ? filter.providers : uniqueProviders(accounts);
   const queries = buildProviderTransactionQueries(accounts, providers, dateRangeFilter(filter), filter.accountSelections);
   if (queries.length === 0) {

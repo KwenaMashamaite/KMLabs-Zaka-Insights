@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { replaceTransaction } from './transactionDescriptionChanges';
 import { LoadSnapshot } from '../../../shared/feedback/LoadController';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { ITransactionsApiClient } from '../services/ITransactionsApiClient';
-import { TransactionAccount, TransactionFilterState, TransactionRecord, TransactionSummary } from '../models/TransactionApiTypes';
+import { TransactionAccount, TransactionFilterState, TransactionRecord, TransactionSort, TransactionSummary } from '../models/TransactionApiTypes';
 import { LedgerData, loadTransactionLedger } from './loadTransactionLedger';
+import { normalizeTransactionSort, selectTransactionSort } from './transactionFilterDraft';
 import { createTransactionFilter } from './transactionFormatting';
 import { ledgerRowKey, searchLedger } from './transactionLedgerPresentation';
 import { sortLedgerTransactions } from './sortLedgerTransactions';
@@ -18,6 +19,7 @@ export interface TransactionLedgerViewModel {
   search: string;
   visibleTransactions: TransactionRecord[];
   setSearch: (value: string) => void;
+  setSort: (value: TransactionSort) => void;
   updateTransaction: (transaction: TransactionRecord) => void;
   refresh: () => Promise<void>;
 }
@@ -26,6 +28,10 @@ export function useTransactionLedgerViewModel(client: ITransactionsApiClient, in
   const [search, setSearch] = useState('');
   const [retainedSearchRow, setRetainedSearchRow] = useState<{ key: string; search: string } | null>(null);
   const filterKey = JSON.stringify(initialFilter ?? null);
+  const [sortOverride, setSortOverride] = useState<{ filterKey: string; sort: TransactionSort }>();
+  useEffect(() => {
+    setSortOverride((current) => current?.filterKey === filterKey ? current : undefined);
+  }, [filterKey]);
   const route = useMemo(() => ({ filter: initialFilter, defaults: createTransactionFilter() }), [filterKey]);
   const load = useCallback(
     (signal: AbortSignal, previous: LedgerData | undefined) => loadTransactionLedger(client, route.filter, route.defaults, signal, previous),
@@ -33,7 +39,10 @@ export function useTransactionLedgerViewModel(client: ITransactionsApiClient, in
   );
   const { refresh, updateData, ...state } = useLoadBoundary(filterKey, load);
   const transactions = state.data?.transactions ?? [];
-  const activeFilter = state.data?.filter ?? route.filter ?? route.defaults;
+  const baseFilter = state.data?.filter ?? route.filter ?? route.defaults;
+  const activeFilter = state.data && sortOverride?.filterKey === filterKey
+    ? normalizeTransactionSort(selectTransactionSort(baseFilter, sortOverride.sort), state.data.accounts)
+    : baseFilter;
   const updateTransaction = useCallback((updated: TransactionRecord) => {
     const previous = transactions.find((item) => ledgerRowKey(item) === ledgerRowKey(updated));
     if (previous && search.trim() && searchLedger([previous], search).length) {
@@ -57,6 +66,7 @@ export function useTransactionLedgerViewModel(client: ITransactionsApiClient, in
     visibleTransactions,
     setSearch: (value) => { setRetainedSearchRow(null); setSearch(value); },
     updateTransaction,
+    setSort: (sort) => { if (state.data) setSortOverride({ filterKey, sort }); },
     refresh,
   };
 }

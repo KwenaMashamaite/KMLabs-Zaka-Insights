@@ -4,7 +4,7 @@ import ts from 'typescript';
 import test from 'node:test';
 import { CommonActions, StackActions, StackRouter } from '@react-navigation/routers';
 import {
-  accountKey, availableAccounts, commitTransactionDraft, copyTransactionFilter, hasSingleAccountScope,
+  accountKey, availableAccounts, commitTransactionDraft, copyTransactionFilter, hasSingleAccountScope, normalizeTransactionSort,
   selectedAccountKeys, toggleMultipleSelection, transactionMonthOptions, validatePeriod,
   validateTransactionDraft, validBound, validCalendarDate, withAccountKeys, withProviders,
 } from '../src/features/transactions/viewmodels/transactionFilterDraft.ts';
@@ -174,7 +174,8 @@ test('failed metadata refresh keeps the draft and the ledger query uses the comm
   const formattingUrl = new URL('../src/features/transactions/viewmodels/transactionFormatting.ts', import.meta.url).href;
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext },
-  }).outputText.replace("'./transactionFormatting'", JSON.stringify(formattingUrl));
+  }).outputText.replace("'./transactionFormatting'", JSON.stringify(formattingUrl))
+    .replace("'./transactionFilterDraft'", JSON.stringify(new URL('../src/features/transactions/viewmodels/transactionFilterDraft.ts', import.meta.url).href));
   const { loadTransactionLedger } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
   let queries;
   const result = await loadTransactionLedger({
@@ -189,4 +190,13 @@ test('failed metadata refresh keeps the draft and the ledger query uses the comm
   assert.equal(queries[0].filter.toDate, '2026-11-30T23:59:59.999Z');
   assert.equal(queries[0].filter.minimumMoneyIn, 50);
   assert.deepEqual(queries[0].filter.sort, { sortBy: 8, direction: 2 });
+});
+test('balance sort falls back only outside a single-account scope', () => {
+  const base = createTransactionFilter('2026-12');
+  const balance = { ...base, sort: { sortBy: 7, direction: 1 } };
+  const one = withAccountKeys(balance, accounts, [accountKey(accounts[0])]);
+  assert.equal(normalizeTransactionSort(one, accounts), one);
+  assert.deepEqual(normalizeTransactionSort(balance, accounts), base);
+  const amount = { ...base, sort: { sortBy: 8, direction: 1 } };
+  assert.equal(normalizeTransactionSort(amount, accounts), amount);
 });

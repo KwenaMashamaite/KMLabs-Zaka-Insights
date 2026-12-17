@@ -4,7 +4,7 @@ import type { ProviderTransactionQuery, TransactionAccount, TransactionFilterSta
 import type { ITransactionsApiClient } from '../services/ITransactionsApiClient';
 import { createTransactionFilter, transactionCategoryOptions, transactionCategoryQueries, uniqueProviders } from './transactionFormatting';
 import {
-  commitTransactionDraft, copyTransactionFilter, hasSingleAccountScope, validateTransactionDraft, validateTransactionFilter,
+  commitTransactionDraft, copyTransactionFilter, hasSingleAccountScope, normalizeTransactionSort, validateTransactionDraft, validateTransactionFilter,
 } from './transactionFilterDraft';
 
 export function useTransactionFiltersViewModel(client: ITransactionsApiClient, initialFilter: TransactionFilterState) {
@@ -45,7 +45,7 @@ export function useTransactionFiltersViewModel(client: ITransactionsApiClient, i
     setRemovedCategory(false);
   };
   const clear = () => {
-    setFilter(createTransactionFilter(initialFilter.month));
+    setFilter((current) => normalizeTransactionSort({ ...createTransactionFilter(initialFilter.month), sort: current.sort }, accounts));
     setRemovedCategory(false);
   };
   const apply = () => state.data ? commitTransactionDraft(filter, state.data) : undefined;
