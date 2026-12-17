@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { BackLink, MobileBrandProvider, SegmentedControl, SettingRow, SettingsLayout, SettingsNotice } from 'kmlabs.components.reactnative';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
+import { useFocusedBack } from '../../../shared/navigation/useFocusedBack';
+import { settingsBackTarget, type SettingsReturnPoint } from '../viewmodels/settingsBack';
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
@@ -41,6 +43,29 @@ export function SettingsWorkspace({ client, chatClient, passwordClient, tokenCli
   const [selection, select] = useState<SettingsSelection>(initialSelection ?? { panel: 'general', child: 'appearance' });
   const [blocked, setBlocked] = useState(false);
   const [query, setQuery] = useState('');
+  const [backTrail, setBackTrail] = useState<SettingsReturnPoint[]>([]);
+  const openChild = (next: SettingsSelection) => {
+    if (blocked) return;
+    setBackTrail((previous) => [...previous, { selection, query }]);
+    select(next);
+    setQuery('');
+  };
+  const choosePeer = (next: SettingsSelection) => {
+    if (blocked) return;
+    setBackTrail([]);
+    select(next);
+  };
+  const backTarget = settingsBackTarget(query, backTrail);
+  const goBack = () => {
+    if (blocked) return;
+    if (backTarget.kind === 'clearSearch') setQuery('');
+    else if (backTarget.kind === 'restore') {
+      select(backTarget.parent.selection);
+      setQuery(backTarget.parent.query);
+      setBackTrail((previous) => previous.slice(0, -1));
+    } else onBack();
+  };
+  useFocusedBack(blocked || backTarget.kind !== 'workspace' ? goBack : undefined);
   const [refreshing, setRefreshing] = useState(false);
   const active = useRef(new Set<() => Promise<unknown>>());
   const inFlight = useRef(false);
@@ -66,9 +91,9 @@ export function SettingsWorkspace({ client, chatClient, passwordClient, tokenCli
   const editors = settingsPanels[panel].options;
   const show = (id: SettingsEditorId) => {
     const definition = id === 'reportSections' ? reportSectionPreferences(features.has('AdvancedBudgetReports')) : settingsEditors[id];
-    return <SettingsEditor key={id} client={client} definition={definition} onBack={onBack}
+    return <SettingsEditor key={id} client={client} definition={definition} onBack={goBack}
       additionalSettings={id === 'aiFeatures' ? <ChatActivitySettings /> : undefined} onReportSections={id === 'reportGeneration'
-      ? () => select({ panel: 'reports', child: 'reportSections' }) : undefined} />;
+      ? () => openChild({ panel: 'reports', child: 'reportSections' }) : undefined} />;
   };
 
   return <MobileBrandProvider brand={settingsBrand}><SettingsPanelContext.Provider value={panelContext}>
@@ -76,18 +101,18 @@ export function SettingsWorkspace({ client, chatClient, passwordClient, tokenCli
       description: 'Configure application behaviour and preferences.',
       onRefresh: query.trim() ? undefined : () => void refresh(), refreshing }}
       query={query} results={results} onSearch={(value) => { if (!blocked) setQuery(value); }}
-      onSelect={({ destination }) => { if (blocked) return; select(settingsPanelFor(destination)); setQuery(''); }}
+      onSelect={({ destination }) => openChild(settingsPanelFor(destination))}
       panels={{ options: Object.entries(settingsPanels).map(([value, item]) => ({ value: value as SettingsPanel, label: item.label })),
-        value: panel, onChange: (value) => { if (!blocked) select({ panel: value, child: settingsPanels[value].options[0].value }); } }}>
+        value: panel, onChange: (value) => choosePeer({ panel: value, child: settingsPanels[value].options[0].value }) }}>
       {editors.length > 1 ? <PanelTabs label="Settings subsections" level="nested" options={editors} value={child}
-        onChange={(value) => { if (!blocked) select({ panel, child: value }); }} /> : null}
-      {!blocked ? <BackLink label="Back" onPress={onBack} /> : null}
+        onChange={(value) => choosePeer({ panel, child: value })} /> : null}
+      {!blocked ? <BackLink label="Back" onPress={goBack} /> : null}
       {availability.failure ? <ErrorNotice error={availability.failure} title="Some settings are unavailable"
         retained={!!availability.data} busy={refreshing} onRetry={() => void refresh()} /> : null}
-      {child === 'appearance' ? <AppearanceSettings /> : child === 'session' ? <AppTimeoutSettings onBack={onBack} />
-        : child === 'security' ? <DocumentSecurityView client={passwordClient} onBack={onBack} />
-        : child === 'access' ? <PersonalAccessTokensView client={tokenClient} onBack={onBack} />
-        : child === 'permissions' ? <AgentToolPermissionsView client={client} onBack={onBack} />
+      {child === 'appearance' ? <AppearanceSettings /> : child === 'session' ? <AppTimeoutSettings onBack={goBack} />
+        : child === 'security' ? <DocumentSecurityView client={passwordClient} onBack={goBack} />
+        : child === 'access' ? <PersonalAccessTokensView client={tokenClient} onBack={goBack} />
+        : child === 'permissions' ? <AgentToolPermissionsView client={client} onBack={goBack} />
         : child === 'history' && !features.has('PersistentChatHistory') ? <SettingsPanelFrame title="Chat history"
           description="Choose how long to keep saved chats." icon="clock">
           <SettingsNotice text="Chat history preferences are unavailable." />

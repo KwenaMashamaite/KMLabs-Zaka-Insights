@@ -51,7 +51,7 @@ export function ChatNavigator({ session }: { session: AuthSession }) {
             const result = await accountsClient.queryTransactions(referencedQueries([reference]), signal);
             const [exact] = exactChatTransactions([reference], result.transactions);
             if (!exact) return false;
-            tabs.navigate('Transactions', { screen: 'Details', params: { transaction: exact }, initial: false });
+            tabs.navigate('Transactions', { screen: 'Details', params: { transaction: exact, returnTab: 'Chat' }, initial: false });
             return true;
           }
           const periodId = record.parentId ?? record.recordId;
@@ -61,7 +61,7 @@ export function ChatNavigator({ session }: { session: AuthSession }) {
           const budgetItem = items.find(item => item.id === record.recordId && item.budgetId === periodId &&
             item.budgetMonth?.slice(0, 10) === record.period);
           if (!exact || (record.kind === 2 && !budgetItem)) return false;
-          if (budgetItem) tabs.navigate('Budgets', { screen: 'BudgetItemDetail', params: { budget: exact, budgetItem }, initial: false });
+          if (budgetItem) tabs.navigate('Budgets', { screen: 'BudgetItemDetail', params: { budget: exact, budgetItem, returnTab: 'Chat' }, initial: false });
           else tabs.navigate('Budgets', { screen: 'Overview', params: { linkedBudgetKey: getBudgetKey(exact) }, initial: false });
           return true;
         }} onRelated={(destination) => {
@@ -78,7 +78,7 @@ export function ChatNavigator({ session }: { session: AuthSession }) {
       <Stack.Screen name="ChatTransactions">{({ route, navigation }) => {
         const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
         return <ReferencedTransactionsView client={accountsClient} references={route.params.references} onBack={navigation.goBack}
-          onOpen={(transaction) => tabs?.navigate('Transactions', { screen: 'Details', params: { transaction }, initial: false })} />;
+          onOpen={(transaction) => tabs?.navigate('Transactions', { screen: 'Details', params: { transaction, returnTab: 'Chat' }, initial: false })} />;
       }}</Stack.Screen>
     </Stack.Navigator>
   );

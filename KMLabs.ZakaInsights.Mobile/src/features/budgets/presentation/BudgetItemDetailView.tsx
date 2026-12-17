@@ -1,4 +1,6 @@
 import { ChartProgress } from '../../../shared/charts/ChartTrack';
+import { useRecordBack } from '../../../application/navigation/useRecordBack';
+import type { RecordReturnTab } from '../../../application/navigation/workspaceBack';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
@@ -41,9 +43,10 @@ interface BudgetItemDetailViewProps {
   budgetItem: BudgetItem;
   client: IBudgetsApiClient;
   navigation: NativeStackNavigationProp<BudgetStackParamList, 'BudgetItemDetail'>;
+  returnTab?: RecordReturnTab;
 }
 
-export function BudgetItemDetailView({ budget, budgetItem, client, navigation }: BudgetItemDetailViewProps) {
+export function BudgetItemDetailView({ budget, budgetItem, client, navigation, returnTab }: BudgetItemDetailViewProps) {
   const { colors } = useAppTheme();
   const model = useBudgetItemDetailsViewModel(client, budget, budgetItem);
   const [actionsVisible, setActionsVisible] = useState(false);
@@ -60,6 +63,7 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation }:
   const refreshControl = useLoadRefreshControl(model.state.activity, refresh);
   const budgetStyles = createBudgetStyles(colors);
   usePreventRemove(isDeleting, () => {});
+  const goBack = useRecordBack(navigation, returnTab, isDeleting);
   useEffect(() => {
     if (removed && !isDeleting) navigation.popTo('Overview', { itemBudgetKey: getBudgetKey(period), removedItemName: item.name });
   }, [isDeleting, item.name, navigation, period, removed]);
@@ -75,7 +79,7 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation }:
         description={period.isFinalized ? 'Review final spending and budget transactions for this item.' : 'See how spending on this item compares with the planned amount.'}
         subtitle={`${formatLongMonth(period.month)} · ${formatDayMonth(item.fromDate ?? period.periodStartDate)} – ${formatDayMonth(item.toDate ?? period.periodEndDate)}`}
         titleAction={<BudgetItemIcon icon={item.icon} size={48} />}
-        onBack={isDeleting ? undefined : navigation.goBack}
+        onBack={isDeleting ? undefined : goBack}
         action={model.editable ? <ActionButton label="Actions" variant="secondary" disabled={isDeleting} onPress={() => setActionsVisible(true)} /> : undefined} />}>
         <View style={styles.stack}>
           <PanelTabs<BudgetItemPanel> label="Budget item sections" options={panels} value={selectedPanel} onChange={setPanel} />
@@ -111,7 +115,7 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation }:
         <BudgetDetailTabs active={model.detailView} onChange={model.setDetailView} />
         <LoadBoundary state={model.state} loadingLabel="Loading budget item transactions" failureTitle="Couldn’t load transactions"
           empty={model.state.data === null} emptyTitle="Budget item unavailable"
-          emptyMessage="This item is no longer available for the selected period." onRetry={refresh} emptyActionLabel="Back to budgets" onEmptyAction={navigation.goBack}>
+          emptyMessage="This item is no longer available for the selected period." onRetry={refresh} emptyActionLabel="Back to budgets" onEmptyAction={goBack}>
           {model.data ? (
             model.detailView === 'transactions' ? (
               <View style={styles.stack}>

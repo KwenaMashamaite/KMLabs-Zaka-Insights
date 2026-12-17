@@ -106,15 +106,15 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
       <Stack.Screen name="BudgetReportHistory">{({ navigation }) => {
         const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
         return <BudgetReportHistoryView client={reportsClient} budgets={budgetClient} onBack={navigation.goBack}
-          onOpen={(budget) => tabs?.navigate('Budgets', { screen: 'ManagedBudgetItems', params: { budget }, initial: false })} />;
+          onOpen={(budget) => tabs?.navigate('Budgets', { screen: 'ManagedBudgetItems', params: { budget, returnTab: 'More' }, initial: false })} />;
       }}</Stack.Screen>
       <Stack.Screen name="Reports">{({ navigation }) => {
         const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
         return <BudgetReportSnapshotView client={reportsClient} budgets={budgetClient} onBack={navigation.goBack}
           onHistory={() => navigation.navigate('BudgetReportHistory')}
           onOpenBudget={(budget, item) => {
-            if (item) tabs?.navigate('Budgets', { screen: 'BudgetItemDetail', params: { budget, budgetItem: item }, initial: false });
-            else tabs?.navigate('Budgets', { screen: 'ManagedBudgetItems', params: { budget }, initial: false });
+            if (item) tabs?.navigate('Budgets', { screen: 'BudgetItemDetail', params: { budget, budgetItem: item, returnTab: 'More' }, initial: false });
+            else tabs?.navigate('Budgets', { screen: 'ManagedBudgetItems', params: { budget, returnTab: 'More' }, initial: false });
           }} />;
       }}</Stack.Screen>
       <Stack.Screen name="Settings">{({ navigation }) => <SettingsWorkspace client={settingsClient} chatClient={chatClient} passwordClient={passwordClient} tokenClient={tokenClient} onBack={navigation.goBack} />}</Stack.Screen>
@@ -134,7 +134,7 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
           onFilters={() => navigation.navigate('InsightsScope', { filter })}
           onCategory={(category) => navigation.push('InsightsBreakdown', { filter, category })}
           onSettings={() => tabs?.navigate('Transactions', { screen: 'TransactionCategories', params: { month: filter.month }, initial: false })}
-          onRecord={(transaction) => tabs?.navigate('Transactions', { screen: 'Details', params: { transaction }, initial: false })} />;
+          onRecord={(transaction) => tabs?.navigate('Transactions', { screen: 'Details', params: { transaction, returnTab: 'More' }, initial: false })} />;
       }}</Stack.Screen>
       <Stack.Screen name="InsightsScope">{({ navigation, route }) => (
         <TransactionScopeView client={accountsClient} filter={route.params.filter} title="Financial filters" eyebrow="Insights"
