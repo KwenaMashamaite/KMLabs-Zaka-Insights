@@ -72,7 +72,7 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation }:
   function renderWorkspace(content: ReactNode, control = refreshControl) {
     return (
       <Screen refreshControl={control} header={<ScreenHeader title={item.name} eyebrow="Budgets"
-        description={period.isFinalized ? 'Review final spending and matching transactions for this item.' : 'See how spending on this item compares with the planned amount.'}
+        description={period.isFinalized ? 'Review final spending and budget transactions for this item.' : 'See how spending on this item compares with the planned amount.'}
         subtitle={`${formatLongMonth(period.month)} · ${formatDayMonth(item.fromDate ?? period.periodStartDate)} – ${formatDayMonth(item.toDate ?? period.periodEndDate)}`}
         titleAction={<BudgetItemIcon icon={item.icon} size={48} />}
         onBack={isDeleting ? undefined : navigation.goBack}
@@ -117,10 +117,11 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation }:
           {model.data ? (
             model.detailView === 'transactions' ? (
               <View style={styles.stack}>
-                <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Matching transactions</Text>
-                <Text style={[typography.caption, { color: colors.muted }]}>
-                  {model.series.count} {model.series.count === 1 ? 'transaction' : 'transactions'} · {formatCurrency(model.series.total)} total
-                </Text>
+                <View style={styles.transactionHeading}>
+                  <Text accessibilityRole="header" style={[typography.contentHeading, styles.transactionHeadingTitle, { color: colors.text }]}>Budget transactions</Text>
+                  <Text accessibilityLabel={`${model.series.count} budget ${model.series.count === 1 ? 'transaction' : 'transactions'}`}
+                    style={[typography.compactLabel, { color: colors.muted }]}>{model.series.count}</Text>
+                </View>
                 <BudgetTransactionList transactions={model.data.transactions}
                   onOpen={(transaction) => navigation.push('BudgetTransactionDetail', { transaction, itemName: item.name })} />
               </View>
@@ -177,6 +178,8 @@ function Stat({ label, value, warning }: { label: string; value: string; warning
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
+  transactionHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  transactionHeadingTitle: { flex: 1, minWidth: 0 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   stat: { flexGrow: 1, flexBasis: 99, gap: spacing.xs },
 });
