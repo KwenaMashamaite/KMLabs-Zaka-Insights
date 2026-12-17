@@ -30,7 +30,6 @@ export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudg
   const [workspaceView, setWorkspaceView] = useState<BudgetWorkspaceView>('budgets');
   const [search, setSearch] = useState('');
   const [isFinalizing, setIsFinalizing] = useState(false);
-  const [finalizedKey, setFinalizedKey] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const load = useCallback(async (signal: AbortSignal) => {
@@ -74,7 +73,6 @@ export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudg
     try {
       const saved = await client.finalizeBudget(selectedBudget.id, new AbortController().signal);
       if (saved.id !== selectedBudget.id || !saved.isFinalized) throw new Error('Finalization was not confirmed.');
-      setFinalizedKey(key);
       state.updateData((data) => ({
         ...data,
         budget: data.budget?.id === selectedBudget.id ? { ...data.budget, isFinalized: saved.isFinalized } : data.budget,
@@ -91,7 +89,7 @@ export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudg
     }
   }
 
-  return { state, selectedBudget, selectBudget, workspaceView, setWorkspaceView, search, setSearch, isFinalizing, actionError, clearActionError: () => setActionError(null), finalizedKey, finalize };
+  return { state, selectedBudget, selectBudget, workspaceView, setWorkspaceView, search, setSearch, isFinalizing, actionError, clearActionError: () => setActionError(null), finalize };
 }
 
 export function getBudgetKey(budget: Budget): string {
