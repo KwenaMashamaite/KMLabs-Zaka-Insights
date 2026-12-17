@@ -127,8 +127,7 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation, r
                   <Text accessibilityLabel={`${model.series.count} budget ${model.series.count === 1 ? 'transaction' : 'transactions'}`}
                     style={[typography.compactLabel, { color: colors.muted }]}>{model.series.count}</Text>
                 </View>
-                <BudgetTransactionList transactions={model.data.transactions}
-                  onOpen={(transaction) => navigation.push('BudgetTransactionDetail', { transaction, itemName: item.name })} />
+                <BudgetTransactionList transactions={model.data.transactions} />
               </View>
             ) : model.detailView === 'daily' ? (
               <BudgetDailySpendView mode={dailyMode} onModeChange={setDailyMode}

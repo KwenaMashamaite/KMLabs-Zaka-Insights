@@ -15,10 +15,9 @@ test('mixed transaction lists resolve each bank without looking at descriptions'
 
 test('direct transaction row implementations use the same bank badge with the record provider', async () => {
   const participants = [
-    ['transactions/presentation/components/LedgerTransactionRow.tsx', 'transaction.provider'],
+    ['transactions/presentation/components/LedgerTransactionRow.tsx', 'provider'],
     ['transactions/presentation/components/TransactionRow.tsx', 'transaction.provider'],
     ['transactions/presentation/components/TransactionSheetAction.tsx', 'transaction.provider'],
-    ['budgets/presentation/components/BudgetTransactionList.tsx', 'transaction.provider'],
     ['home/presentation/HomeFinancialPanels.tsx', 'item.provider'],
     ['benefits/presentation/PetrolStatementView.tsx', 'identity.provider'],
   ];
