@@ -20,14 +20,13 @@ import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { useTransactionFiltersViewModel } from '../../viewmodels/useTransactionFiltersViewModel';
 import {
   accountKey, availableAccounts, measureBounds, MeasureField, selectedAccountKeys,
-  transactionMonthOptions, withAccountKeys, withProviders,
+  normalizeTransactionSort, transactionMonthOptions, withAccountKeys, withProviders,
 } from '../../viewmodels/transactionFilterDraft';
 import { formatTransactionPeriod } from '../../viewmodels/transactionFormatting';
-import { ledgerSortLabel } from '../../viewmodels/transactionLedgerPresentation';
+import { TransactionFilterCategorySheet } from '../components/TransactionFilterCategorySheet';
 import { TransactionAmountBounds } from '../components/TransactionAmountBounds';
 import { TransactionFilterSelectionSheet } from '../components/TransactionFilterSelectionSheet';
 import { TransactionPeriodSheet } from '../components/TransactionPeriodSheet';
-import { TransactionSortSheet } from '../components/TransactionSortSheet';
 
 interface TransactionFiltersViewProps {
   client: ITransactionsApiClient;
@@ -41,7 +40,7 @@ const flowOptions: Array<{ value: 'All' | TransactionFlow; label: string }> = [
   { value: 'MoneyOut', label: 'Money out' },
 ];
 
-type FilterSheet = 'banks' | 'accounts' | 'period' | 'sort';
+type FilterSheet = 'banks' | 'accounts' | 'period' | 'category';
 
 export function TransactionFiltersView({ client, navigation, filter }: TransactionFiltersViewProps) {
   return <TransactionScopeView client={client} filter={filter} onCancel={navigation.goBack}
@@ -86,10 +85,9 @@ export function TransactionScopeView({ client, filter, title = 'Filter transacti
       onApply(next);
     }
   };
-  const clearBalance = () => update({
-    minimumBalance: '', maximumBalance: '',
-    sort: draft.sort.sortBy === 7 ? { sortBy: 1, direction: 2 } : draft.sort,
-  });
+  const clearBalance = () => viewModel.setFilter(normalizeTransactionSort({
+    ...draft, minimumBalance: '', maximumBalance: '',
+  }, viewModel.accounts));
   const advancedErrors = measureBounds.slice(1).some(([min, max]) => viewModel.errors[min] || viewModel.errors[max]);
 
   return (
@@ -109,15 +107,21 @@ export function TransactionScopeView({ client, filter, title = 'Filter transacti
           : <ErrorState error={viewModel.state.failure} title="Couldn’t load filter choices"
             busy={viewModel.state.activity !== 'idle'} onRetry={() => void viewModel.refresh()} />
           : null}
-        <SelectField label="Banks" disabled={!ready} value={draft.providers.length ? draft.providers.join(', ') : 'All banks'} onPress={() => setSheet('banks')} />
-        <SelectField label="Accounts" disabled={!ready} value={accountKeys.length ? accountKeys.length + (accountKeys.length === 1 ? ' account selected' : ' accounts selected') : 'All accounts'} onPress={() => setSheet('accounts')} />
+        <SelectField label="Banks (optional)" disabled={!ready} value={draft.providers.length ? draft.providers.join(', ') : 'All banks'} onPress={() => setSheet('banks')} />
+        <SelectField label="Accounts (optional)" disabled={!ready} value={accountKeys.length ? accountKeys.length + (accountKeys.length === 1 ? ' account selected' : ' accounts selected') : 'All accounts'} onPress={() => setSheet('accounts')} />
         {scopeNotice ? <Text style={[typography.caption, { color: colors.muted }]}>Account selections were updated for the selected banks.</Text> : null}
         <SelectField label="Period" disabled={!ready} value={formatTransactionPeriod(draft, true)} error={viewModel.errors.period} onPress={() => setSheet('period')} />
-        <TextField label="Category" leadingIcon="search" placeholder="Any category" value={draft.category} onChangeText={(category) => update({ category })} />
-        <TextField label="Description" placeholder="Any description" value={draft.description} onChangeText={(description) => update({ description })} />
+        <SelectField label="Category (optional)" disabled={!viewModel.categoryScopeReady}
+          expanded={sheet === 'category'} value={draft.category || 'Any category'} onPress={() => setSheet('category')} />
+        {viewModel.removedCategory ? (
+          <Text accessibilityLiveRegion="polite" style={[typography.caption, { color: colors.muted }]}>
+            The previous category isn’t available for this selection. Showing any category.
+          </Text>
+        ) : null}
+        <TextField label="Description (optional)" placeholder="Any description" value={draft.description} onChangeText={(description) => update({ description })} />
         <View style={styles.fieldGroup}>
-          <Text style={[typography.compactLabel, { color: colors.muted }]}>Flow</Text>
-          <SegmentedTabs label="Flow" options={flowOptions} value={draft.flow ?? 'All'}
+          <Text style={[typography.compactLabel, { color: colors.muted }]}>Flow (optional)</Text>
+          <SegmentedTabs label="Flow (optional)" options={flowOptions} value={draft.flow ?? 'All'}
             onChange={(flow) => update({ flow: flow === 'All' ? undefined : flow })} />
         </View>
         <TransactionAmountBounds label="Amount" minimum="minimumAmount" maximum="maximumAmount"
@@ -133,13 +137,12 @@ export function TransactionScopeView({ client, filter, title = 'Filter transacti
         </View>
         {viewModel.errors.scope ? (
           <FeedbackNotice title="Check the account selection" message={viewModel.errors.scope} tone="warning"
-            actionLabel={draft.minimumBalance || draft.maximumBalance || draft.sort.sortBy === 7 ? 'Clear balance filters' : undefined}
+            actionLabel={draft.minimumBalance || draft.maximumBalance ? 'Clear balance filters' : undefined}
             onAction={clearBalance} />
         ) : null}
         {advanced || advancedErrors ? (
           <View style={styles.fields}>
             <Text accessibilityRole="header" style={[typography.compactLabel, { color: colors.muted }]}>Advanced filters</Text>
-            <SelectField label="Sort transactions" value={ledgerSortLabel(draft.sort)} onPress={() => setSheet('sort')} />
             {measureBounds.slice(1).map(([minimum, maximum, label]) =>
               label !== 'Balance' || viewModel.singleAccount || draft.minimumBalance || draft.maximumBalance ? (
                 <TransactionAmountBounds key={minimum} label={label} minimum={minimum} maximum={maximum}
@@ -154,7 +157,7 @@ export function TransactionScopeView({ client, filter, title = 'Filter transacti
           selected={draft.providers} allLabel="All banks" onClose={closeSheet} onConfirm={(providers) => {
             const next = withProviders(draft, viewModel.accounts, providers);
             setScopeNotice(accountKeys.some((key) => !selectedAccountKeys(viewModel.accounts, next).includes(key)));
-            viewModel.setFilter(next);
+            viewModel.setFilter(normalizeTransactionSort(next, viewModel.accounts));
             closeSheet();
           }} />
       ) : null}
@@ -162,15 +165,15 @@ export function TransactionScopeView({ client, filter, title = 'Filter transacti
         <TransactionFilterSelectionSheet title="Select accounts" subtitle="Only accounts for the selected banks are shown."
           options={accountOptions} selected={accountKeys} allLabel="All accounts" searchable onClose={closeSheet}
           onConfirm={(keys) => {
-            viewModel.setFilter(withAccountKeys(draft, viewModel.accounts, keys));
+            viewModel.setFilter(normalizeTransactionSort(withAccountKeys(draft, viewModel.accounts, keys), viewModel.accounts));
             setScopeNotice(false);
             closeSheet();
           }} />
       ) : null}
       {sheet === 'period' ? <TransactionPeriodSheet filter={draft} months={transactionMonthOptions(viewModel.accounts, draft)}
         onClose={closeSheet} onConfirm={(next) => { viewModel.setFilter(next); closeSheet(); }} /> : null}
-      {sheet === 'sort' ? <TransactionSortSheet sort={draft.sort} singleAccount={viewModel.singleAccount}
-        onClose={closeSheet} onConfirm={(sort) => { update({ sort }); closeSheet(); }} /> : null}
+      {sheet === 'category' ? <TransactionFilterCategorySheet selected={draft.category}
+        state={viewModel.categoryState} onClose={closeSheet} onSelect={(category) => { viewModel.selectCategory(category); closeSheet(); }} /> : null}
     </Screen>
   );
 }

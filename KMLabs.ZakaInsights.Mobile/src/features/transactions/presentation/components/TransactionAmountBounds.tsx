@@ -18,11 +18,11 @@ export function TransactionAmountBounds({ label, minimum, maximum, values, error
   return (
     <View style={[styles.row, stacked && styles.stacked]}>
       <View style={!stacked && styles.field}>
-        <TextField label={'Minimum ' + label.toLowerCase()} placeholder="None" keyboardType="decimal-pad"
+        <TextField label={'Minimum ' + label.toLowerCase() + ' (optional)'} placeholder="None" keyboardType="decimal-pad"
           value={values[minimum] ?? ''} error={errors[minimum]} onChangeText={(value) => onChange(minimum, value)} />
       </View>
       <View style={!stacked && styles.field}>
-        <TextField label={'Maximum ' + label.toLowerCase()} placeholder="None" keyboardType="decimal-pad"
+        <TextField label={'Maximum ' + label.toLowerCase() + ' (optional)'} placeholder="None" keyboardType="decimal-pad"
           value={values[maximum] ?? ''} error={errors[maximum]} onChangeText={(value) => onChange(maximum, value)} />
       </View>
     </View>

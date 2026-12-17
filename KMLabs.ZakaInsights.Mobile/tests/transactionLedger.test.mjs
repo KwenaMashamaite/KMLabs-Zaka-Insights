@@ -10,7 +10,9 @@ const formattingUrl = new URL('../src/features/transactions/viewmodels/transacti
 const source = await readFile(new URL('../src/features/transactions/viewmodels/loadTransactionLedger.ts', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext },
-}).outputText.replace("'./transactionFormatting'", JSON.stringify(formattingUrl));
+}).outputText
+  .replace("'./transactionFormatting'", JSON.stringify(formattingUrl))
+  .replace("'./transactionFilterDraft'", JSON.stringify(new URL('../src/features/transactions/viewmodels/transactionFilterDraft.ts', import.meta.url).href));
 const { loadTransactionLedger } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
 
 function transaction(id, overrides = {}) {
