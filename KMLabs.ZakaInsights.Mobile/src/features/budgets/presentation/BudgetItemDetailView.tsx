@@ -77,8 +77,7 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation, r
     return (
       <Screen refreshControl={control} header={<ScreenHeader title={item.name} eyebrow="Budgets"
         description={period.isFinalized ? 'Review final spending and budget transactions for this item.' : 'See how spending on this item compares with the planned amount.'}
-        subtitle={`${formatLongMonth(period.month)} · ${formatDayMonth(item.fromDate ?? period.periodStartDate)} – ${formatDayMonth(item.toDate ?? period.periodEndDate)}`}
-        titleAction={<BudgetItemIcon icon={item.icon} size={48} />}
+        titleLeading={<BudgetItemIcon icon={item.icon} />}
         onBack={isDeleting ? undefined : goBack}
         action={model.editable ? <ActionButton label="Actions" variant="secondary" disabled={isDeleting} onPress={() => setActionsVisible(true)} /> : undefined} />}>
         <View style={styles.stack}>
@@ -107,7 +106,11 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation, r
     return renderWorkspace(<BudgetItemRelationshipsContent budget={period} item={item}
       items={model.data.items} navigation={navigation} />);
   }
+  const periodLabel = `${formatLongMonth(period.month)} · ${formatDayMonth(item.fromDate ?? period.periodStartDate)} – ${formatDayMonth(item.toDate ?? period.periodEndDate)}`;
   return renderWorkspace(<>
+        <Panel style={styles.periodCard}>
+          <Text accessibilityLabel={`Budget period: ${periodLabel}`} style={[typography.compactLabel, { color: colors.informationText }]}>{periodLabel}</Text>
+        </Panel>
         {model.state.data !== null ? <ItemSummary item={item} /> : null}
         {model.state.data !== null && item.isSystemGenerated ? (
           <FeedbackNotice title="Managed by ZakaInsights" message="This item can’t be edited or removed." tone="info" compact />
@@ -180,6 +183,7 @@ function Stat({ label, value, warning }: { label: string; value: string; warning
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
+  periodCard: { paddingVertical: spacing.sm },
   transactionHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   transactionHeadingTitle: { flex: 1, minWidth: 0 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
