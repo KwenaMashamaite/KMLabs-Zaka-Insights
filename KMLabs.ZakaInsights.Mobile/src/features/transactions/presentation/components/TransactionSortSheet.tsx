@@ -26,7 +26,7 @@ export function TransactionSortSheet({ sort, singleAccount, onClose, onConfirm }
       footer={
         <View style={styles.actions}>
           <ActionButton label="Cancel" variant="secondary" onPress={onClose} style={styles.secondary} />
-          <ActionButton label="Apply sort" disabled={pending.sortBy === 7 && !singleAccount}
+          <ActionButton label="Done" disabled={pending.sortBy === 7 && !singleAccount}
             onPress={() => onConfirm(pending)} style={styles.primary} />
         </View>
       }>
