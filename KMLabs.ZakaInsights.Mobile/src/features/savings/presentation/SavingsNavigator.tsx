@@ -25,11 +25,10 @@ const panels = [
 ] as const;
 type SavingsPanel = typeof panels[number]['value'];
 
-function SavingsWorkspace({ client, accounts, navigation, onBack, onOpenUploads }: {
+function SavingsWorkspace({ client, accounts, navigation, onOpenUploads }: {
   client: SavingsApiClient;
   accounts: ReturnType<typeof useSavingsAccounts>;
   navigation: NativeStackNavigationProp<SavingsStackParamList, 'Current'>;
-  onBack: () => void;
   onOpenUploads: () => void;
 }) {
   const [panel, setPanel] = useState<SavingsPanel>('overview');
@@ -42,21 +41,21 @@ function SavingsWorkspace({ client, accounts, navigation, onBack, onOpenUploads 
   switch (panel) {
     case 'contributions':
       return <SavingsContributionsView client={client} accountKey={scope} onAccountChange={setSelectedKey}
-        workspaceTabs={workspaceTabs} onBack={onBack} />;
+        workspaceTabs={workspaceTabs} />;
     case 'goals':
       return <SavingsGoalsView client={client} accountKey={scope} onAccountChange={setSelectedKey}
         onOpen={(id, accountKey) => navigation.navigate('GoalDetail', { id, accountKey })}
-        onCreate={(accountKey) => navigation.navigate('GoalForm', { accountKey })} workspaceTabs={workspaceTabs} onBack={onBack} />;
+        onCreate={(accountKey) => navigation.navigate('GoalForm', { accountKey })} workspaceTabs={workspaceTabs} />;
     case 'breakdown':
       return <SavingsBalanceBreakdownView accounts={accounts} accountKey={scope} workspaceTabs={workspaceTabs}
-        onChooseAccount={() => setPanel('overview')} onBack={onBack} onOpenUploads={onOpenUploads} />;
+        onChooseAccount={() => setPanel('overview')} onOpenUploads={onOpenUploads} />;
     default:
       return <SavingsView accounts={accounts} selectedKey={scope} onSelect={setSelectedKey}
-        workspaceTabs={workspaceTabs} onBack={onBack} onOpenUploads={onOpenUploads} />;
+        workspaceTabs={workspaceTabs} onOpenUploads={onOpenUploads} />;
   }
 }
 
-export function SavingsNavigator({ session, onBack, onOpenUploads }: { session: AuthSession; onBack: () => void; onOpenUploads: () => void }) {
+export function SavingsNavigator({ session, onOpenUploads }: { session: AuthSession; onOpenUploads: () => void }) {
   const reducedMotion = useReducedMotion();
   const client = useMemo(
     () => new SavingsApiClient(createAuthenticatedApiHttpClient(session.accessToken)),
@@ -70,7 +69,7 @@ export function SavingsNavigator({ session, onBack, onOpenUploads }: { session: 
       <Stack.Screen name="Current">
         {({ navigation }) => (
           <SavingsWorkspace client={client} accounts={accounts} navigation={navigation}
-            onBack={onBack} onOpenUploads={onOpenUploads} />
+            onOpenUploads={onOpenUploads} />
         )}
       </Stack.Screen>
       <Stack.Screen name="GoalForm">

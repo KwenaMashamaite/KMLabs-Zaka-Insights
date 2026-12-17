@@ -31,7 +31,6 @@ type Props = {
   chatClient: FinancialChatClient;
   passwordClient: IUploadsApiClient;
   tokenClient: PersonalAccessTokenClient;
-  onBack: () => void;
   initialSelection?: SettingsSelection;
 };
 const noFeatures = new Set<string>();
@@ -40,7 +39,7 @@ const themeChoices: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' },
 ];
 
-export function SettingsWorkspace({ client, chatClient, passwordClient, tokenClient, onBack, initialSelection }: Props) {
+export function SettingsWorkspace({ client, chatClient, passwordClient, tokenClient, initialSelection }: Props) {
   const [selection, select] = useState<SettingsSelection>(initialSelection ?? { panel: 'general', child: 'appearance' });
   const [blocked, setBlocked] = useState(false);
   const [query, setQuery] = useState('');
@@ -64,7 +63,7 @@ export function SettingsWorkspace({ client, chatClient, passwordClient, tokenCli
       select(backTarget.parent.selection);
       setQuery(backTarget.parent.query);
       setBackTrail((previous) => previous.slice(0, -1));
-    } else onBack();
+    }
   };
   useFocusedBack(blocked || backTarget.kind !== 'workspace' ? goBack : undefined);
   const [refreshing, setRefreshing] = useState(false);
@@ -103,7 +102,7 @@ export function SettingsWorkspace({ client, chatClient, passwordClient, tokenCli
       onRefresh: query.trim() ? undefined : () => void refresh(), refreshing }}
       query={query} results={results} onSearch={(value) => { if (!blocked) setQuery(value); }}
       onSelect={({ destination }) => openChild(settingsPanelFor(destination))}
-      afterHeading={!blocked ? <BackLink label="Back" onPress={goBack} /> : undefined}
+      afterHeading={!blocked && backTarget.kind !== 'workspace' ? <BackLink label="Back" onPress={goBack} /> : undefined}
       panels={{ options: Object.entries(settingsPanels).map(([value, item]) => ({ value: value as SettingsPanel, label: item.label,
         renderIcon: (_color: string, size: number) => <AppArtwork name={item.icon} size={size} /> })),
         value: panel, onChange: (value) => choosePeer({ panel: value, child: settingsPanels[value].options[0].value }) }}>

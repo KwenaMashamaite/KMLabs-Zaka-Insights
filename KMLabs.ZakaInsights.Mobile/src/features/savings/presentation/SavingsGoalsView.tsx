@@ -35,7 +35,7 @@ const money = (amount: number) => `R${amount.toLocaleString('en-ZA', { minimumFr
 const date = (value: string) => new Date(value).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 export function SavingsGoalsView({ client, accountKey, onAccountChange, workspaceTabs, onOpen, onCreate, onBack }: {
-  client: ISavingsApiClient; accountKey: string | null; onAccountChange: (key: string | null) => void; workspaceTabs: ReactNode; onCreate: (key: string | null) => void; onOpen: (id: number, accountKey: string | null) => void; onBack: () => void;
+  client: ISavingsApiClient; accountKey: string | null; onAccountChange: (key: string | null) => void; workspaceTabs: ReactNode; onCreate: (key: string | null) => void; onOpen: (id: number, accountKey: string | null) => void; onBack?: () => void;
 }) {
   const { colors } = useAppTheme();
   const [search, setSearch] = useState('');

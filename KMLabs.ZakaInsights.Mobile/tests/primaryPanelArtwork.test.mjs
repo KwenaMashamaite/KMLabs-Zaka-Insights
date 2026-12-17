@@ -44,7 +44,7 @@ test('icon allowance changes the fixed threshold and large text preserves the se
 test('Settings sends artwork only to its primary row and Back goes after the heading', () => {
   const view = readFileSync(new URL('../src/features/settings/presentation/SettingsWorkspace.tsx', import.meta.url), 'utf8');
   const config = readFileSync(new URL('../src/features/settings/viewmodels/settingsPanels.ts', import.meta.url), 'utf8');
-  assert.match(view, /afterHeading=\{!blocked \? <BackLink label="Back" onPress=\{goBack\}/);
+  assert.match(view, /afterHeading=\{!blocked && backTarget.kind !== 'workspace' \? <BackLink label="Back" onPress=\{goBack\}/);
   assert.match(view, /renderIcon: .*<AppArtwork name=\{item.icon\}/);
   assert.match(view, /level="nested" options=\{editors\}/);
   assert.equal((config.match(/^  \w+: \{ label: '[^']+', icon: /gm) ?? []).length, 7);

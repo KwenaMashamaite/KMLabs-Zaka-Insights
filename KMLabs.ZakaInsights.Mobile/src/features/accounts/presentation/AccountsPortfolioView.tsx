@@ -27,7 +27,7 @@ interface AccountsPortfolioViewProps {
   onCombinedCredit: () => void;
   removedAccount?: AccountIdentity;
   onDismissRemoval: () => void;
-  onBack: () => void;
+  onBack?: () => void;
   onAccount: (account: AccountIdentity) => void;
 }
 

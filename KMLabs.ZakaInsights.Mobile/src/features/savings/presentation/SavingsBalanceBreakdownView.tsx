@@ -19,7 +19,7 @@ import { SavingsBalancePanel } from './SavingsBalancePanel';
 interface SavingsBalanceBreakdownViewProps {
   accountKey: string | null;
   accounts: ReturnType<typeof useSavingsAccounts>;
-  onBack: () => void;
+  onBack?: () => void;
   workspaceTabs: ReactNode;
   onChooseAccount: () => void;
   onOpenUploads: () => void;

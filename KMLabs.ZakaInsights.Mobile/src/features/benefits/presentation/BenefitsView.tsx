@@ -27,7 +27,7 @@ interface BenefitsViewProps {
   search: string;
   onProviderChange: (provider: string) => void;
   onSearchChange: (query: string) => void;
-  onBack: () => void;
+  onBack?: () => void;
   workspaceTabs: ReactNode;
   onOpen: (identity: PetrolStatementIdentity) => void;
 }

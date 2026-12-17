@@ -20,6 +20,7 @@ import { SalaryHistoryWorkspace } from './SalaryHistoryWorkspace';
 import { SalaryPayslipDetailsView } from './SalaryPayslipDetailsView';
 import { SalaryPayslipsView } from './SalaryPayslipsView';
 import { SalaryStackParamList } from './SalaryNavigation';
+import { salaryWorkspaceStack } from './salaryWorkspaceStack';
 import { SalaryWorkspaceTabs } from './components/SalaryWorkspaceTabs';
 
 const Stack = createNativeStackNavigator<SalaryStackParamList>();
@@ -45,11 +46,11 @@ export function SalaryNavigator({ session }: SalaryNavigatorProps) {
   }, [session.accessToken]);
 
   return (
-    <Stack.Navigator initialRouteName="Payslips" screenOptions={pageTransitionOptions(reducedMotion)}>
+    <Stack.Navigator initialRouteName="Payslips" UNSTABLE_router={salaryWorkspaceStack} screenOptions={pageTransitionOptions(reducedMotion)}>
       <Stack.Screen name="Payslips">{({ navigation }) => <SalaryPayslipsView client={client} navigation={navigation}
         removedPayslips={removedPayslips} lastRemovedPayslip={lastRemovedPayslip} onDismissRemoval={() => setLastRemovedPayslip(undefined)} />}</Stack.Screen>
       <Stack.Screen name="Benefits">{({ navigation }) => <BenefitsView client={benefitsClient} provider={benefitProvider}
-        search={benefitSearch} onProviderChange={setBenefitProvider} onSearchChange={setBenefitSearch} onBack={navigation.goBack}
+        search={benefitSearch} onProviderChange={setBenefitProvider} onSearchChange={setBenefitSearch}
         workspaceTabs={<SalaryWorkspaceTabs active="benefits" onChange={(value) => {
           if (value === 'payslips') navigation.popTo('Payslips');
           if (value === 'history') navigation.popTo('History');

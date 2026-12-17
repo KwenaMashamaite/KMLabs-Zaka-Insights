@@ -27,7 +27,7 @@ import { SavingsAccountSheet } from './SavingsAccountSheet';
 interface SavingsContributionsViewProps {
   client: ISavingsApiClient;
   accountKey: string | null;
-  onBack: () => void;
+  onBack?: () => void;
   onAccountChange: (key: string | null) => void;
   workspaceTabs: ReactNode;
 }

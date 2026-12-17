@@ -29,7 +29,7 @@ const percentage = new Intl.NumberFormat('en-ZA', { maximumFractionDigits: 1 });
 const date = new Intl.DateTimeFormat('en-ZA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const cardKey = (card: LoanCreditPosition) => JSON.stringify([card.provider, card.maskedAccountNumber, card.accountName]);
 
-export function LoanCreditCardsView({ client, onBack, onTab }: { client: LoansClient; onBack: () => void; onTab: (tab: LoansTab) => void }) {
+export function LoanCreditCardsView({ client, onBack, onTab }: { client: LoansClient; onBack?: () => void; onTab: (tab: LoansTab) => void }) {
   const { colors } = useAppTheme();
   const [detail, setDetail] = useState<string>();
   const [health, setHealth] = useState(false);
