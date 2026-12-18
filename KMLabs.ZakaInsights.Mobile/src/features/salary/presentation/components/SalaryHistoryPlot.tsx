@@ -24,7 +24,7 @@ export function SalaryHistoryPlot({ months, series }: SalaryHistoryPlotProps) {
 }
 
 interface SalaryGroupedPlotProps {
-  points: readonly { key: string; label: string; values: readonly (number | undefined)[] }[];
+  points: readonly { key: string; label: string; caption?: string; emphasised?: boolean; values: readonly (number | undefined)[] }[];
   series: readonly { color: string }[];
 }
 
@@ -76,7 +76,12 @@ export function SalaryGroupedPlot({ points, series }: SalaryGroupedPlotProps) {
               }))}
             </Svg>
             <View style={styles.months}>
-              {points.map(({ key, label }) => (
+              {points.map(({ key, label, caption, emphasised }) => caption ? (
+                <View key={key} style={{ width: step }}>
+                  <Text style={[typography.compactLabel, styles.month, { color: colors.text }]}>{label}</Text>
+                  <Text style={[typography.caption, styles.month, { color: emphasised ? colors.informationText : colors.muted }]}>{caption}</Text>
+                </View>
+              ) : (
                 <Text key={key} style={[typography.caption, styles.month, { width: step, color: colors.muted }]}>{label}</Text>
               ))}
             </View>
