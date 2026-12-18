@@ -39,14 +39,20 @@ export function CategoryBreakdownView({ client, navigation, category, month, rou
   const viewModel = useCategoryBreakdownViewModel(client, category, month);
   const { state, transactions, summaries, mode, items, chart, reload, updateTransaction } = viewModel;
   const sheet = useTransactionActionSheet();
+  const { finishAction } = sheet;
   const handleChange = useCallback((transaction: TransactionRecord, kind: TransactionChangeKind) => {
+    finishAction();
     if (kind === 'category') {
       reload();
     } else {
       updateTransaction(transaction);
     }
-  }, [reload, updateTransaction]);
-  useTransactionChangeListener(routeKey, handleChange, reload);
+  }, [finishAction, reload, updateTransaction]);
+  const refreshAfterWrite = useCallback(() => {
+    finishAction();
+    reload();
+  }, [finishAction, reload]);
+  useTransactionChangeListener(routeKey, handleChange, refreshAfterWrite);
   const refreshControl = useLoadRefreshControl(state.activity, reload);
 
   return (
@@ -87,15 +93,16 @@ export function CategoryBreakdownView({ client, navigation, category, month, rou
           )}
         </View>
       </LoadBoundary>
-      {sheet.transaction ? <TransactionActionSheet key={ledgerRowKey(sheet.transaction)} client={client} transaction={sheet.transaction}
-        onClose={() => sheet.close()} onNavigate={(route, transaction) => {
-          sheet.close(false);
-          if (route === 'EditName' || route === 'EditDescription' || route === 'ChangeCategory' || route === 'Split') {
+      {sheet.transaction ? <TransactionActionSheet key={ledgerRowKey(sheet.transaction)} client={client} transaction={sheet.transaction} visible={sheet.visible}
+        onClose={() => sheet.close()} onNavigate={(route, transaction, split) => sheet.launch(() => {
+          if (route === 'Split') {
+            navigation.navigate(route, { transaction, originRouteKey: routeKey, split });
+          } else if (route === 'EditName' || route === 'EditDescription' || route === 'ChangeCategory') {
             navigation.navigate(route, { transaction, originRouteKey: routeKey });
           } else {
             navigation.navigate(route, { transaction });
           }
-        }}
+        })}
         onUpdated={(updated, kind) => {
           if (kind !== 'category') {
             viewModel.updateTransaction(updated);
