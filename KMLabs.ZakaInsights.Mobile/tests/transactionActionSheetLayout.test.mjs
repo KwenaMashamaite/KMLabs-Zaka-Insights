@@ -36,6 +36,7 @@ function render(record, onNavigate = () => {}) {
     '../../../../shared/components/bankProviderPresentation': bank,
     '../../../../shared/components/BottomSheet': ui('BottomSheet'),
     '../../../../shared/components/ConfirmationSheet': ui('ConfirmationSheet'),
+    '../../../../shared/components/ControlIcon': ui('ControlIcon'),
     '../../../../shared/components/ConfirmationActions': ui('SheetConfirmationAction'),
     '../../../../shared/components/Panel': ui('Panel'),
     '../../../../shared/components/SelectablePanel': ui('SelectablePanel'),

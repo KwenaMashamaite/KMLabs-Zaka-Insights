@@ -24,6 +24,16 @@ export function selectedProviderCategory(category: string, options: readonly str
   return options.find((option) => categoryKey(option) === categoryKey(category));
 }
 
+export function hasTransactionCategoryChanges(
+  currentCategory: string,
+  selectedCategory: string | undefined,
+  applyToMatching: boolean,
+  applyToFuture: boolean,
+): boolean {
+  return Boolean(selectedCategory &&
+    (categoryKey(selectedCategory) !== categoryKey(currentCategory) || applyToMatching || applyToFuture));
+}
+
 export function filterProviderCategories(options: readonly string[], search: string): string[] {
   return options.filter((option) => categoryKey(option).includes(categoryKey(search)));
 }

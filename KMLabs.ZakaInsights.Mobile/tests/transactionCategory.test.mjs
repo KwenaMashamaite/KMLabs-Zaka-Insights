@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import ts from 'typescript';
 import {
-  filterProviderCategories, providerCategoryOptions, revertTransactionCategory, saveTransactionCategory,
+  filterProviderCategories, hasTransactionCategoryChanges, providerCategoryOptions, revertTransactionCategory, saveTransactionCategory,
   selectedProviderCategory,
 } from '../src/features/transactions/viewmodels/transactionCategoryOperations.ts';
 
@@ -85,4 +85,13 @@ test('a failed or incomplete category response never yields a transaction to pub
   const incomplete = new TransactionsApiClient({ async request() { return response(null); } });
   await assert.rejects(saveTransactionCategory(failed, transaction, 'Household', ['Household'], false, false, signal), /temporarily unavailable/i);
   await assert.rejects(revertTransactionCategory(incomplete, transaction, false, signal), /restored transaction was not returned/);
+});
+
+test('category save requires a choice and a change in category or matching scope', () => {
+  assert.equal(hasTransactionCategoryChanges('Groceries', undefined, false, false), false);
+  assert.equal(hasTransactionCategoryChanges('Groceries', undefined, true, true), false);
+  assert.equal(hasTransactionCategoryChanges('Groceries', ' groceries ', false, false), false);
+  assert.equal(hasTransactionCategoryChanges('Groceries', 'Internet', false, false), true);
+  assert.equal(hasTransactionCategoryChanges('Groceries', 'Groceries', true, false), true);
+  assert.equal(hasTransactionCategoryChanges('Groceries', 'Groceries', false, true), true);
 });

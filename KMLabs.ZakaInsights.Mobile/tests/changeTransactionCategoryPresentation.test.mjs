@@ -17,7 +17,7 @@ function render(transaction, viewModel = {}) {
   const imports = {
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
     react: { useEffect: () => {}, useRef: (current) => ({ current }) },
-    'kmlabs.components.reactnative': { SettingRow: 'SettingRow' },
+    'kmlabs.components.reactnative': { InformationHelp: 'InformationHelp' },
     'react-native': { StyleSheet: { create: (styles) => styles }, Text: 'Text', View: 'View', Pressable: 'Pressable' },
     AppThemeProvider: { useAppTheme: () => ({ colors: {} }) },
     layoutTokens: { spacing: {}, typography: {} },
@@ -35,7 +35,7 @@ function render(transaction, viewModel = {}) {
     const name = id.split('/').at(-1);
     return imports[name] ?? { [name]: name };
   }, exports);
-  return exports.ChangeTransactionCategoryView({ transaction, navigation: {}, client: {} });
+  return exports.ChangeTransactionCategoryView({ transaction, navigation: { goBack() {} }, client: {} });
 }
 
 function find(tree, type) {
@@ -44,36 +44,48 @@ function find(tree, type) {
   return [...(tree.type === type ? [tree.props] : []), ...find(tree.props.children, type)];
 }
 
-test('the transaction card contains the current category and only shows the original description if distinct', () => {
-  const allText = (tree) => find(tree, 'Text').map(({ children }) => children);
+test('the Current category is shown in the shared card and Back replaces the redundant exit button', () => {
   const unchanged = render(transaction);
-  const unchangedCard = { type: 'Card', props: find(unchanged, 'TransactionMatchPanel')[0] };
-  assert.equal(allText(unchanged).filter((value) => value === 'Store purchase').length, 1);
-  assert.ok(allText(unchangedCard).includes('Groceries'));
-  assert.ok(!allText(unchangedCard).includes('Original description'));
-  const amended = render({ ...transaction, descriptionOverride: 'My supplies', categoryOverride: 'Office' });
-  const card = { type: 'Card', props: find(amended, 'TransactionMatchPanel')[0] };
-  for (const value of ['My supplies', 'Original description', 'Store purchase', 'Current category', 'Office']) {
-    assert.ok(allText(card).includes(value), value);
-  }
+  const summary = find(unchanged, 'TransactionSummaryCard')[0];
+  assert.equal(summary.transaction, transaction);
+  assert.equal(summary.currentCategory, 'Groceries');
+  const amended = render({ ...transaction, categoryOverride: 'Office' });
+  assert.equal(find(amended, 'TransactionSummaryCard')[0].currentCategory, 'Office');
+  assert.equal(typeof unchanged.props.header.props.onBack, 'function');
+  assert.equal(unchanged.props.footer.props.label, 'Save category');
+  assert.equal(unchanged.props.footer.props.disabled, true);
 });
 
-test('both independent checkboxes use standard on/off help and preserve their individual callbacks', () => {
+test('Save is disabled on open and the handler also rejects an unchanged draft', async () => {
+  let writes = 0;
+  const disabled = render(transaction, { canSave: false, save: async () => { writes++; } });
+  assert.equal(disabled.props.footer.props.disabled, true);
+  disabled.props.footer.props.onPress();
+  assert.equal(writes, 0);
+  const enabled = render(transaction, { canSave: true, save: async () => { writes++; } });
+  assert.equal(enabled.props.footer.props.disabled, false);
+  enabled.props.footer.props.onPress();
+  assert.equal(writes, 1);
+});
+
+test('scope toggles keep individual help and callbacks and explain the selected scope', () => {
   const calls = [];
   const tree = render(transaction, {
     applyToMatching: true, applyToFuture: false,
     setApplyToMatching: (value) => calls.push(['existing', value]),
     setApplyToFuture: (value) => calls.push(['future', value]),
   });
-  const choices = find(tree, 'Panel')[0].children;
+  const choices = find(tree, 'Panel')[0].children.filter((node) => typeof node.type === 'function');
   assert.equal(choices.length, 2);
   for (const [index, node] of choices.entries()) {
     const row = node.type(node.props);
-    assert.equal(row.type, 'SettingRow');
-    assert.deepEqual(row.props.information.blocks.map(({ title }) => title), ['When this setting is on', 'When this setting is off']);
-    assert.equal(row.props.children.props.accessibilityRole, 'checkbox');
-    assert.equal(row.props.children.props.accessibilityState.checked, index === 0);
-    row.props.children.props.onPress();
+    const help = find(row, 'InformationHelp')[0];
+    assert.deepEqual(help.document.blocks.map(({ title }) => title), ['When this setting is on', 'When this setting is off']);
+    const toggle = find(row, 'Toggle')[0];
+    assert.equal(toggle.value, index === 0);
+    toggle.onValueChange(index !== 0);
   }
   assert.deepEqual(calls, [['existing', false], ['future', true]]);
+  assert.ok(find(tree, 'Text').some(({ children }) => children === 'Applies to this transaction and existing matches.'));
+  assert.ok(find(render(transaction), 'Text').some(({ children }) => children === 'Only this transaction will change.'));
 });
