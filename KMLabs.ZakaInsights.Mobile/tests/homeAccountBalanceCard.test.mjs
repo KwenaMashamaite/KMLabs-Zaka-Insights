@@ -106,3 +106,16 @@ test('short and long account pages reserve the same identity space and fit exact
   assert.equal(amount.adjustsFontSizeToFit, true);
   assert.equal(amount.accessibilityLabel, 'R -22967.64');
 });
+
+test('the bank logo centers beside both identity lines across widths and text sizes', () => {
+  for (const [width, scale] of [[410, 1], [350, 1], [350, 1.5]]) {
+    const page = pick(render([account], width, scale), 'Pager')[0].props.renderItem(account);
+    const row = pick(page, 'View').find(({ props }) =>
+      Array.isArray(props.children) && props.children[0]?.type === 'ProviderIcon');
+    assert.ok(row, 'the logo and account identity share one row');
+    assert.equal(row.props.style.flexDirection, 'row');
+    assert.equal(row.props.style.alignItems, 'center');
+    const [, identity] = row.props.children;
+    assert.match(copy(identity), /Transaction Account .*Capitec Bank.*•••• 5678/);
+  }
+});
