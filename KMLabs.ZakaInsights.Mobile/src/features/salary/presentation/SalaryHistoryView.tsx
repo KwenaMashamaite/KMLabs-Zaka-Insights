@@ -15,9 +15,12 @@ import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing } from '../../../theme/layoutTokens';
 import { ISalaryApiClient } from '../services/ISalaryApiClient';
 import { buildSalaryIncrease, salaryHistoryMetrics, salaryHistoryPeriods, SalaryHistoryFilters, validateHistoryDates } from '../viewmodels/salaryHistorySeries';
+import { salaryOverviewRange } from '../viewmodels/salaryHistoryOverview';
 import { useSalaryHistoryViewModel } from '../viewmodels/useSalaryHistoryViewModel';
 import { SalaryChoiceSheet } from './components/SalaryChoiceSheet';
 import { SalaryIncreaseComparison } from './components/SalaryIncreaseComparison';
+import { SalaryHistoryFiltersSheet, overviewMetricLabel } from './components/SalaryHistoryFiltersSheet';
+import { SalaryHistoryOverviewFilters, SalaryLatestPay } from './components/SalaryHistoryOverviewHeader';
 import { SalaryHistoryChart } from './components/SalaryHistoryChart';
 import { SalaryProviderSheet } from './components/SalaryProviderSheet';
 import { createSalaryStyles } from './salaryStyles';
@@ -34,6 +37,7 @@ interface SalaryHistoryViewProps {
 export function SalaryHistoryView({ client, onBack, workspaceTabs, filters, setFilters, mode = 'history' }: SalaryHistoryViewProps) {
   const { colors } = useAppTheme();
   const model = useSalaryHistoryViewModel(client, filters);
+  const [overviewFilters, setOverviewFilters] = useState(false);
   const [overlay, setOverlay] = useState<'provider' | 'period' | 'metric' | null>(null);
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [calendar, setCalendar] = useState<'from' | 'to' | null>(null);
@@ -63,14 +67,22 @@ export function SalaryHistoryView({ client, onBack, workspaceTabs, filters, setF
       description={increasing ? 'Compare pay from the earliest and latest imported months.' : 'Track how your imported pay changes over time.'} />} refreshControl={refreshControl}>
       <View style={styles.stack}>
         {workspaceTabs}
-        <SelectField label="Provider" value={filters.provider === 'All' ? 'All providers' : filters.provider}
-          onPress={() => setOverlay('provider')} expanded={overlay === 'provider'} />
-        <SelectField label="Period" value={salaryHistoryPeriods.find(({ id }) => id === filters.period)?.label ?? filters.period}
-          onPress={() => setOverlay('period')} expanded={overlay === 'period'} />
-        {filters.period === 'custom' ? <SelectField label="Date range"
-          value={`${formatting(filters.from)} – ${formatting(filters.to)}`} onPress={showRange} expanded={range !== null} /> : null}
-        <SelectField label="Metric" value={salaryHistoryMetrics.find(({ id }) => id === filters.metric)?.label ?? 'All'}
-          onPress={() => setOverlay('metric')} expanded={overlay === 'metric'} />
+        {increasing ? <>
+          <SelectField label="Provider" value={filters.provider === 'All' ? 'All providers' : filters.provider}
+            onPress={() => setOverlay('provider')} expanded={overlay === 'provider'} />
+          <SelectField label="Period" value={salaryHistoryPeriods.find(({ id }) => id === filters.period)?.label ?? filters.period}
+            onPress={() => setOverlay('period')} expanded={overlay === 'period'} />
+          {filters.period === 'custom' ? <SelectField label="Date range"
+            value={`${formatting(filters.from)} – ${formatting(filters.to)}`} onPress={showRange} expanded={range !== null} /> : null}
+          <SelectField label="Metric" value={salaryHistoryMetrics.find(({ id }) => id === filters.metric)?.label ?? 'All'}
+            onPress={() => setOverlay('metric')} expanded={overlay === 'metric'} />
+        </> : (
+          <SalaryHistoryOverviewFilters period={salaryOverviewRange(model.points)
+            ?? (filters.period === 'custom' ? `${formatting(filters.from)} – ${formatting(filters.to)}`
+              : salaryHistoryPeriods.find(({ id }) => id === filters.period)?.label ?? filters.period)}
+            provider={filters.provider === 'All' ? 'All providers' : filters.provider}
+            metric={overviewMetricLabel(filters.metric)} onOpen={() => setOverviewFilters(true)} />
+        )}
         <LoadBoundary state={model.state} loadingLabel={increasing ? 'Loading salary comparison' : 'Loading salary history'}
           failureTitle={increasing ? 'Couldn’t load salary comparison' : 'Couldn’t load salary history'}
           empty={increasing ? !comparison : model.points.length === 0} emptyTitle={increasing ? 'Two salary months needed' : 'No salary history in this period'}
@@ -78,9 +90,16 @@ export function SalaryHistoryView({ client, onBack, workspaceTabs, filters, setF
           emptyActionLabel={increasing ? 'Choose period' : undefined}
           onEmptyAction={increasing ? () => setOverlay('period') : undefined} onRetry={refresh}>
           {increasing ? comparison ? <SalaryIncreaseComparison metric={filters.metric} {...comparison} /> : null
-            : <SalaryHistoryChart metric={filters.metric} points={model.points} observed={model.observed} latest={model.latest} summaryLabel={model.summaryLabel} summaryValue={model.summaryValue} />}
+            : <>
+              <SalaryLatestPay observed={model.observed} />
+              <SalaryHistoryChart metric={filters.metric} points={model.points} observed={model.observed} />
+            </>}
         </LoadBoundary>
       </View>
+      {!increasing && overviewFilters ? (
+        <SalaryHistoryFiltersSheet filters={filters} providers={model.providers} start={start} end={end}
+          onApply={setFilters} onClose={() => setOverviewFilters(false)} />
+      ) : null}
       {overlay === 'provider' ? <SalaryProviderSheet label="Choose provider" providers={model.providers} selectedProvider={filters.provider}
         onSelect={(provider) => setFilters({ ...filters, provider })} onClose={closeOverlay} /> : null}
       <SalaryChoiceSheet title="Choose period" labelFor={(value) => salaryHistoryPeriods.find(({ id }) => id === value)?.label ?? value}
