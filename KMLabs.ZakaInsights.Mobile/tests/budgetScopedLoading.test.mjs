@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import ts from 'typescript';
+
+function load(file, imports) {
+  const path = new URL('../src/features/budgets/' + file, import.meta.url);
+  const source = readFileSync(path, 'utf8');
+  const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } });
+  const exports = {};
+  new Function('require', 'exports', outputText)((id) => {
+    const name = id.split('/').at(-1);
+    if (Object.hasOwn(imports, name)) return imports[name];
+    throw new Error('Unexpected import: ' + id);
+  }, exports);
+  return exports;
+}
+
+const monthKey = (date) => date.slice(0, 7);
+const monthInputDate = (date) => monthKey(date) + '-01';
+const budget = (id, month) => ({ id, month, periodStartDate: month, periodEndDate: month, isFinalized: false });
+const item = (id, scope) => ({ id, budgetId: scope.id, budgetMonth: scope.month, name: 'Rent' });
+
+function harness() {
+  const slots = [];
+  let cursor = 0;
+  const operations = new Map();
+  const react = {
+    useState(initial) {
+      const index = cursor++;
+      slots[index] ??= { current: initial };
+      return [slots[index].current, (value) => {
+        slots[index].current = typeof value === 'function' ? value(slots[index].current) : value;
+      }];
+    },
+    useRef(initial) {
+      const index = cursor++;
+      slots[index] ??= { current: initial };
+      return slots[index];
+    },
+    useCallback(fn) { return fn; },
+    useMemo(fn) { return fn(); },
+    useEffect() {},
+  };
+  return {
+    render(fn) { cursor = 0; return fn(); },
+    operations,
+    imports: {
+      react, native: { useFocusEffect() {} }, errors: {},
+      budgetFormatting: { monthKey, monthInputDate },
+      budgetPeriodRules: { canonicalBudgetMonth: monthInputDate },
+      budgetMutationRules: { canFinalizeBudget: () => true, canChangeBudgetItem: () => true },
+      budgetDetailSeries: { summarizeBudgetTransactions: (transactions) => transactions },
+      useLoadBoundary: {
+        useLoadBoundary(key, operation, enabled = true) {
+          const state = operations.get(key) ?? {};
+          state.operation = operation;
+          state.enabled = enabled;
+          state.loadFresh = async () => {
+            state.data = await state.operation(new AbortController().signal);
+          };
+          state.refresh = state.loadFresh;
+          operations.set(key, state);
+          return state;
+        },
+      },
+    },
+  };
+}
+
+test('the Mobile period picker only requests its catalog once across month selection', async () => {
+  const h = harness();
+  const first = budget(41, '2026-07-01');
+  const second = budget(41, '2026-08-01');
+  const calls = [];
+  const client = {
+    async getBudgetPeriods() { calls.push('periods'); return [first, second]; },
+    async getBudgetPeriod(id, month) { calls.push(['period', id, month]); return month === first.month ? first : second; },
+    async getBudgetItems(id, month) { calls.push(['items', id, month]); return []; },
+  };
+  const { useBudgetsOverviewViewModel } = load('viewmodels/useBudgetsOverviewViewModel.ts', h.imports);
+  const render = () => h.render(() => useBudgetsOverviewViewModel(client, '41:2026-07'));
+  const initial = render();
+  await initial.state.loadFresh();
+  await render().selectBudget('41:2026-08');
+  assert.deepEqual(calls, ['periods', ['period', 41, first.month], ['items', 41, first.month], ['period', 41, second.month], ['items', 41, second.month]]);
+});
+
+test('item summary verifies one period and item without fetching lists or transactions, and an empty result is reusable', async () => {
+  const h = harness();
+  const scope = budget(41, '2026-07-01');
+  const record = item(71, scope);
+  const calls = [];
+  const client = {
+    async getBudgetPeriod(id, month) { calls.push(['period', id, month]); return scope; },
+    async getBudgetItem(id, periodId, month) { calls.push(['item', id, periodId, month]); return record; },
+    async getBudgetItemTransactions(id) { calls.push(['transactions', id]); return []; },
+  };
+  const { useBudgetItemDetailsViewModel } = load('viewmodels/useBudgetItemDetailsViewModel.ts', h.imports);
+  const render = (overview) => h.render(() => useBudgetItemDetailsViewModel(client, scope, record, overview));
+
+  await render(false).state.loadFresh();
+  assert.deepEqual(calls, [['period', 41, scope.month], ['item', 71, 41, scope.month]]);
+  assert.equal(render(false).transactions.enabled, false);
+
+  const tx = render(true).transactions;
+  assert.equal(tx.enabled, true);
+  await tx.loadFresh();
+  assert.deepEqual(await tx.operation(new AbortController().signal, tx.data), []);
+  assert.deepEqual(calls, [['period', 41, scope.month], ['item', 71, 41, scope.month], ['transactions', 71]]);
+});

@@ -1,3 +1,4 @@
+import { useFocusEffect } from '@react-navigation/native';
 import { errorMessageOf } from '../../../shared/errors/errors';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
@@ -5,33 +6,49 @@ import { canChangeBudgetItem } from './budgetMutationRules';
 import { Budget } from '../models/Budget';
 import { BudgetDetailView } from '../models/BudgetDetailView';
 import { BudgetItem } from '../models/BudgetItem';
+import type { BudgetTransaction } from '../models/BudgetTransaction';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
 import { canonicalBudgetMonth } from './budgetPeriodRules';
 import { summarizeBudgetTransactions } from './budgetDetailSeries';
 
-export function useBudgetItemDetailsViewModel(client: IBudgetsApiClient, scope: Budget, original: BudgetItem) {
+export function useBudgetItemDetailsViewModel(client: IBudgetsApiClient, scope: Budget, original: BudgetItem, overviewActive: boolean) {
   const [detailView, setDetailView] = useState<BudgetDetailView>('transactions');
+  const [transactionRevision, setTransactionRevision] = useState(0);
   const [group, setGroup] = useState<string | undefined>();
   const [isDeleting, setIsDeleting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const deleting = useRef(false);
   const month = canonicalBudgetMonth(scope.month);
   const load = useCallback(async (signal: AbortSignal) => {
-    const [budgets, allItems] = await Promise.all([client.getBudgets(signal), client.getBudgetItems(month, undefined, signal)]);
-    const budget = budgets.find((candidate) => candidate.id === scope.id && canonicalBudgetMonth(candidate.month) === month);
-    const items = allItems.filter((candidate) => candidate.budgetId === scope.id && canonicalBudgetMonth(candidate.budgetMonth ?? '') === month);
-    const item = items.find((candidate) => candidate.id === original.id);
-    if (!budget || !item) return null;
-
-    const transactions = await client.getBudgetItemTransactions(item.id, signal);
-    return { budget, item, items, transactions };
+    const budget = await client.getBudgetPeriod(scope.id, month, signal);
+    if (!budget) return null;
+    const item = await client.getBudgetItem(original.id, scope.id, month, signal);
+    if (!item || budget.id !== scope.id || canonicalBudgetMonth(budget.month) !== month || item.id !== original.id
+      || item.budgetId !== scope.id || canonicalBudgetMonth(item.budgetMonth ?? '') !== month) return null;
+    return { budget, item };
   }, [client, month, original.id, scope.id]);
 
-  const state = useLoadBoundary(`budget-item:${scope.id}:${month}:${original.id}`, load);
+  const itemKey = `${scope.id}:${month}:${original.id}`;
+  const focusedItem = useRef<string | null>(null);
+  useFocusEffect(useCallback(() => {
+    // Keep results across in-screen tabs, but revalidate when returning from another screen.
+    if (focusedItem.current === itemKey) setTransactionRevision(value => value + 1);
+    focusedItem.current = itemKey;
+  }, [itemKey]));
+  const state = useLoadBoundary(`budget-item:${itemKey}`, load);
   const data = state.data;
   const editable = !!data && canChangeBudgetItem(data.budget, data.item);
-  const series = useMemo(() => summarizeBudgetTransactions(data?.transactions ?? []), [data?.transactions]);
-  const composition = useMemo(() => group ? summarizeBudgetTransactions(data?.transactions ?? [], group) : series, [data?.transactions, group, series]);
+  const loadTransactions = useCallback((signal: AbortSignal, previous?: BudgetTransaction[]) =>
+    previous ? Promise.resolve(previous) : client.getBudgetItemTransactions(original.id, signal), [client, original.id]);
+  const transactions = useLoadBoundary(`budget-item-transactions:${itemKey}:${transactionRevision}`, loadTransactions, overviewActive && !!data);
+
+  function refresh() {
+    if (overviewActive) setTransactionRevision(value => value + 1);
+    void state.refresh();
+  }
+
+  const series = useMemo(() => summarizeBudgetTransactions(transactions.data ?? []), [transactions.data]);
+  const composition = useMemo(() => group ? summarizeBudgetTransactions(transactions.data ?? [], group) : series, [transactions.data, group, series]);
 
   async function deleteItem(confirmedId: number) {
     if (!editable || confirmedId !== original.id || deleting.current) return false;
@@ -50,5 +67,5 @@ export function useBudgetItemDetailsViewModel(client: IBudgetsApiClient, scope: 
     }
   }
 
-  return { state, data, editable, detailView, setDetailView, group, setGroup, series, composition, deleteItem, isDeleting, actionError, clearActionError: () => setActionError(null) };
+  return { state, data, editable, transactions, refresh, detailView, setDetailView, group, setGroup, series, composition, deleteItem, isDeleting, actionError, clearActionError: () => setActionError(null) };
 }

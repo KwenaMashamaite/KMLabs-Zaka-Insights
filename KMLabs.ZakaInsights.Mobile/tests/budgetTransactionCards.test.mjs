@@ -87,7 +87,7 @@ test('Budget retains incoming/outgoing signs, theme colours and fallback metadat
 });
 
 test('Budget no longer registers a per-transaction detail screen', () => {
-  assert.match(read('budgets/presentation/BudgetItemDetailView.tsx'), /<BudgetTransactionList transactions=\{model\.data\.transactions\} \/>/);
+  assert.match(read('budgets/presentation/BudgetItemDetailView.tsx'), /<BudgetTransactionList transactions=\{model\.transactions\.data \?\? \[\]\} \/>/);
   assert.doesNotMatch(read('budgets/presentation/BudgetNavigator.tsx'), /BudgetTransactionDetail/);
   assert.doesNotMatch(read('budgets/presentation/BudgetNavigation.ts'), /BudgetTransactionDetail/);
 });

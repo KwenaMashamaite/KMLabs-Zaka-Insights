@@ -55,12 +55,10 @@ export function ChatNavigator({ session }: { session: AuthSession }) {
             return true;
           }
           const periodId = record.parentId ?? record.recordId;
-          const [budgets, items] = await Promise.all([budgetClient.getBudgets(signal),
-            record.kind === 2 ? budgetClient.getBudgetItems(record.period, undefined, signal) : Promise.resolve([])]);
-          const exact = budgets.find(item => item.id === periodId && item.month.slice(0, 10) === record.period);
-          const budgetItem = items.find(item => item.id === record.recordId && item.budgetId === periodId &&
-            item.budgetMonth?.slice(0, 10) === record.period);
-          if (!exact || (record.kind === 2 && !budgetItem)) return false;
+          const exact = await budgetClient.getBudgetPeriod(periodId, record.period, signal);
+          if (!exact || exact.id !== periodId || exact.month.slice(0, 10) !== record.period) return false;
+          const budgetItem = record.kind === 2 ? await budgetClient.getBudgetItem(record.recordId, periodId, record.period, signal) : null;
+          if (record.kind === 2 && !budgetItem) return false;
           if (budgetItem) tabs.navigate('Budgets', { screen: 'BudgetItemDetail', params: { budget: exact, budgetItem, returnTab: 'Chat' }, initial: false });
           else tabs.navigate('Budgets', { screen: 'Overview', params: { linkedBudgetKey: getBudgetKey(exact) }, initial: false });
           return true;

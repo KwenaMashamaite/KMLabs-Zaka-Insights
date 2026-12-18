@@ -14,7 +14,7 @@ import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
 import { monthInputDate } from './budgetFormatting';
 import { defaultBudgetIconKey } from './budgetIconCatalog';
 
-export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Budget, availableItems: BudgetItem[], initialItem?: BudgetItem) {
+export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Budget, availableItems: BudgetItem[], initialItem?: BudgetItem, picker?: 'category' | 'rule', componentDataAvailable = true) {
   const [name, setName] = useState(initialItem?.name ?? '');
   const [amount, setAmount] = useState(initialItem ? String(initialItem.amount) : '');
   const [percentage, setPercentage] = useState('');
@@ -40,13 +40,12 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
   const [descriptionSearch, setDescriptionSearch] = useState('');
   const [editingRuleIndex, setEditingRuleIndex] = useState<number | null>(null);
 
-  const loadOptions = useCallback(async (signal: AbortSignal) => {
-    const [ruleOptions, categories] = await Promise.all([client.getRuleOptions(signal), client.getTransactionCategories(signal)]);
-    return { ruleOptions, categories };
-  }, [client]);
-  const options = useLoadBoundary(`budget-item-options:${budget.id}:${budget.month}`, loadOptions);
-  const ruleOptions: BudgetRuleOptions[] = options.data?.ruleOptions ?? [];
-  const categories: BudgetTransactionCategory[] = options.data?.categories ?? [];
+  const loadRuleOptions = useCallback((signal: AbortSignal) => client.getRuleOptions(signal), [client]);
+  const loadCategories = useCallback((signal: AbortSignal) => client.getTransactionCategories(signal), [client]);
+  const rulesState = useLoadBoundary(`budget-rule-options:${budget.id}:${budget.month}`, loadRuleOptions, picker === 'rule');
+  const categoriesState = useLoadBoundary(`budget-categories:${budget.id}:${budget.month}`, loadCategories, picker === 'category');
+  const ruleOptions: BudgetRuleOptions[] = rulesState.data ?? [];
+  const categories: BudgetTransactionCategory[] = categoriesState.data ?? [];
   const providers = unique(ruleOptions.map((option) => option.provider));
   const filteredCategories = unique(ruleOptions.filter((option) => ruleProviders.includes(option.provider)).flatMap((option) => option.categories));
   const filteredDescriptions = unique(ruleOptions.filter((option) => ruleProviders.includes(option.provider)).flatMap((option) => {
@@ -64,7 +63,7 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
   const componentDatesError = availableItems.some((item) => selectedIds.has(item.id) && !componentDatesValid(item))
     ? 'Selected components must fall within this item’s dates.' : undefined;
   const readOnly = budget.isFinalized || !!initialItem?.isSystemGenerated;
-  const isSaveDisabled = readOnly || !options.data || isSaving || !name.trim() || resolvedAmount <= 0 || !!datesError || !!componentDatesError ||
+  const isSaveDisabled = readOnly || (!componentDataAvailable && selectedIds.size > 0) || isSaving || !name.trim() || resolvedAmount <= 0 || !!datesError || !!componentDatesError ||
     (!categoryId && rules.length === 0 && componentBudgetIds.length === 0 && excludedComponentBudgetItemIds.length === 0) ||
     selectedComponentTotal > resolvedAmount;
   const canAddRule = ruleProviders.length > 0 && (!!ruleCategory.trim() || !!ruleDescription.trim()) &&
@@ -183,7 +182,8 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
     filteredDescriptions,
     fromDate,
     icon,
-    options,
+    rulesState,
+    categoriesState,
     readOnly,
     resetRule,
     selectedComponentTotal,

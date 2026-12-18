@@ -21,7 +21,7 @@ import { mergeReportHistory, reportHistoryKey } from '../viewmodels/mergeReportH
 
 interface BudgetReportHistoryOptions {
   client: BudgetReportsClient;
-  budgets: Pick<IBudgetsApiClient, 'getBudgets'>;
+  budgets: Pick<IBudgetsApiClient, 'getBudgetPeriod'>;
   enabled: boolean;
   active: boolean;
   onOpen: (budget: Budget) => void;
@@ -74,8 +74,7 @@ export function useBudgetReportHistory({ client, budgets, enabled, active, onOpe
     setBusy(reportHistoryKey(row));
     setOpenFailure(undefined);
     try {
-      const actual = (await budgets.getBudgets(controller.signal)).find((item) => item.id === row.budgetId
-        && item.month.slice(0, 10) === row.month.slice(0, 10));
+      const actual = await budgets.getBudgetPeriod(row.budgetId, row.month.slice(0, 10), controller.signal);
       if (!actual) throw new Error('Budget period not found.');
       if (!controller.signal.aborted && activeRef.current) onOpen(actual);
     } catch (failure) {

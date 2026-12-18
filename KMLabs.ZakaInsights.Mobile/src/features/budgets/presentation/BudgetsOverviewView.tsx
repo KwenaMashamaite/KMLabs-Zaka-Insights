@@ -42,10 +42,10 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
   const [finalizeKey, setFinalizeKey] = useState<string | null>(null);
   const [spendView, setSpendView] = useState<SpendView>('budgeted');
   const [chartType, setChartType] = useState<BudgetChartType>('bar');
-  const model = useBudgetsOverviewViewModel(client, savedPeriod?.savedBudgetKey ?? savedPeriod?.itemBudgetKey, savedPeriod?.linkedBudgetKey, savedPeriod?.linkedBudgetRequestId);
+  const model = useBudgetsOverviewViewModel(client, savedPeriod?.savedBudgetKey ?? savedPeriod?.itemBudgetKey, savedPeriod?.linkedBudgetKey, savedPeriod?.linkedBudgetRequestId, savedPeriod?.savedBudgetKey ? savedPeriod : undefined);
   const { state, selectedBudget: budget } = model;
   usePreventRemove(model.isFinalizing, () => {});
-  const refresh = () => { void state.refresh(); };
+  const refresh = () => { void model.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
   const budgets = state.data?.budgets ?? [];
   const allItems = state.data?.items ?? [];
