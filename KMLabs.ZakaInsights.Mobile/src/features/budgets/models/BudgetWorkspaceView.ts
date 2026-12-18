@@ -1,1 +1,1 @@
-export type BudgetWorkspaceView = 'budgets' | 'breakdown';
+export type BudgetWorkspaceView = 'budgets' | 'breakdown' | 'health';

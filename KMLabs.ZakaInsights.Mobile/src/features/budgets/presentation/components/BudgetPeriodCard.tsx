@@ -7,23 +7,40 @@ import { useSessionInteraction } from '../../../../shared/interaction/SessionAct
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import { Budget } from '../../models/Budget';
-import { formatCurrency, formatDate, formatLongMonth } from '../../viewmodels/budgetFormatting';
+import { formatCurrency, formatDate, formatLongMonth, formatShortDate } from '../../viewmodels/budgetFormatting';
 import { BudgetCardMetrics } from './BudgetCardMetrics';
 
 interface BudgetPeriodCardProps {
   budget: Budget;
   disabled: boolean;
+  inline?: boolean;
   expanded: boolean;
   onChoose: () => void;
   onCreate?: () => void;
   onEdit?: () => void;
 }
 
-export function BudgetPeriodCard({ budget, disabled, expanded, onChoose, onCreate, onEdit }: BudgetPeriodCardProps) {
+export function BudgetPeriodCard({ budget, disabled, expanded, onChoose, onCreate, onEdit, inline = false }: BudgetPeriodCardProps) {
   const { colors } = useAppTheme();
   const recordInteraction = useSessionInteraction();
   const month = formatLongMonth(budget.month);
   const dates = `${formatDate(budget.periodStartDate)} – ${formatDate(budget.periodEndDate)}`;
+
+  if (inline) return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Choose budget period, ${month}, ${dates}`}
+      accessibilityState={{ disabled, expanded }} disabled={disabled}
+      onPress={() => { recordInteraction(); onChoose(); }}
+      style={({ pressed }) => [styles.inline, pressed && { backgroundColor: colors.surfaceRaised }]}>
+      <View style={styles.inlineMonth}>
+        <ControlIcon name="calendar" color={colors.muted} size={23} />
+        <Text style={[typography.contentHeading, styles.monthLabel, { color: colors.text }]}>{month}</Text>
+        <ControlIcon name="chevron-down" color={colors.informationText} size={16} />
+      </View>
+      <Text style={[typography.caption, styles.inlineDates, { color: colors.muted }]}>
+        {formatShortDate(budget.periodStartDate)} – {formatShortDate(budget.periodEndDate)}
+      </Text>
+    </Pressable>
+  );
 
   return (
     <Panel style={styles.card}>
@@ -63,6 +80,9 @@ export function BudgetPeriodCard({ budget, disabled, expanded, onChoose, onCreat
 
 const styles = StyleSheet.create({
   card: { gap: spacing.md },
+  inline: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', minHeight: 44, gap: spacing.xs, borderRadius: radius.sm },
+  inlineMonth: { flexDirection: 'row', alignItems: 'center', flexGrow: 1, flexShrink: 1, gap: spacing.xs },
+  inlineDates: { flexShrink: 1, marginLeft: 'auto', textAlign: 'right' },
   header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing.sm },
   selector: { flexGrow: 1, flexBasis: 178, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     borderRadius: radius.sm },
