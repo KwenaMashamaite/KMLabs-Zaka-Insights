@@ -19,6 +19,7 @@ function load(path, additions) {
   new Function('require', 'exports', outputText)((id) => {
     if (Object.hasOwn(imports, id)) return imports[id];
     const name = id.split('/').at(-1);
+    if (name === 'useWorkspacePosition') return { useWorkspacePosition: (_, initial) => imports.react.useState(initial) };
     return imports[name] ?? { [name]: name };
   }, exports);
   return exports;

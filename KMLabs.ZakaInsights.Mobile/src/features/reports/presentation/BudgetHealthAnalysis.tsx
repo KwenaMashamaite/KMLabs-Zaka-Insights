@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -24,10 +25,10 @@ export function BudgetHealthAnalysis({ rows, currentPeriod, opening, canOpen, on
   rows: BudgetReportItem[]; currentPeriod: boolean; opening?: number | 'budget'; openError?: string; canOpen: boolean; onOpen: (itemId: number) => void;
 }) {
   const { colors } = useAppTheme();
-  const [mode, setMode] = useState<'analysis' | 'details'>('analysis');
-  const [status, setStatus] = useState<BudgetReportStatus>('Overspending');
+  const [mode, setMode] = useWorkspacePosition<'analysis' | 'details'>('healthPanel', 'analysis');
+  const [status, setStatus] = useWorkspacePosition<BudgetReportStatus>('healthStatus', 'Overspending');
   const [draft, setDraft] = useState<BudgetReportStatus>();
-  const [selected, setSelected] = useState<number>();
+  const [selected, setSelected] = useWorkspacePosition<number | undefined>('healthItem', undefined);
   const matches = budgetHealthRows(rows, status, budgetReportStatus);
   const chartRows = budgetHealthChartRows(rows, status, budgetReportStatus);
   const chartLabel = budgetHealthChartLabel(status, currentPeriod);

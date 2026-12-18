@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { Text, View } from 'react-native';
 import { CartesianChart } from '../../../shared/charts/CartesianChart';
 import { datePosition } from '../../../shared/charts/chartScale';
@@ -14,8 +14,8 @@ import type { PetrolUsageKind } from '../viewmodels/petrolUsage';
 
 export function PetrolUsagePanel({ card, cards }: { card: PetrolCardBenefit; cards: PetrolCardBenefit[] }) {
   const { colors } = useAppTheme();
-  const [kind, setKind] = useState<PetrolUsageKind>('fuel');
-  const [scope, setScope] = useState<'single' | 'all'>('single');
+  const [kind, setKind] = useWorkspacePosition<PetrolUsageKind>('petrolUsageKind', 'fuel');
+  const [scope, setScope] = useWorkspacePosition<'single' | 'all'>('petrolUsageScope', 'single');
   const showAll = scope === 'all' && cards.length > 1;
   const rows = petrolUsageAcrossCards(showAll ? cards : [card], kind);
   const unit = kind === 'fuel' ? 'L' : 'km';

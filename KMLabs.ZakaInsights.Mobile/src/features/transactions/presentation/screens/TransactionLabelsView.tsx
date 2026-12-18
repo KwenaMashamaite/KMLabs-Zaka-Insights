@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../../application/navigation/useWorkspacePosition';
 import { SheetActionFooter } from '../../../../shared/components/SheetActionFooter';
 import { useCallback, useRef, useState } from 'react';
 import { usePreventRemove } from '@react-navigation/native';
@@ -24,8 +25,8 @@ import { GroupingCategoryRow } from '../components/GroupingCategoryRow';
 type LabelDialog = { kind: 'create' } | { kind: 'actions' | 'rename' | 'delete'; label: CustomTransactionCategory };
 
 export function TransactionLabelsView({ client, onBack }: { client: ITransactionsApiClient; onBack: () => void }) {
-  const [tab, setTab] = useState<'custom' | 'supplied'>('custom');
-  const [search, setSearch] = useState('');
+  const [tab, setTab] = useWorkspacePosition<'custom' | 'supplied'>('labelsPanel', 'custom');
+  const [search, setSearch] = useWorkspacePosition('labelsSearch', '');
   const [dialog, setDialog] = useState<LabelDialog | null>(null);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);

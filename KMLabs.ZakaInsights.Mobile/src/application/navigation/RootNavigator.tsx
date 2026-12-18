@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { SessionActivityProvider } from '../../shared/interaction/SessionActivity';
 import { SessionResumeFailure } from './SessionResumeFailure';
@@ -10,6 +10,8 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AuthNavigator, useAuthSessionViewModel } from '../../features/auth';
 import { MainTabNavigator } from './MainTabNavigator';
 import { InactivityNavigation } from './InactivityNavigation';
+import { WorkspacePosition } from './WorkspacePosition';
+import { WorkspacePositionContext } from './useWorkspacePosition';
 import type { SessionEndReason } from '../../features/auth/services/sessionInactivity';
 import { RootStackParamList } from './navigationTypes';
 import { useAppTheme } from '../../theme/AppThemeProvider';
@@ -20,11 +22,15 @@ export function RootNavigator() {
   const reducedMotion = useReducedMotion();
   const navigationRef = useNavigationContainerRef<RootStackParamList>();
   const [inactivityNavigation] = useState(() => new InactivityNavigation());
+  const activeWorkspace = useRef<WorkspacePosition>(undefined);
   const captureOnSessionEnd = useCallback((reason: SessionEndReason, accountId: string) => {
-    inactivityNavigation.capture(reason, accountId, navigationRef.getRootState());
+    inactivityNavigation.capture(reason, accountId, navigationRef.getRootState(), activeWorkspace.current);
   }, [inactivityNavigation, navigationRef]);
   const authSessionViewModel = useAuthSessionViewModel(captureOnSessionEnd);
   const accountId = authSessionViewModel.session?.profile.id;
+  const workspace = useMemo(() => accountId === undefined ? undefined
+    : inactivityNavigation.workspaceForAccount(accountId) ?? new WorkspacePosition(), [accountId, inactivityNavigation]);
+  useLayoutEffect(() => { activeWorkspace.current = workspace; }, [workspace]);
   const { colors, themeMode } = useAppTheme();
   const navigationTheme = themeMode === 'dark' ? DarkTheme : DefaultTheme;
 
@@ -33,6 +39,7 @@ export function RootNavigator() {
       key={authSessionViewModel.isAuthenticated ? 'signed-in' : 'signed-out'}
       ref={navigationRef}
       initialState={inactivityNavigation.forAccount(accountId)}
+      onStateChange={(state) => { if (state) workspace?.retainRoutes(state); }}
       onReady={() => { if (accountId !== undefined) inactivityNavigation.clear(); }}
       theme={{
         ...navigationTheme,
@@ -50,15 +57,21 @@ export function RootNavigator() {
       <Stack.Navigator screenOptions={pageTransitionOptions(reducedMotion)}>
         {authSessionViewModel.isAuthenticated && authSessionViewModel.session ? (
           <Stack.Screen name="Main">
-            {() => <SessionActivityProvider record={authSessionViewModel.recordInteraction}>
-              <View style={{ flex: 1 }}
-                onStartShouldSetResponderCapture={() => { authSessionViewModel.recordInteraction(); return false; }}
-                onTouchEnd={authSessionViewModel.recordInteraction}>
-              <SessionResumeFailure error={authSessionViewModel.resumeError}
-                retrying={authSessionViewModel.resumeBusy} onRetry={authSessionViewModel.retryResume} />
-              <MainTabNavigator onSignOut={authSessionViewModel.signOut} onAccountDeleted={authSessionViewModel.finishAccountDeletion} onProfileSaved={authSessionViewModel.updateProfile} session={authSessionViewModel.session!} />
-              </View>
-            </SessionActivityProvider>}
+            {() => (
+              <WorkspacePositionContext.Provider value={workspace}>
+                <SessionActivityProvider record={authSessionViewModel.recordInteraction}>
+                  <View style={{ flex: 1 }}
+                    onStartShouldSetResponderCapture={() => { authSessionViewModel.recordInteraction(); return false; }}
+                    onTouchEnd={authSessionViewModel.recordInteraction}>
+                    <SessionResumeFailure error={authSessionViewModel.resumeError}
+                      retrying={authSessionViewModel.resumeBusy} onRetry={authSessionViewModel.retryResume} />
+                    <MainTabNavigator onSignOut={authSessionViewModel.signOut}
+                      onAccountDeleted={authSessionViewModel.finishAccountDeletion}
+                      onProfileSaved={authSessionViewModel.updateProfile} session={authSessionViewModel.session!} />
+                  </View>
+                </SessionActivityProvider>
+              </WorkspacePositionContext.Provider>
+            )}
           </Stack.Screen>
         ) : (
           <Stack.Screen name="Auth">

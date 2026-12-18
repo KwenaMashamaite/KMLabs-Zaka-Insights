@@ -15,7 +15,7 @@ test('Budget reports has one route, one heading, and three primary tabs', () => 
 });
 
 test('History uses nested Periods and Graph with targeted refresh and retained workspace state', () => {
-  assert.match(history, /useState<'periods' \| 'graph'>\('periods'\)/);
+  assert.match(history, /useWorkspacePosition<'periods' \| 'graph'>\('reportHistorySubtab', 'periods'\)/);
   assert.match(history, /<PanelTabs level="nested" label="Budget history view"/);
   assert.match(history, /value: 'periods', label: 'Periods'.*value: 'graph', label: 'Graph'/s);
   assert.match(workspace, /refreshControl=\{mode === 'history' \? history.refreshControl : refreshControl\}/);
@@ -33,6 +33,7 @@ function evaluateReport(path, modules) {
   const js = ts.transpileModule(sourceText, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const element = (type, props) => ({ type, props });
   new Function('require', 'exports', 'module', js)((key) => {
+    if (key.endsWith('/useWorkspacePosition')) return { useWorkspacePosition: (_, initial) => modules.react.useState(initial) };
     if (key === 'react/jsx-runtime') return { jsx: element, jsxs: element, Fragment: 'Fragment' };
     if (key === 'react-native') return { View: 'View', Text: 'Text', StyleSheet: { create: (styles) => styles } };
     if (key.includes('AppThemeProvider')) return { useAppTheme: () => ({ colors: {} }) };

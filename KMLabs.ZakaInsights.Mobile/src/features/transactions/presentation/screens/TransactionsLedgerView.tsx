@@ -42,7 +42,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
   const recordInteraction = useSessionInteraction();
   const styles = createTransactionStyles(colors);
   const viewModel = useTransactionLedgerViewModel(client, filter);
-  const sheet = useTransactionActionSheet();
+  const sheet = useTransactionActionSheet(viewModel.transactions);
   const { finishAction } = sheet;
   const [sortOpen, setSortOpen] = useState(false);
   const handleChange = useCallback((transaction: TransactionRecord, kind: TransactionChangeKind) => {

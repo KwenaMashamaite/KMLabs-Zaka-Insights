@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { replaceTransaction } from './transactionDescriptionChanges';
 import { LoadSnapshot } from '../../../shared/feedback/LoadController';
@@ -25,10 +26,10 @@ export interface TransactionLedgerViewModel {
 }
 
 export function useTransactionLedgerViewModel(client: ITransactionsApiClient, initialFilter?: TransactionFilterState): TransactionLedgerViewModel {
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useWorkspacePosition('ledgerSearch', '');
   const [retainedSearchRow, setRetainedSearchRow] = useState<{ key: string; search: string } | null>(null);
   const filterKey = JSON.stringify(initialFilter ?? null);
-  const [sortOverride, setSortOverride] = useState<{ filterKey: string; sort: TransactionSort }>();
+  const [sortOverride, setSortOverride] = useWorkspacePosition<{ filterKey: string; sort: TransactionSort } | undefined>('ledgerSort', undefined);
   useEffect(() => {
     setSortOverride((current) => current?.filterKey === filterKey ? current : undefined);
   }, [filterKey]);

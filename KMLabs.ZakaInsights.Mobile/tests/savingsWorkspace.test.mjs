@@ -13,6 +13,7 @@ const compile = (name, modules) => {
   } }).outputText;
   const module = { exports: {} };
   new Function('require', 'module', 'exports', js)((name) => {
+    if (name.endsWith('/useWorkspacePosition')) return { useWorkspacePosition: (_, initial) => modules.react.useState(initial) };
     assert.ok(name in modules, name);
     return modules[name];
   }, module, module.exports);

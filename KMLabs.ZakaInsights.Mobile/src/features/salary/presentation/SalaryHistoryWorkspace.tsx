@@ -1,5 +1,5 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useState } from 'react';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
 import type { ISalaryApiClient } from '../services/ISalaryApiClient';
 import type { AnnualMetricFilter } from '../viewmodels/salaryAnnualPresentation';
@@ -24,8 +24,8 @@ interface SalaryHistoryWorkspaceProps {
 }
 
 export function SalaryHistoryWorkspace({ client, navigation, filters, setFilters }: SalaryHistoryWorkspaceProps) {
-  const [panel, setPanel] = useState<HistoryPanel>('overview');
-  const [annualMetric, setAnnualMetric] = useState<AnnualMetricFilter>('all');
+  const [panel, setPanel] = useWorkspacePosition<HistoryPanel>('salaryHistory', 'overview');
+  const [annualMetric, setAnnualMetric] = useWorkspacePosition<AnnualMetricFilter>('annualMetric', 'all');
   const workspaceTabs = <>
     <SalaryWorkspaceTabs active="history" onChange={(value) => {
       if (value === 'payslips') navigation.popTo('Payslips');

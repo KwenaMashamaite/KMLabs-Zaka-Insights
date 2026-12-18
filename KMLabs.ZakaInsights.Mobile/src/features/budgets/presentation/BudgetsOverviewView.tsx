@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { BudgetItemListCard } from './components/BudgetItemListCard';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -40,8 +41,8 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
   const { width, fontScale } = useWindowDimensions();
   const [periodSheetVisible, setPeriodSheetVisible] = useState(false);
   const [finalizeKey, setFinalizeKey] = useState<string | null>(null);
-  const [spendView, setSpendView] = useState<SpendView>('budgeted');
-  const [chartType, setChartType] = useState<BudgetChartType>('bar');
+  const [spendView, setSpendView] = useWorkspacePosition<SpendView>('breakdownMode', 'budgeted');
+  const [chartType, setChartType] = useWorkspacePosition<BudgetChartType>('breakdownChart', 'bar');
   const model = useBudgetsOverviewViewModel(client, savedPeriod?.savedBudgetKey ?? savedPeriod?.itemBudgetKey, savedPeriod?.linkedBudgetKey, savedPeriod?.linkedBudgetRequestId, savedPeriod?.savedBudgetKey ? savedPeriod : undefined);
   const { state, selectedBudget: budget } = model;
   usePreventRemove(model.isFinalizing, () => {});

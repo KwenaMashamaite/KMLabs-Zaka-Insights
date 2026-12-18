@@ -37,6 +37,7 @@ function loadView(name, overrides = {}) {
   new Function('require', 'exports', js)((id) => {
     if (Object.hasOwn(modules, id)) return modules[id];
     const last = id.split('/').at(-1);
+    if (last === 'useWorkspacePosition') return { useWorkspacePosition: (_, initial) => modules.react.useState(initial) };
     return modules[last] ?? { [last]: last };
   }, exports);
   return exports[name.split('/').at(-1)];

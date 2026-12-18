@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../../application/navigation/useWorkspacePosition';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -25,7 +26,7 @@ type ViewProps = NativeStackScreenProps<TransactionStackParamList, 'TransferRule
 export function TransferRulesView({ client, navigation, deletedRuleId, deletedRuleName, savedRule }: {
   client: ITransactionsApiClient; navigation: ViewProps['navigation']; deletedRuleId?: number; deletedRuleName?: string; savedRule?: boolean;
 }) {
-  const [tab, setTab] = useState<'system' | 'personal'>('system');
+  const [tab, setTab] = useWorkspacePosition<'system' | 'personal'>('rulesPanel', 'system');
   const load = useCallback(async (signal: AbortSignal) => {
     const [system, personal] = await Promise.all([client.getSystemTransferRules(signal), client.getPersonalTransferRules(signal)]);
     return { system, personal };

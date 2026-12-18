@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { CartesianChart } from '../../../shared/charts/CartesianChart';
@@ -30,7 +31,7 @@ const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR
 
 export function useBudgetReportHistory({ client, budgets, enabled, active, onOpen }: BudgetReportHistoryOptions) {
   const { colors } = useAppTheme();
-  const [mode, setMode] = useState<'periods' | 'graph'>('periods');
+  const [mode, setMode] = useWorkspacePosition<'periods' | 'graph'>('reportHistorySubtab', 'periods');
   const [busy, setBusy] = useState<string>();
   const [olderFailure, setOlderFailure] = useState<string>();
   const [openFailure, setOpenFailure] = useState<string>();

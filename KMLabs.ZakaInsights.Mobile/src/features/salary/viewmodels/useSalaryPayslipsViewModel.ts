@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
+import { useCallback, useMemo } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { ISalaryApiClient } from '../services/ISalaryApiClient';
 import { allSalaryProviders, filterPaySlips, payslipProviders } from './salaryPayslipList';
@@ -6,8 +7,8 @@ import { allSalaryProviders, filterPaySlips, payslipProviders } from './salaryPa
 export { formatCurrency, formatSalaryMonth } from './salaryPayslipList';
 
 export function useSalaryPayslipsViewModel(client: ISalaryApiClient) {
-  const [selectedProvider, setSelectedProvider] = useState(allSalaryProviders);
-  const [search, setSearch] = useState('');
+  const [selectedProvider, setSelectedProvider] = useWorkspacePosition('payslipsProvider', allSalaryProviders);
+  const [search, setSearch] = useWorkspacePosition('payslipsSearch', '');
   const load = useCallback((signal: AbortSignal) => client.getPaySlips(signal), [client]);
   const state = useLoadBoundary('salary-payslips', load);
   const providers = useMemo(() => payslipProviders(state.data ?? []), [state.data]);

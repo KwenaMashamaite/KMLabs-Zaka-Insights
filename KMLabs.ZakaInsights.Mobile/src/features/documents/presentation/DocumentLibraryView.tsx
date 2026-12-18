@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { BudgetReportEmailAction } from './BudgetReportEmailAction';
 import type { BudgetReportEmailClient } from '../services/BudgetReportEmailClient';
 import { SheetAction } from '../../../shared/components/SheetAction';
@@ -41,8 +42,8 @@ const groups: { value: LibraryDocumentGroup; label: string; empty: string }[] = 
 
 export function DocumentLibraryView({ client, passwordClient, onBack, onOpen, emailClient }: DocumentLibraryViewProps) {
   const { colors } = useAppTheme();
-  const [group, setGroup] = useState<LibraryDocumentGroup>('budgets');
-  const [query, setQuery] = useState('');
+  const [group, setGroup] = useWorkspacePosition<LibraryDocumentGroup>('documentGroup', 'budgets');
+  const [query, setQuery] = useWorkspacePosition('documentSearch', '');
   const [setup, setSetup] = useState(false);
   const load = useCallback(async (signal: AbortSignal): Promise<LibraryState> => {
     if (!(await verifyDocumentAccess(passwordClient, signal)).isSet) return { kind: 'password' };

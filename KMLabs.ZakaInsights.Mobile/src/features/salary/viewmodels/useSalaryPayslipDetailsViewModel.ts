@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { errorMessageOf } from '../../../shared/errors/errors';
 import { useCallback, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
@@ -7,8 +8,8 @@ import { createPayslipRemoval } from './payslipRemoval';
 import { exactPayslip } from './salaryPayslipDetails';
 
 export function useSalaryPayslipDetailsViewModel(client: ISalaryApiClient, selected: PaySlip) {
-  const [activeLineItemView, setLineItemView] = useState<SalaryLineItemView>('ctc');
-  const [breakdownBasis, setBreakdownBasis] = useState<SalaryBreakdownBasis>('ctc');
+  const [activeLineItemView, setLineItemView] = useWorkspacePosition<SalaryLineItemView>('payslipPanel', 'ctc');
+  const [breakdownBasis, setBreakdownBasis] = useWorkspacePosition<SalaryBreakdownBasis>('payslipBasis', 'ctc');
   const [isDeleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const removal = useRef(createPayslipRemoval());

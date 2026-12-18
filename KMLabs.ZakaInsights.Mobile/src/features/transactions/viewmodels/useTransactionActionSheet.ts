@@ -1,14 +1,16 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, View } from 'react-native';
 import { TransactionRecord } from '../models/TransactionApiTypes';
 import { ledgerRowKey } from './transactionLedgerPresentation';
 
-export function useTransactionActionSheet() {
+export function useTransactionActionSheet(availableRecords: readonly TransactionRecord[]) {
+  const [rowKey, rememberRow] = useWorkspacePosition<string | null>('actionMenuRow', null);
   const [transaction, setTransaction] = useState<TransactionRecord | null>(null);
   const [suspended, setSuspended] = useState(false);
-  const actionActive = useRef(false);
   const focused = useIsFocused();
+  const actionActive = useRef(rowKey !== null && !focused);
 
   // Preserve the mounted menu (including a selected split line) while its action route
   // owns focus. Returning from that route makes the same menu the visible parent again.
@@ -18,7 +20,7 @@ export function useTransactionActionSheet() {
   }, []);
   useFocusEffect(resume);
   const rows = useRef(new Map<string, View>());
-  const openingRow = useRef<string | null>(null);
+  const openingRow = useRef<string | null>(rowKey);
   const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => () => {
@@ -41,12 +43,14 @@ export function useTransactionActionSheet() {
     }
     resume();
     openingRow.current = ledgerRowKey(item);
+    rememberRow(openingRow.current);
     setTransaction(item);
-  }, [resume]);
+  }, [rememberRow, resume]);
 
   const close = useCallback((restoreFocus = true) => {
     resume();
     setTransaction(null);
+    rememberRow(null);
     if (!restoreFocus) {
       return;
     }
@@ -58,7 +62,7 @@ export function useTransactionActionSheet() {
         AccessibilityInfo.setAccessibilityFocus(handle);
       }
     }, 350);
-  }, [resume]);
+  }, [rememberRow, resume]);
 
   const launch = useCallback((navigate: () => void) => {
     if (!focused || actionActive.current) return;
@@ -73,5 +77,8 @@ export function useTransactionActionSheet() {
     if (actionActive.current) close(false);
   }, [close]);
 
-  return { transaction, visible: focused && !suspended, registerRow, open, close, launch, finishAction };
+  // The restored menu needs the exact record from a fresh, authenticated list load.
+  const selected = transaction ?? (rowKey === null ? null
+    : availableRecords.find((record) => ledgerRowKey(record) === rowKey) ?? null);
+  return { transaction: selected, visible: focused && !suspended, registerRow, open, close, launch, finishAction };
 }

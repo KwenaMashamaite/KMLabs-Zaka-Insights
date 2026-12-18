@@ -8,10 +8,18 @@ interface ChatOpeningClient {
 
 type Opening = { type: 'preserve' | 'new' | 'error' } | { type: 'last'; chat: SavedFinancialChat };
 
-export async function resolveFinancialChatOpening(client: ChatOpeningClient, signal: AbortSignal, canApply: () => boolean): Promise<Opening> {
+export async function resolveFinancialChatOpening(
+  client: ChatOpeningClient, signal: AbortSignal, canApply: () => boolean, resumeSessionId?: string | null,
+): Promise<Opening> {
   const current = () => !signal.aborted && canApply();
   if (!current()) return { type: 'preserve' };
   try {
+    if (resumeSessionId === null) return { type: 'new' };
+    if (resumeSessionId !== undefined) {
+      const chat = await client.openSaved(resumeSessionId, signal);
+      if (!current()) return { type: 'preserve' };
+      return chat.sessionId === resumeSessionId ? { type: 'last', chat } : { type: 'new' };
+    }
     const settings = await client.getChatOpeningPreference(signal);
     if (!current()) return { type: 'preserve' };
     if (settings.mode === 'new') return { type: 'new' };
