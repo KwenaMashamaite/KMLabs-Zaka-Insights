@@ -11,7 +11,6 @@ using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.AspNetCore.DataProtection;
 
 namespace KMLabs.ZakaInsights.Application.Extensions
 {
@@ -26,12 +25,7 @@ namespace KMLabs.ZakaInsights.Application.Extensions
 
             services.AddDataAccess(configuration);
             services.AddDocumentsImporter();
-            var dataProtectionKeyPath = Path.GetFullPath(
-                configuration["DataProtection:KeyPath"] ?? "data-protection-keys");
-            services
-                .AddDataProtection()
-                .SetApplicationName("KMLabs.ZakaInsights")
-                .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeyPath));
+            services.AddApplicationDataProtection(configuration);
 
             // Options
             services.Configure<AuthenticationOptions>(
