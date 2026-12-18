@@ -21,8 +21,8 @@
         @foreach (var section in Policy.Sections)
         {
             <section>
-                <h3>@section.Title</h3>
-                <p>@section.Body</p>
+                <h3>@(section.Title)</h3>
+                <p>@(section.Body)</p>
             </section>
         }
         <a href="@($"mailto:{Policy.SupportEmail}")">@Policy.SupportEmail</a>
