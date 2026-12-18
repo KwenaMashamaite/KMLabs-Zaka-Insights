@@ -202,7 +202,9 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             spendingAnalysisPeriod,
             savingsContributionPeriod,
             reportContent);
-        if (selectedBudget.IsFinalized)
+        var retainReport = selectedBudget.IsFinalized && !reportThrough.HasValue &&
+            await _featureAvailability.IsEnabledAsync(FeatureNames.PersistBudgetReportDocuments, ct);
+        if (retainReport)
         {
             var storedDocument = await _documentService.GetByStorageKeyAsync(storageKey, ct);
             if (storedDocument != null)
@@ -304,7 +306,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             ? $"ZakaInsights_Budget_Progress_Report_Through_{reportThrough.Value:dd_MMMM_yyyy}.pdf"
             : $"ZakaInsights_Budget_Report_{selectedBudget.Month:MMMM_yyyy}.pdf";
         await using var contentStream = new MemoryStream(unprotectedContent, writable: false);
-        if (reportThrough.HasValue || !selectedBudget.IsFinalized)
+        if (!retainReport)
         {
             var protectedDocument = await _documentService.ProtectGeneratedAsync(
                 contentStream,
