@@ -34,6 +34,48 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             string? name,
             CancellationToken ct = default);
 
+        /// <summary>Gets budget picker options without calculating allocations or matching transactions.</summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>Selectable months for the signed-in user, newest first.</returns>
+        Task<IReadOnlyList<BudgetPeriodOption>> GetBudgetPeriodOptionsAsync(CancellationToken ct = default);
+
+        /// <summary>Gets planning totals for exactly one budget month.</summary>
+        /// <param name="id">The budget identifier.</param>
+        /// <param name="budgetMonth">The month within that budget.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The requested month, or null if it does not belong to the signed-in user.</returns>
+        Task<Budget?> GetBudgetPeriodAsync(int id, DateTime budgetMonth, CancellationToken ct = default);
+
+        /// <summary>Gets the selected period's items with their spend progress.</summary>
+        /// <param name="budgetId">The owning budget identifier.</param>
+        /// <param name="budgetMonth">The month within that budget.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The requested period's items.</returns>
+        Task<IReadOnlyList<BudgetItem>> GetBudgetItemsForPeriodAsync(
+            int budgetId, DateTime budgetMonth, CancellationToken ct = default);
+
+        /// <summary>Gets one item within an exact budget period.</summary>
+        /// <param name="id">The budget item identifier.</param>
+        /// <param name="budgetId">The owning budget identifier.</param>
+        /// <param name="budgetMonth">The month within that budget.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The requested item if the identifier, period and user all match.</returns>
+        Task<BudgetItem?> GetBudgetItemAsync(int id, int budgetId, DateTime budgetMonth, CancellationToken ct = default);
+
+        /// <summary>Gets spending history for the selected recurring item's series.</summary>
+        /// <param name="id">The budget item identifier.</param>
+        /// <param name="budgetId">The owning budget identifier.</param>
+        /// <param name="budgetMonth">The month within that budget.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>Matching history, or null if the requested item does not exist in the period.</returns>
+        Task<IReadOnlyList<BudgetItem>?> GetRecurringBudgetItemHistoryAsync(
+            int id, int budgetId, DateTime budgetMonth, CancellationToken ct = default);
+
+        /// <summary>Gets the current period and its spending status without reading unrelated periods.</summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The active budget status, including the case where there is no active budget.</returns>
+        Task<CurrentBudgetStatus> GetCurrentBudgetStatusAsync(CancellationToken ct = default);
+
         /// <summary>
         /// Gets lightweight identifiers and dates for the user's available budget periods.
         /// </summary>

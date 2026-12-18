@@ -132,15 +132,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private async Task<IReadOnlyList<BudgetItem>> ReadBudgetItemsCoreAsync(
             DateTime? budgetMonth, string? name, CancellationToken ct)
         {
-            var query = _budgetsDb.BudgetItems
-                .AsNoTracking()
-                .Include(budgetItem => budgetItem.Budget)
-                .Include(budgetItem => budgetItem.Rules)
-                .Include(budgetItem => budgetItem.Components)
-                    .ThenInclude(component => component.ChildBudgetItem)
-                .Include(budgetItem => budgetItem.ParentComponents)
-                    .ThenInclude(component => component.ParentBudgetItem)
-                .Where(budgetItem => budgetItem.UserId == _currentUser.UserId);
+            var query = BudgetItemsForRead();
 
             if (budgetMonth.HasValue)
             {
@@ -160,6 +152,170 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ToListAsync(ct);
 
             return await MapBudgetItemsAsync(budgets, ct);
+        }
+
+        private IQueryable<BudgetItemEntity> BudgetItemsForRead()
+        {
+            return _budgetsDb.BudgetItems
+                .AsNoTracking()
+                .Include(budgetItem => budgetItem.Budget)
+                .Include(budgetItem => budgetItem.Rules)
+                .Include(budgetItem => budgetItem.Components)
+                    .ThenInclude(component => component.ChildBudgetItem)
+                .Include(budgetItem => budgetItem.ParentComponents)
+                    .ThenInclude(component => component.ParentBudgetItem)
+                .Where(budgetItem => budgetItem.UserId == _currentUser.UserId);
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<BudgetPeriodOption>> GetBudgetPeriodOptionsAsync(CancellationToken ct = default)
+        {
+            var budgets = await _budgetsDb.Budgets
+                .AsNoTracking()
+                .Where(budget => budget.UserId == _currentUser.UserId)
+                .Select(budget => new { budget.Id, budget.PayDay, budget.IsFinalized, budget.FromMonth, budget.ToMonth })
+                .ToListAsync(ct);
+            var options = new List<BudgetPeriodOption>();
+
+            foreach (var budget in budgets)
+            {
+                for (var month = budget.FromMonth; month <= budget.ToMonth; month = month.AddMonths(1))
+                {
+                    var period = GetBudgetPeriod(month, budget.PayDay);
+                    options.Add(new BudgetPeriodOption(budget.Id, AsUtcMonth(month), period.Start, period.End,
+                        budget.IsFinalized, budget.FromMonth, budget.ToMonth));
+                }
+            }
+
+            return options.OrderByDescending(option => option.Month).ThenByDescending(option => option.Id).ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<Budget?> GetBudgetPeriodAsync(int id, DateTime budgetMonth, CancellationToken ct = default)
+        {
+            var month = AsUtcMonth(budgetMonth);
+            var budget = await _budgetsDb.Budgets
+                .AsNoTracking()
+                .SingleOrDefaultAsync(candidate => candidate.Id == id && candidate.UserId == _currentUser.UserId &&
+                    candidate.FromMonth <= month && candidate.ToMonth >= month, ct);
+
+            if (budget == null)
+            {
+                return null;
+            }
+
+            await EnsureSelectedBudgetPeriodStartedAsync(budget.Id, month, ct);
+            return await MapBudgetMonthAsync(budget, month, ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<BudgetItem>> GetBudgetItemsForPeriodAsync(
+            int budgetId, DateTime budgetMonth, CancellationToken ct = default)
+        {
+            var month = AsUtcMonth(budgetMonth);
+            await EnsureSelectedBudgetPeriodStartedAsync(budgetId, month, ct);
+
+            var items = await BudgetItemsForRead()
+                .Where(item => item.BudgetId == budgetId && item.BudgetMonth == month)
+                .OrderBy(item => item.IsSystemGenerated)
+                .ThenBy(item => item.Name)
+                .ToListAsync(ct);
+            return await MapBudgetItemsAsync(items, ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<BudgetItem?> GetBudgetItemAsync(
+            int id, int budgetId, DateTime budgetMonth, CancellationToken ct = default)
+        {
+            var month = AsUtcMonth(budgetMonth);
+            var item = await BudgetItemsForRead().SingleOrDefaultAsync(candidate =>
+                candidate.Id == id && candidate.BudgetId == budgetId && candidate.BudgetMonth == month, ct);
+            if (item == null)
+            {
+                return null;
+            }
+
+            return (await MapBudgetItemsAsync([item], ct)).Single();
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<BudgetItem>?> GetRecurringBudgetItemHistoryAsync(
+            int id, int budgetId, DateTime budgetMonth, CancellationToken ct = default)
+        {
+            var month = AsUtcMonth(budgetMonth);
+            var item = await BudgetItemsForRead().SingleOrDefaultAsync(candidate =>
+                candidate.Id == id && candidate.BudgetId == budgetId && candidate.BudgetMonth == month, ct);
+            if (item == null)
+            {
+                return null;
+            }
+
+            if (!item.IsRecurring || item.IsSystemGenerated)
+            {
+                return [];
+            }
+
+            var normalizedName = item.Name.Trim().ToUpperInvariant();
+            var parent = item.ParentComponents.FirstOrDefault(component => !component.IsExcluded)?.ParentBudgetItem;
+            var history = BudgetItemsForRead().Where(candidate =>
+                candidate.IsRecurring && !candidate.IsSystemGenerated &&
+                candidate.BudgetId.HasValue && candidate.BudgetMonth.HasValue &&
+                candidate.Name.ToUpper() == normalizedName);
+            if (parent == null)
+            {
+                history = history.Where(candidate => !candidate.ParentComponents.Any(component => !component.IsExcluded));
+            }
+            else
+            {
+                var parentName = parent.Name.ToUpperInvariant();
+                history = history.Where(candidate => candidate.ParentComponents.Any(component =>
+                    !component.IsExcluded && component.ParentBudgetItem.Name.ToUpper() == parentName));
+            }
+
+            return await MapBudgetItemsAsync(await history.OrderByDescending(candidate => candidate.BudgetMonth).ToListAsync(ct), ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<CurrentBudgetStatus> GetCurrentBudgetStatusAsync(CancellationToken ct = default)
+        {
+            var today = GetCurrentBudgetDate();
+            var todayMonth = AsUtcMonth(today);
+            var nextMonth = todayMonth.AddMonths(1);
+            var candidates = await _budgetsDb.Budgets
+                .AsNoTracking()
+                .Where(budget => budget.UserId == _currentUser.UserId &&
+                    budget.FromMonth <= nextMonth && budget.ToMonth >= todayMonth)
+                .ToListAsync(ct);
+
+            var selected = candidates
+                .Select(budget => (Budget: budget, Month: GetActiveBudgetMonth(budget, today)))
+                .Where(period => period.Month.HasValue)
+                .OrderByDescending(period => period.Month)
+                .ThenByDescending(period => period.Budget.Id)
+                .FirstOrDefault();
+            if (selected.Budget == null || !selected.Month.HasValue)
+            {
+                return new CurrentBudgetStatus(null, false);
+            }
+
+            var month = selected.Month.Value;
+            await EnsureSelectedBudgetPeriodStartedAsync(selected.Budget.Id, month, ct);
+            var budget = await MapBudgetMonthAsync(selected.Budget, month, ct);
+            var items = await BudgetItemsForRead()
+                .Where(item => item.BudgetId == selected.Budget.Id && item.BudgetMonth == month)
+                .Where(item => !item.ParentComponents.Any(component => !component.IsExcluded))
+                .ToListAsync(ct);
+
+            foreach (var item in items)
+            {
+                var transactions = await GetMatchingTransactionsAsync(item, ct);
+                if (transactions.Sum(transaction => transaction.Amount) > item.Amount)
+                {
+                    return new CurrentBudgetStatus(budget, true);
+                }
+            }
+
+            return new CurrentBudgetStatus(budget, false);
         }
 
         /// <inheritdoc />
@@ -862,26 +1018,50 @@ namespace KMLabs.ZakaInsights.Application.Services
             IReadOnlyCollection<BudgetItemEntity> budgets,
             CancellationToken ct)
         {
-            var result = new List<BudgetItem>();
+            var result = new List<BudgetItem>(budgets.Count);
+            var allocations = new Dictionary<(int BudgetId, DateTime Month), (decimal Total, Dictionary<int, decimal> Items)>();
+            var spentAmounts = new Dictionary<int, decimal>();
+            var matchedTransactions = new Dictionary<int, IReadOnlyList<BudgetTransaction>>();
 
             foreach (var budget in budgets)
             {
-                var transactions = await GetMatchingTransactionsAsync(budget, ct);
+                if (!matchedTransactions.TryGetValue(budget.Id, out var transactions))
+                {
+                    transactions = await GetMatchingTransactionsAsync(budget, ct);
+                    matchedTransactions.Add(budget.Id, transactions);
+                }
                 var components = await MapComponentsAsync(budget, ct);
                 var spent = transactions.Sum(transaction => transaction.Amount);
-                var allocatedAmount = budget.BudgetId.HasValue && budget.BudgetMonth.HasValue
-                    ? await GetAllocatedBudgetAmountAsync(
-                        budget.BudgetId.Value,
-                        budget.BudgetMonth.Value,
-                        budget.Id,
-                        ct)
-                    : 0m;
+                spentAmounts[budget.Id] = spent;
+                var allocatedAmount = 0m;
+                if (budget.BudgetId.HasValue && budget.BudgetMonth.HasValue)
+                {
+                    var key = (BudgetId: budget.BudgetId.Value, Month: AsUtcMonth(budget.BudgetMonth.Value));
+                    if (!allocations.TryGetValue(key, out var allocation))
+                    {
+                        var items = await ReadAllocatedBudgetAmountsAsync(key.BudgetId, key.Month, ct);
+                        allocation = (items.Values.Sum(), items);
+                        allocations.Add(key, allocation);
+                    }
+
+                    allocatedAmount = allocation.Total - allocation.Items.GetValueOrDefault(budget.Id);
+                }
                 var budgetAmount = budget.Amount;
                 var parentComponent = budget.ParentComponents.FirstOrDefault(component => !component.IsExcluded);
                 var parentBudget = parentComponent?.ParentBudgetItem;
-                var parentSpent = parentBudget == null
-                    ? (decimal?)null
-                    : await GetBudgetSpentAmountAsync(parentBudget.Id, budget.UserId, ct);
+                decimal? parentSpent = null;
+                if (parentBudget != null)
+                {
+                    if (!spentAmounts.TryGetValue(parentBudget.Id, out var parentTotal))
+                    {
+                        var parentTransactions = await GetBudgetMatchingTransactionsAsync(parentBudget.Id, budget.UserId, ct);
+                        parentTotal = parentTransactions.Sum(transaction => transaction.Amount);
+                        spentAmounts.Add(parentBudget.Id, parentTotal);
+                        matchedTransactions.TryAdd(parentBudget.Id, parentTransactions);
+                    }
+
+                    parentSpent = parentTotal;
+                }
 
                 result.Add(_mapper.Map<BudgetItem>(new BudgetItemMappingSource(
                     budget,
@@ -912,7 +1092,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             return result;
         }
 
-        private async Task<decimal> GetBudgetSpentAmountAsync(
+        private async Task<IReadOnlyList<BudgetTransaction>> GetBudgetMatchingTransactionsAsync(
             int budgetId,
             string userId,
             CancellationToken ct)
@@ -929,11 +1109,10 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             if (budget == null)
             {
-                return 0m;
+                return [];
             }
 
-            var transactions = await GetMatchingTransactionsAsync(budget, ct);
-            return transactions.Sum(transaction => transaction.Amount);
+            return await GetMatchingTransactionsAsync(budget, ct);
         }
 
         private async Task<IReadOnlyList<BudgetTransaction>> GetMatchingTransactionsAsync(
@@ -2199,29 +2378,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 for (var month = budget.FromMonth; month <= budget.ToMonth; month = month.AddMonths(1))
                 {
-                    var period = GetBudgetPeriod(month, budget.PayDay);
-                    var normalizedMonth = AsUtcMonth(month);
-                    var userAllocated = await GetAllocatedBudgetAmountAsync(budget.Id, month, null, ct);
-            var hasSystemBudget = budget.IsCommitted &&
-                        await _budgetsDb.BudgetItems
-                            .AsNoTracking()
-                            .AnyAsync(
-                                budgetItem => budgetItem.UserId == budget.UserId &&
-                                    budgetItem.BudgetId == budget.Id &&
-                                    budgetItem.BudgetMonth == normalizedMonth &&
-                                    budgetItem.IsSystemGenerated,
-                                ct);
-                    var systemAllocated = hasSystemBudget
-                        ? Math.Max(0m, budget.Amount - userAllocated)
-                        : 0m;
-                    result.Add(_mapper.Map<Budget>(new BudgetMappingSource(
-                        budget,
-                        month,
-                        period.Start,
-                        period.End,
-                        userAllocated + systemAllocated,
-                        budget.Amount - userAllocated,
-                        await GetBudgetItemCountForBudgetMonthAsync(budget.Id, month, ct))));
+                    result.Add(await MapBudgetMonthAsync(budget, month, ct));
                 }
             }
 
@@ -2229,6 +2386,23 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .OrderByDescending(budget => budget.Month)
                 .ThenByDescending(budget => budget.Id)
                 .ToList();
+        }
+
+        private async Task<Budget> MapBudgetMonthAsync(BudgetEntity budget, DateTime month, CancellationToken ct)
+        {
+            var period = GetBudgetPeriod(month, budget.PayDay);
+            var normalizedMonth = AsUtcMonth(month);
+            var items = await ReadAllocatedBudgetAmountsAsync(budget.Id, normalizedMonth, ct);
+            var userAllocated = items.Values.Sum();
+            var hasSystemBudget = budget.IsCommitted &&
+                await _budgetsDb.BudgetItems.AsNoTracking().AnyAsync(item =>
+                    item.UserId == budget.UserId && item.BudgetId == budget.Id &&
+                    item.BudgetMonth == normalizedMonth && item.IsSystemGenerated, ct);
+            var systemAllocated = hasSystemBudget ? Math.Max(0m, budget.Amount - userAllocated) : 0m;
+
+            return _mapper.Map<Budget>(new BudgetMappingSource(
+                budget, month, period.Start, period.End, userAllocated + systemAllocated,
+                budget.Amount - userAllocated, items.Count));
         }
 
         private static (DateTime FromMonth, DateTime ToMonth) ValidateBudgetRequest(
@@ -2294,6 +2468,30 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 throw new InvalidOperationException(
                     "This budget has already been confirmed and can no longer be changed.");
+            }
+        }
+
+        private async Task EnsureSelectedBudgetPeriodStartedAsync(int budgetId, DateTime month, CancellationToken ct)
+        {
+            var today = GetCurrentBudgetDate();
+            var firstPossibleActiveMonth = AsUtcMonth(today);
+            if (month < firstPossibleActiveMonth || month > firstPossibleActiveMonth.AddMonths(1))
+            {
+                return;
+            }
+
+            var budget = await _budgetsDb.Budgets.SingleOrDefaultAsync(candidate =>
+                candidate.Id == budgetId && candidate.UserId == _currentUser.UserId && candidate.IsCommitted, ct);
+            if (budget == null || GetActiveBudgetMonth(budget, today) != month)
+            {
+                return;
+            }
+
+            var created = await CreateStartedBudgetPeriodsAsync(budget, today, ct);
+            await _budgetsDb.SaveChangesAsync(ct);
+            if (created != null)
+            {
+                await _budgetPeriodNotificationService.NotifyBudgetPeriodsCreatedAsync([created], ct);
             }
         }
 
@@ -2691,20 +2889,17 @@ namespace KMLabs.ZakaInsights.Application.Services
             return allocatedAmounts.Sum();
         }
 
-        private async Task<int> GetBudgetItemCountForBudgetMonthAsync(
+        private async Task<Dictionary<int, decimal>> ReadAllocatedBudgetAmountsAsync(
             int budgetId,
-            DateTime salaryMonth,
+            DateTime month,
             CancellationToken ct)
         {
-            var month = AsUtcMonth(salaryMonth);
             return await _budgetsDb.BudgetItems
                 .AsNoTracking()
-                .Where(budgetItem => budgetItem.UserId == _currentUser.UserId)
-                .Where(budgetItem => budgetItem.BudgetId == budgetId)
-                .Where(budgetItem => budgetItem.BudgetMonth == month)
-                .Where(budgetItem => !budgetItem.IsSystemGenerated)
-                .Where(budgetItem => !budgetItem.ParentComponents.Any())
-                .CountAsync(ct);
+                .Where(item => item.UserId == _currentUser.UserId && item.BudgetId == budgetId && item.BudgetMonth == month)
+                .Where(item => !item.IsSystemGenerated && !item.ParentComponents.Any())
+                .Select(item => new { item.Id, item.Amount })
+                .ToDictionaryAsync(item => item.Id, item => item.Amount, ct);
         }
 
         private async Task<TransactionCategoryEntity?> GetBudgetCategoryAsync(

@@ -7,6 +7,7 @@ import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { SearchField } from '../../../../shared/components/SearchField';
 import { SelectField } from '../../../../shared/components/SelectField';
 import { TextField } from '../../../../shared/components/TextField';
+import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
 import { descriptionMatchTypes } from '../../models/DescriptionMatchType';
@@ -52,45 +53,48 @@ export function BudgetRuleSheet({ model, onClose }: { model: BudgetItemFormViewM
       subtitle={stage === 'rule' ? 'Match imported transactions to this budget item.' : undefined} onClose={close}
       footer={<SheetActionFooter>
         {stage === 'rule' ? (
-          <ActionButton label={edit ? 'Save rule' : 'Add rule'} disabled={!model.canAddRule}
+          <ActionButton label={edit ? 'Save rule' : 'Add rule'} disabled={!model.rulesState.data || !model.canAddRule}
             onPress={() => { if (model.addRule()) onClose(); }} />
         ) : <ActionButton label="Done" onPress={applyChoice}
-          disabled={stage === 'description' && !selection.length} />}
+          disabled={!model.rulesState.data || (stage === 'description' && !selection.length)} />}
       </SheetActionFooter>}>
-      <View style={styles.stack}>
-        {stage === 'rule' ? (
-          <>
-            <TextField label="Rule name (optional)" placeholder="Enter a rule name" value={model.ruleName} onChangeText={model.setRuleName} />
-            <SelectField label="Providers" value={model.ruleProviders.join(', ') || 'Choose providers'}
-              onPress={() => open('providers', model.ruleProviders)} />
-            <SelectField label="Provider category" value={model.ruleCategory || 'Any category'}
-              disabled={!model.ruleProviders.length} onPress={() => open('category', [model.ruleCategory])} />
-            <SelectField label="Description match" value={matchLabel ?? 'Optional'}
-              onPress={() => open('match', [model.descriptionMatchType ? String(model.descriptionMatchType) : ''])} />
-            {model.descriptionMatchType === 1 ? (
-              <SelectField label="Imported description" value={model.ruleDescription || 'Choose an imported description'}
-                disabled={!model.ruleProviders.length} onPress={() => open('description', model.ruleDescription ? [model.ruleDescription] : [])} />
-            ) : model.descriptionMatchType !== null ? (
-              <TextField label="Description text" placeholder="Enter text to match" value={model.ruleDescription} onChangeText={model.setRuleDescription} />
-            ) : null}
-            {!model.canAddRule ? (
-              <Text style={[typography.body, { color: colors.muted }]}>
-                Choose at least one provider and a category or description.
-              </Text>
-            ) : null}
-          </>
-        ) : (
-          <>
-            {stage !== 'match' ? <SearchField placeholder="Search options" value={query} onChangeText={setQuery} /> : null}
-            {matches.length ? matches.map(({ value, label }) => {
-              const selected = selection.includes(value);
-              return <SelectablePanel key={value} label={label} selected={selected} multiple={stage === 'providers'}
-                onPress={() => setSelection((previous) => stage === 'providers'
-                  ? (selected ? previous.filter((entry) => entry !== value) : [...previous, value]) : [value])} />;
-            }) : <Text style={[typography.body, { color: colors.muted }]}>{query.trim() ? 'No matching options.' : 'No options available.'}</Text>}
-          </>
-        )}
-      </View>
+      <LoadBoundary state={model.rulesState} loadingLabel="Loading matching rules" failureTitle="Couldn’t load matching options"
+        empty={false} emptyTitle="" emptyMessage="" onRetry={() => { void model.rulesState.refresh(); }}>
+        <View style={styles.stack}>
+          {stage === 'rule' ? (
+            <>
+              <TextField label="Rule name (optional)" placeholder="Enter a rule name" value={model.ruleName} onChangeText={model.setRuleName} />
+              <SelectField label="Providers" value={model.ruleProviders.join(', ') || 'Choose providers'}
+                onPress={() => open('providers', model.ruleProviders)} />
+              <SelectField label="Provider category" value={model.ruleCategory || 'Any category'}
+                disabled={!model.ruleProviders.length} onPress={() => open('category', [model.ruleCategory])} />
+              <SelectField label="Description match" value={matchLabel ?? 'Optional'}
+                onPress={() => open('match', [model.descriptionMatchType ? String(model.descriptionMatchType) : ''])} />
+              {model.descriptionMatchType === 1 ? (
+                <SelectField label="Imported description" value={model.ruleDescription || 'Choose an imported description'}
+                  disabled={!model.ruleProviders.length} onPress={() => open('description', model.ruleDescription ? [model.ruleDescription] : [])} />
+              ) : model.descriptionMatchType !== null ? (
+                <TextField label="Description text" placeholder="Enter text to match" value={model.ruleDescription} onChangeText={model.setRuleDescription} />
+              ) : null}
+              {!model.canAddRule ? (
+                <Text style={[typography.body, { color: colors.muted }]}>
+                  Choose at least one provider and a category or description.
+                </Text>
+              ) : null}
+            </>
+          ) : (
+            <>
+              {stage !== 'match' ? <SearchField placeholder="Search options" value={query} onChangeText={setQuery} /> : null}
+              {matches.length ? matches.map(({ value, label }) => {
+                const selected = selection.includes(value);
+                return <SelectablePanel key={value} label={label} selected={selected} multiple={stage === 'providers'}
+                  onPress={() => setSelection((previous) => stage === 'providers'
+                    ? (selected ? previous.filter((entry) => entry !== value) : [...previous, value]) : [value])} />;
+              }) : <Text style={[typography.body, { color: colors.muted }]}>{query.trim() ? 'No matching options.' : 'No options available.'}</Text>}
+            </>
+          )}
+        </View>
+      </LoadBoundary>
     </BottomSheet>
   );
 }

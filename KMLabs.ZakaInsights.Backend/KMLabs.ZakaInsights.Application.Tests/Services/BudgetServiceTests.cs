@@ -1,3 +1,5 @@
+using System.Data.Common;
+using System.Diagnostics;
 using AutoMapper;
 using KMLabs.Queueing.Interfaces;
 using KMLabs.ZakaInsights.Application.Interfaces;
@@ -16,6 +18,7 @@ using KMLabs.ZakaInsights.DTOs.Rules;
 using KMLabs.ZakaInsights.DTOs.Salary;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
@@ -44,6 +47,7 @@ public sealed class BudgetServiceTests
     private IMessageQueuePublisher _queuePublisher = null!;
     private ITransferRuleService _transferRuleService = null!;
     private BudgetService _service = null!;
+    private readonly BudgetCommandCounter _commandCounter = new();
 
     [SetUp]
     public async Task SetUp()
@@ -57,6 +61,7 @@ public sealed class BudgetServiceTests
         _budgetsDb = new BudgetsDbContext(
             new DbContextOptionsBuilder<BudgetsDbContext>()
                 .UseSqlite(_budgetConnection)
+                .AddInterceptors(_commandCounter)
                 .Options,
             encryptor);
         _categorizationDb = new CategorizationDbContext(
@@ -460,6 +465,173 @@ public sealed class BudgetServiceTests
             Assert.That(result[0].PeriodStartDate, Is.EqualTo(new DateTime(2025, 2, 27)));
             Assert.That(result[0].PeriodEndDate, Is.EqualTo(new DateTime(2025, 3, 26)));
         });
+    }
+
+    [Test]
+    public async Task ScopedBudgetReads_KeepExactMonthValuesAndDoNotReadAnUnrelatedItem()
+    {
+        var january = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var february = january.AddMonths(1);
+        var budget = CreateBudgetEntity(1, CurrentUserId, january);
+        budget.ToMonth = february;
+        budget.IsFinalized = true;
+        var item = CreateBudgetItemEntity(11, CurrentUserId, budget, february);
+        item.Amount = 200m;
+        var unrelated = CreateBudgetItemEntity(12, CurrentUserId, budget, february);
+        unrelated.Rules.Add(new BudgetRuleEntity { UserId = CurrentUserId, Provider = "Capitec", Category = "Food" });
+        var foreignBudget = CreateBudgetEntity(2, "another-user", february);
+        var foreignItem = CreateBudgetItemEntity(21, "another-user", foreignBudget, february);
+        _budgetsDb.Budgets.AddRange(budget, foreignBudget);
+        _budgetsDb.BudgetItems.AddRange(item, unrelated, foreignItem);
+        await _budgetsDb.SaveChangesAsync();
+
+        var options = await _service.GetBudgetPeriodOptionsAsync();
+        var scoped = await _service.GetBudgetPeriodAsync(1, february);
+        var scopedItem = await _service.GetBudgetItemAsync(11, 1, february);
+        var noForeignPeriod = await _service.GetBudgetPeriodAsync(2, february);
+        var noForeignItem = await _service.GetBudgetItemAsync(21, 2, february);
+        var noWrongMonth = await _service.GetBudgetItemAsync(11, 1, january);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(options.Select(option => option.Month), Is.EqualTo(new[] { february, january }));
+            Assert.That(options.All(option => option.IsFinalized), Is.True);
+            Assert.That(scoped!.Month, Is.EqualTo(february));
+            Assert.That(scoped.BudgetItemCount, Is.EqualTo(2));
+            Assert.That(scopedItem!.Amount, Is.EqualTo(200m));
+            Assert.That(scopedItem.TransactionCount, Is.Zero);
+            Assert.That(scopedItem.SpentAmount, Is.Zero);
+            Assert.That(noForeignPeriod, Is.Null);
+            Assert.That(noForeignItem, Is.Null);
+            Assert.That(noWrongMonth, Is.Null);
+        });
+        await _capitecBankService.DidNotReceive().GetTransactionsAsync(
+            Arg.Any<CapitecBankTransactionFilter>(), Arg.Any<CancellationToken>());
+        await _discoveryBankService.DidNotReceive().GetTransactionsAsync(
+            Arg.Any<DiscoveryBankTransactionFilter>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task ScopedBudgetPaths_UseFewerBudgetStoreQueriesWithIdenticalTotals()
+    {
+        var january = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var selectedMonth = january.AddMonths(5);
+        var budget = CreateBudgetEntity(1, CurrentUserId, january);
+        budget.ToMonth = selectedMonth;
+        _budgetsDb.Budgets.Add(budget);
+
+        for (var month = january; month <= selectedMonth; month = month.AddMonths(1))
+        {
+            for (var index = 0; index < 6; index++)
+            {
+                var item = CreateBudgetItemEntity(month.Month * 10 + index, CurrentUserId, budget, month);
+                item.Name = $"Item {index}";
+                item.Amount = 200m;
+                if (index > 0)
+                {
+                    item.Rules.Add(new BudgetRuleEntity
+                    {
+                        UserId = CurrentUserId,
+                        Provider = "Capitec",
+                        Category = "Food"
+                    });
+                }
+
+                _budgetsDb.BudgetItems.Add(item);
+            }
+        }
+
+        await _budgetsDb.SaveChangesAsync();
+        _capitecBankService.GetTransactionsAsync(Arg.Any<CapitecBankTransactionFilter>(), Arg.Any<CancellationToken>())
+            .Returns([CreateCapitecTransaction(1, selectedMonth, "Corner Market", "Food", 125.50m)]);
+
+        // Prime EF's query compilation before recording elapsed time.
+        await _service.GetBudgetsAsync();
+        await _service.GetBudgetItemsAsync(selectedMonth, null);
+        await _service.GetBudgetPeriodOptionsAsync();
+        await _service.GetBudgetPeriodAsync(1, selectedMonth);
+        await _service.GetBudgetItemsForPeriodAsync(1, selectedMonth);
+        await _service.GetBudgetItemAsync(60, 1, selectedMonth);
+        await _service.GetBudgetItemTransactionsAsync(61);
+
+        async Task FewerQueries(string scenario, Func<Task> oldPath, Func<Task> scopedPath)
+        {
+            _commandCounter.Reset();
+            var elapsed = Stopwatch.StartNew();
+            await oldPath();
+            var oldMilliseconds = elapsed.Elapsed.TotalMilliseconds;
+            var oldCount = _commandCounter.ReadCount;
+            _commandCounter.Reset();
+            elapsed.Restart();
+            await scopedPath();
+            TestContext.Out.WriteLine(
+                $"{scenario}: budget SQL reads {oldCount} -> {_commandCounter.ReadCount}; " +
+                $"elapsed (local SQLite) {oldMilliseconds:F1} ms -> {elapsed.Elapsed.TotalMilliseconds:F1} ms.");
+            Assert.That(_commandCounter.ReadCount, Is.LessThan(oldCount));
+        }
+
+        await FewerQueries("Open Budgets", async () =>
+        {
+            await _service.GetBudgetsAsync();
+            await _service.GetBudgetItemsAsync(selectedMonth, null);
+        }, async () =>
+        {
+            await _service.GetBudgetPeriodOptionsAsync();
+            await _service.GetBudgetPeriodAsync(1, selectedMonth);
+            await _service.GetBudgetItemsForPeriodAsync(1, selectedMonth);
+        });
+
+        await FewerQueries("Change month", async () =>
+        {
+            await _service.GetBudgetsAsync();
+            await _service.GetBudgetItemsAsync(january, null);
+        }, async () =>
+        {
+            await _service.GetBudgetPeriodAsync(1, january);
+            await _service.GetBudgetItemsForPeriodAsync(1, january);
+        });
+
+        foreach (var itemId in new[] { 60, 61 })
+        {
+            BudgetItem? baseline = null;
+            BudgetItem? scoped = null;
+            await FewerQueries($"Open item {itemId}", async () =>
+            {
+                await _service.GetBudgetsAsync();
+                baseline = (await _service.GetBudgetItemsAsync(selectedMonth, null)).Single(item => item.Id == itemId);
+                await _service.GetBudgetItemTransactionsAsync(itemId);
+            }, async () =>
+            {
+                await _service.GetBudgetPeriodAsync(1, selectedMonth);
+                scoped = await _service.GetBudgetItemAsync(itemId, 1, selectedMonth);
+                await _service.GetBudgetItemTransactionsAsync(itemId);
+            });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(scoped!.SpentAmount, Is.EqualTo(baseline!.SpentAmount));
+                Assert.That(scoped.TransactionCount, Is.EqualTo(baseline.TransactionCount));
+                Assert.That(scoped.SpentAmount, Is.EqualTo(itemId == 60 ? 0m : 125.50m));
+            });
+        }
+    }
+
+    private sealed class BudgetCommandCounter : DbCommandInterceptor
+    {
+        public int ReadCount { get; private set; }
+
+        public void Reset()
+        {
+            ReadCount = 0;
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            ReadCount++;
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
     }
 
     [Test]

@@ -1,3 +1,4 @@
+import type { BudgetPeriodOption } from '../models/BudgetPeriodOption';
 import { SheetActionFooter } from '../../../shared/components/SheetActionFooter';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -25,7 +26,7 @@ import { BudgetMonthPicker } from './components/BudgetMonthPicker';
 
 interface BudgetPeriodFormViewProps {
   budget?: Budget;
-  budgets: Budget[];
+  budgets: BudgetPeriodOption[];
   client: IBudgetsApiClient;
   navigation: NativeStackNavigationProp<BudgetStackParamList, 'BudgetPeriodForm'>;
 }

@@ -187,25 +187,29 @@
                 return;
             }
             var periodId = destination.ParentId ?? destination.RecordId;
-            var periods = await BudgetClient.GetAsync<IReadOnlyList<Budget>>("api/budgets");
-            if (!periods.Any(item => item.Id == periodId && DateOnly.FromDateTime(item.Month) == period))
-            {
-                _recordUnavailable = true;
-                return;
-            }
-
             var route = $"/budgets?budgetPeriodId={periodId}&linkedBudgetMonth={month}";
             if (destination.Kind == FinancialChatRecordKind.BudgetItem)
             {
-                var items = await BudgetClient.GetAsync<IReadOnlyList<BudgetItem>>($"api/budgets/items?budgetMonth={month}");
-                if (!items.Any(item => item.Id == destination.RecordId && item.BudgetId == periodId &&
-                    item.BudgetMonth is DateTime itemMonth && DateOnly.FromDateTime(itemMonth) == period))
+                var item = await BudgetClient.GetAsync<BudgetItem>(
+                    $"api/budgets/items/{destination.RecordId}?budgetId={periodId}&budgetMonth={month}");
+                if (item.Id != destination.RecordId || item.BudgetId != periodId ||
+                    item.BudgetMonth is not DateTime itemMonth || DateOnly.FromDateTime(itemMonth) != period)
                 {
                     _recordUnavailable = true;
                     return;
                 }
 
                 route += $"&budgetItemId={destination.RecordId}";
+            }
+            else
+            {
+                var budget = await BudgetClient.GetAsync<Budget>(
+                    $"api/budgets/periods/{periodId}?budgetMonth={month}");
+                if (budget.Id != periodId || DateOnly.FromDateTime(budget.Month) != period)
+                {
+                    _recordUnavailable = true;
+                    return;
+                }
             }
 
             Navigation.NavigateTo(route);

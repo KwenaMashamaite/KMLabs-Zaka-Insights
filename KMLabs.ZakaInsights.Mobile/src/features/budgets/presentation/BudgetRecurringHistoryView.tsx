@@ -7,11 +7,15 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { Panel } from '../../../shared/components/Panel';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
+import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
+import type { Budget } from '../models/Budget';
+import { canonicalBudgetMonth } from '../viewmodels/budgetPeriodRules';
+import { useOpenBudgetRecord } from '../viewmodels/useOpenBudgetRecord';
 import type { BudgetItem } from '../models/BudgetItem';
 import type { IBudgetsApiClient } from '../services/IBudgetsApiClient';
 import { formatCurrency, formatDayMonth, formatLongMonth } from '../viewmodels/budgetFormatting';
@@ -27,28 +31,29 @@ const modes: { value: BudgetHistoryMode; label: string }[] = [
 interface BudgetRecurringHistoryContentProps {
   client: IBudgetsApiClient;
   navigation: NativeStackNavigationProp<BudgetStackParamList, 'BudgetItemDetail'>;
+  budget: Budget;
   item: BudgetItem;
   mode: BudgetHistoryMode;
   onModeChange: (value: BudgetHistoryMode) => void;
   renderWorkspace: (content: ReactNode, refreshControl: ReturnType<typeof useLoadRefreshControl>) => ReactNode;
 }
 
-export function BudgetRecurringHistoryContent({ client, navigation, item, mode, onModeChange, renderWorkspace }: BudgetRecurringHistoryContentProps) {
+export function BudgetRecurringHistoryContent({ client, navigation, budget, item, mode, onModeChange, renderWorkspace }: BudgetRecurringHistoryContentProps) {
   const { colors } = useAppTheme();
-  const load = useCallback(async (signal: AbortSignal) => {
-    const [budgets, history] = await Promise.all([client.getBudgets(signal), client.getBudgetItems(undefined, item.name, signal)]);
-    return { budgets, history };
-  }, [client, item.name]);
-  const state = useLoadBoundary('recurring-history:' + item.id, load);
+  const recordLink = useOpenBudgetRecord();
+  const month = canonicalBudgetMonth(budget.month);
+  const load = useCallback((signal: AbortSignal) => client.getBudgetItemHistory(item.id, budget.id, month, signal), [client, item.id, budget.id, month]);
+  const state = useLoadBoundary(`recurring-history:${budget.id}:${month}:${item.id}`, load);
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
-  const rows = useMemo(() => recurringBudgetHistory(state.data?.history ?? [], item), [item, state.data]);
+  const rows = useMemo(() => recurringBudgetHistory(state.data ?? [], item), [item, state.data]);
   const spent = rows.reduce((sum, row) => sum + Math.round(row.spent * 100), 0) / 100;
   const chart = [...rows].reverse();
 
   return renderWorkspace(
     <View style={styles.stack}>
       <PanelTabs label="Spending history view" level="nested" options={modes} value={mode} onChange={onModeChange} />
+      {recordLink.failure ? <FeedbackNotice title={recordLink.failure} /> : null}
       <LoadBoundary state={state} empty={rows.length === 0} loadingLabel="Loading spending history" failureTitle="Couldn’t load spending history"
         emptyTitle="No recurring spending history" emptyMessage="Periods for this recurring budget item will appear here." onRetry={refresh}>
         <View style={styles.stack}>
@@ -67,10 +72,18 @@ export function BudgetRecurringHistoryContent({ client, navigation, item, mode, 
             <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{formatLongMonth(row.month + '-01T12:00:00Z')}</Text>
             <Text style={[typography.body, { color: colors.text }]}>Spent {formatCurrency(row.spent)} · Budget {formatCurrency(row.budgeted)}</Text>
             {row.items.map((historyItem) => {
-              const exact = state.data?.budgets.find(({ id }) => id === historyItem.budgetId);
-              return exact ? <ActionButton key={historyItem.id}
-                label={'Open ' + formatDayMonth(exact.periodStartDate) + ' – ' + formatDayMonth(exact.periodEndDate)}
-                variant="secondary" onPress={() => navigation.push('BudgetItemDetail', { budget: exact, budgetItem: historyItem })} /> : null;
+              const periodId = historyItem.budgetId;
+              if (periodId == null || !historyItem.budgetMonth) return null;
+              const historicalMonth = canonicalBudgetMonth(historyItem.budgetMonth);
+              const label = historyItem.fromDate && historyItem.toDate
+                ? `Open ${formatDayMonth(historyItem.fromDate)} – ${formatDayMonth(historyItem.toDate)}`
+                : `Open ${formatLongMonth(historicalMonth + 'T12:00:00Z')}`;
+              return <ActionButton key={historyItem.id} label={label} variant="secondary"
+                busy={recordLink.pending === historyItem.id} disabled={recordLink.pending !== null}
+                onPress={() => { void recordLink.open(historyItem.id, async signal => {
+                  const exact = await client.getBudgetPeriod(periodId, historicalMonth, signal);
+                  return exact ? () => navigation.push('BudgetItemDetail', { budget: exact, budgetItem: historyItem }) : null;
+                }); }} />;
             })}
           </Panel>)}
         </View>

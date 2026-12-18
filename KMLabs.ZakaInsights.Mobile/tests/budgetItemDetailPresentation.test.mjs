@@ -39,7 +39,7 @@ function itemDetail(panel, detailView = 'transactions') {
     BudgetRecurringHistoryView: { BudgetRecurringHistoryContent: 'BudgetRecurringHistoryContent' },
     budgetFormatting: { formatLongMonth: () => 'October 2026', formatDayMonth: (value) => dates[value] },
     useBudgetItemDetailsViewModel: { useBudgetItemDetailsViewModel: () => ({
-      data: { item, budget, items: [], transactions: [] }, state: { data: { item } }, detailView,
+      data: { item, budget }, state: { data: { item }, activity: 'idle' }, transactions: { data: [], activity: 'idle' }, detailView,
       series: { count: 0, breakdown: [], total: 0 }, composition: { points: [], count: 0, total: 0 },
     }) },
   });
@@ -61,7 +61,9 @@ test('only Overview shows the budget period card above the spending summary, on 
     assert.equal(screen.props.header.props.subtitle, undefined);
   }
   const rules = itemDetail('rules');
-  assert.equal(rules.props.children[0].props.children[1].type, 'BudgetItemRelationshipsContent');
+  const rulesContent = rules.props.children[0].props.children[1];
+  assert.equal(rulesContent.type, 'LoadBoundary');
+  assert.equal(rulesContent.props.children.type, 'BudgetItemRelationshipsContent');
   assert.equal(rules.props.header.props.subtitle, undefined);
   const history = itemDetail('history');
   const historyScreen = history.props.renderWorkspace('history content');

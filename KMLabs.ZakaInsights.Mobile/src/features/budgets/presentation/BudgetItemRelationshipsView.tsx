@@ -8,6 +8,9 @@ import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
 import { descriptionMatchTypes } from '../models/DescriptionMatchType';
+import type { IBudgetsApiClient } from '../services/IBudgetsApiClient';
+import { useOpenBudgetRecord } from '../viewmodels/useOpenBudgetRecord';
+import { canonicalBudgetMonth } from '../viewmodels/budgetPeriodRules';
 import { formatCurrency } from '../viewmodels/budgetFormatting';
 import type { Budget } from '../models/Budget';
 import type { BudgetItem } from '../models/BudgetItem';
@@ -17,25 +20,32 @@ import { BudgetItemIcon } from './components/BudgetItemIcon';
 interface BudgetItemRelationshipsContentProps {
   budget: Budget;
   item: BudgetItem;
-  items: BudgetItem[];
+  client: IBudgetsApiClient;
   navigation: NativeStackNavigationProp<BudgetStackParamList, 'BudgetItemDetail'>;
 }
 
-export function BudgetItemRelationshipsContent({ budget, item, items, navigation }: BudgetItemRelationshipsContentProps) {
+export function BudgetItemRelationshipsContent({ budget, item, client, navigation }: BudgetItemRelationshipsContentProps) {
   const { colors } = useAppTheme();
+  const recordLink = useOpenBudgetRecord();
   const hasRelationships = item.parentBudgetItemName || item.transactionCategoryName || item.components.length || item.rules.length;
   const related = (id: number | null | undefined, title: string, description: string) => {
-    const record = items.find((candidate) => candidate.id === id);
     return (
-      <SheetAction leading={<BudgetItemIcon icon={record?.icon} size={36} />} label={title} hint={description} onPress={() => {
-        if (record) navigation.push('BudgetItemDetail', { budget, budgetItem: record });
-        else navigation.push('BudgetReference', { title, subtitle: 'Related budget item', facts: [{ label: 'Relationship', value: description }] });
+      <SheetAction leading={<BudgetItemIcon size={36} />} label={title} hint={recordLink.pending === id ? 'Opening budget item…' : description} onPress={() => {
+        if (!id) {
+          navigation.push('BudgetReference', { title, subtitle: 'Related budget item', facts: [{ label: 'Relationship', value: description }] });
+          return;
+        }
+        void recordLink.open(id, async signal => {
+          const record = await client.getBudgetItem(id, budget.id, canonicalBudgetMonth(budget.month), signal);
+          return record ? () => navigation.push('BudgetItemDetail', { budget, budgetItem: record }) : null;
+        });
       }} />
     );
   };
 
   return (
     <View style={{ gap: spacing.sm }}>
+      {recordLink.failure ? <FeedbackNotice title={recordLink.failure} /> : null}
       {item.parentBudgetItemName ? <>
         <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Parent budget item</Text>
         {related(item.parentBudgetItemId, item.parentBudgetItemName, 'Included component')}

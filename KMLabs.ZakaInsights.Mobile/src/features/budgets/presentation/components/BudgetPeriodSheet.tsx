@@ -4,12 +4,12 @@ import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { SelectionMark } from '../../../../shared/components/SelectionMark';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
-import { Budget } from '../../models/Budget';
+import type { BudgetPeriodOption } from '../../models/BudgetPeriodOption';
 import { formatDayMonth, formatLongMonth } from '../../viewmodels/budgetFormatting';
 import { getBudgetKey } from '../../viewmodels/useBudgetsOverviewViewModel';
 
 interface BudgetPeriodSheetProps {
-  budgets: Budget[];
+  budgets: BudgetPeriodOption[];
   onClose: () => void;
   onSelect: (value: string) => void;
   selected: string;

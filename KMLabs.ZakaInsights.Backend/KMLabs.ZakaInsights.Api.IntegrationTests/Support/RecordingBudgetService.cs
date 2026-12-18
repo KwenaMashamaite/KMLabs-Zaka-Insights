@@ -127,6 +127,57 @@ internal sealed class RecordingBudgetService : IBudgetService
         return Task.FromResult(Budgets);
     }
 
+    public Task<IReadOnlyList<BudgetPeriodOption>> GetBudgetPeriodOptionsAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        IReadOnlyList<BudgetPeriodOption> options = Budgets.Select(budget => new BudgetPeriodOption(
+            budget.Id, budget.Month, budget.PeriodStartDate, budget.PeriodEndDate, budget.IsFinalized,
+            budget.FromMonth, budget.ToMonth)).ToList();
+        return Task.FromResult(options);
+    }
+
+    public Task<Budget?> GetBudgetPeriodAsync(int id, DateTime budgetMonth, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(Budgets.SingleOrDefault(budget => budget.Id == id && budget.Month.Date == budgetMonth.Date));
+    }
+
+    public Task<IReadOnlyList<BudgetItem>> GetBudgetItemsForPeriodAsync(
+        int budgetId, DateTime budgetMonth, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        IReadOnlyList<BudgetItem> items = BudgetItems.Where(item =>
+            item.BudgetId == budgetId && item.BudgetMonth?.Date == budgetMonth.Date).ToList();
+        return Task.FromResult(items);
+    }
+
+    public Task<BudgetItem?> GetBudgetItemAsync(int id, int budgetId, DateTime budgetMonth, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(BudgetItems.SingleOrDefault(item =>
+            item.Id == id && item.BudgetId == budgetId && item.BudgetMonth?.Date == budgetMonth.Date));
+    }
+
+    public async Task<IReadOnlyList<BudgetItem>?> GetRecurringBudgetItemHistoryAsync(
+        int id, int budgetId, DateTime budgetMonth, CancellationToken ct = default)
+    {
+        var item = await GetBudgetItemAsync(id, budgetId, budgetMonth, ct);
+        if (item == null)
+        {
+            return null;
+        }
+
+        return BudgetItems.Where(candidate => item.IsRecurring && candidate.IsRecurring &&
+            string.Equals(candidate.Name, item.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+    }
+
+    public Task<CurrentBudgetStatus> GetCurrentBudgetStatusAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        var currentBudget = Budgets.FirstOrDefault();
+        return Task.FromResult(new CurrentBudgetStatus(currentBudget, false));
+    }
+
     public Task<IReadOnlyList<BudgetPeriodInfo>> GetBudgetPeriodsAsync(
         CancellationToken ct = default)
     {
