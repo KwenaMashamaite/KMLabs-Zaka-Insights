@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { Image, LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { useAppTheme } from '../../theme/AppThemeProvider';
-
-const backdrop = require('../../../assets/screen-backdrop-dark.png');
-const imageAspectRatio = 940 / 1672;
+import { appBackdrop, appBackdropAspectRatio } from '../../theme/appBackdrop';
 
 export type ScreenBackdropMode = 'standard' | 'subtle' | 'home';
 
@@ -20,8 +18,12 @@ export function ScreenBackdrop({ mode = 'subtle' }: ScreenBackdropProps) {
     setSize((previous) => previous.width === width && previous.height === height ? previous : { width, height });
   };
 
-  const imageWidth = Math.max(size.width, size.height * imageAspectRatio);
-  const imageHeight = imageWidth / imageAspectRatio;
+  const imageWidth = Math.max(size.width, size.height * appBackdropAspectRatio);
+  const imageHeight = imageWidth / appBackdropAspectRatio;
+
+  const tintOpacity = themeMode === 'dark'
+    ? mode === 'subtle' ? 0.72 : 0.2
+    : mode === 'subtle' ? 0.6 : 0.38;
 
   return (
     <View
@@ -31,23 +33,21 @@ export function ScreenBackdrop({ mode = 'subtle' }: ScreenBackdropProps) {
       pointerEvents="none"
       style={[styles.backdrop, { backgroundColor: colors.background }]}
     >
-      {(themeMode === 'dark' || mode === 'home') && imageWidth > 0 ? (
+      {size.width > 0 && size.height > 0 ? (
         <>
           <Image
             resizeMode="cover"
-            source={backdrop}
+            source={appBackdrop[themeMode]}
+            accessible={false}
             style={{
               height: imageHeight,
-              opacity: themeMode === 'light' ? 0.18 : 1,
               left: (size.width - imageWidth) / 2,
               position: 'absolute',
               top: 0,
               width: imageWidth,
             }}
           />
-          {themeMode === 'dark' ? (
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: mode === 'subtle' ? 0.72 : 0.2 }]} />
-          ) : null}
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: tintOpacity }]} />
         </>
       ) : null}
     </View>
