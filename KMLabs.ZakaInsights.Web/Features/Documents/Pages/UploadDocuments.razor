@@ -46,6 +46,13 @@
                     </button>
                 </div>
 
+                @if (IsDocumentStorageDisabled)
+                {
+                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                        Document storage is disabled by your administrator. Files will be discarded after processing.
+                    </MudAlert>
+                }
+
                 @if (activeUploadMode == UploadMode.Benefits)
                 {
                     <MudSelect T="string"

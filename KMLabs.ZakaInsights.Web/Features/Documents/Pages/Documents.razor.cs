@@ -15,6 +15,7 @@ public partial class Documents
     [Inject] private IZakaInsightsClient Client { get; set; } = default!;
     [Inject] private IClientFeatureService FeatureService { get; set; } = default!;
     [Inject] private IJSRuntime Js { get; set; } = default!;
+    private IReadOnlySet<string> disabledFeatures = new HashSet<string>(StringComparer.Ordinal);
     private IReadOnlyList<GeneratedDocumentInfo> documents = [];
     private GeneratedDocumentInfo? selectedDocument;
     private byte[]? selectedContent;
@@ -33,6 +34,14 @@ public partial class Documents
     private string? errorMessage;
     private string? emailErrorMessage;
     private string? emailSuccessMessage;
+
+    private bool IsDocumentStorageDisabled => disabledFeatures.Contains(selectedDocumentKind switch
+    {
+        DocumentKind.Statement => FeatureNames.PersistBankStatementDocuments,
+        DocumentKind.PaySlip => FeatureNames.PersistPaySlipDocuments,
+        DocumentKind.Budget => FeatureNames.PersistBudgetReportDocuments,
+        _ => string.Empty
+    });
 
     private string DocumentListHeading => selectedDocumentKind switch
     {
@@ -72,6 +81,8 @@ public partial class Documents
         }
         catch (Exception ex) { errorMessage = ex.Message; }
         finally { isLoading = false; }
+
+        disabledFeatures = await FeatureService.GetExplicitlyDisabledFeaturesAsync();
     }
 
     protected override Task OnAfterRenderAsync(bool firstRender)

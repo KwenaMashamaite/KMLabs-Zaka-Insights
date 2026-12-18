@@ -19,6 +19,7 @@ import { DocumentPasswordDialog } from '../../uploads/presentation/components/Do
 import type { IUploadsApiClient } from '../../uploads/services/IUploadsApiClient';
 import type { LibraryDocument, LibraryDocumentGroup } from '../models/LibraryDocument';
 import type { DocumentLibraryClient } from '../services/DocumentLibraryClient';
+import { documentStorageNotice } from '../services/documentStorageNotice';
 import { verifyDocumentAccess } from '../services/documentAccess';
 import { filterDocumentLibrary } from '../viewmodels/filterDocumentLibrary';
 
@@ -48,13 +49,16 @@ export function DocumentLibraryView({ client, passwordClient, onBack, onOpen, em
     return { kind: 'ready', documents: await client.list(signal) };
   }, [client, passwordClient]);
   const state = useLoadBoundary('document-library', load);
-  const refresh = () => { void state.refresh(); };
+  const loadStorage = useCallback((signal: AbortSignal) => client.storageFeatures(signal), [client]);
+  const storage = useLoadBoundary('library-document-storage', loadStorage);
+  const notice = documentStorageNotice(group, storage.data, Boolean(storage.failure));
+  const refresh = () => { void state.refresh(); void storage.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
   const data = state.data;
   const results = data?.kind === 'ready' ? filterDocumentLibrary(data.documents, group, query) : [];
 
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Documents" description="Find saved budget reports and imported financial documents." onBack={onBack} />}
+    <Screen backdrop="home" header={<ScreenHeader title="Documents" description="Find budget reports and retained financial documents." onBack={onBack} />}
       refreshControl={refreshControl}>
       <LoadBoundary state={state} empty={false} loadingLabel="Checking document access" failureTitle="Couldn’t load documents"
         emptyTitle="No documents" emptyMessage="Available documents will appear here." onRetry={refresh}>
@@ -63,6 +67,7 @@ export function DocumentLibraryView({ client, passwordClient, onBack, onOpen, em
             message="This separate password protects your stored PDFs." actionLabel="Set password" onAction={() => setSetup(true)} /> : null}
           {data?.kind === 'ready' && state.failure?.kind !== 'forbidden' && state.failure?.kind !== 'sessionExpired' ? <>
             <PanelTabs label="Document type" value={group} options={groups} onChange={setGroup} />
+            {notice ? <FeedbackNotice {...notice} variant="panel" tone="info" /> : null}
             {group === 'budgets' ? <BudgetReportEmailAction client={emailClient} /> : null}
             <SearchField placeholder="Search documents" value={query} onChangeText={setQuery} />
             {!results.length && !state.failure ? <FeedbackNotice title={query.trim() ? 'No matching documents' : groups.find(({ value }) => value === group)?.empty ?? 'No documents'}

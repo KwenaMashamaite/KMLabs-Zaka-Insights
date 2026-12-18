@@ -9,6 +9,8 @@ import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SelectField } from '../../../shared/components/SelectField';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadingSkeleton } from '../../../shared/feedback/LoadingSkeleton';
+import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
+import { documentStorageNotice, loadDocumentStorageFeatures } from '../../documents/services/documentStorageNotice';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { spacing } from '../../../theme/layoutTokens';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
@@ -36,17 +38,21 @@ interface UploadsViewProps {
 
 export function UploadsView({ session }: UploadsViewProps) {
   const { colors } = useAppTheme();
-  const client = useMemo(
-    () => new UploadsApiClient(createAuthenticatedApiHttpClient(session.accessToken)),
-    [session.accessToken],
-  );
+  const http = useMemo(() => createAuthenticatedApiHttpClient(session.accessToken), [session.accessToken]);
+  const client = useMemo(() => new UploadsApiClient(http), [http]);
   const viewModel = useUploadsViewModel(client);
   const [providerSheetVisible, setProviderSheetVisible] = useState(false);
   const [resultsVisible, setResultsVisible] = useState(false);
   const [resultDetail, setResultDetail] = useState<UploadOutcome | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [queueChange, setQueueChange] = useState<QueueChange | null>(null);
-  const refresh = useLoadRefreshControl(viewModel.passwordStatus.activity, () => { void viewModel.refreshPasswordStatus(); });
+  const loadStorage = useCallback((signal: AbortSignal) => loadDocumentStorageFeatures(http, signal), [http]);
+  const storage = useLoadBoundary('uploads-document-storage', loadStorage);
+  const notice = documentStorageNotice(viewModel.mode, storage.data, Boolean(storage.failure));
+  const refresh = useLoadRefreshControl(viewModel.passwordStatus.activity, () => {
+    void viewModel.refreshPasswordStatus();
+    void storage.refresh();
+  });
   const selectedProvider = viewModel.providers.find((provider) => provider.id === viewModel.providerId) ?? viewModel.providers[0];
   const hasResults = viewModel.fileResults.length > 0;
   const showWorkspace = viewModel.passwordStatus.data?.isSet === true;
@@ -118,6 +124,7 @@ export function UploadsView({ session }: UploadsViewProps) {
           actionLabel="Set password" onAction={() => setShowPassword(true)} /> : null}
         {showWorkspace ? <>
           <UploadTabs active={viewModel.mode} onChange={(mode) => changeDestination({ kind: 'mode', mode })} disabled={busy} />
+          {notice ? <FeedbackNotice {...notice} variant="panel" tone="info" /> : null}
           <SelectField
             label={viewModel.mode === 'benefits' ? 'Petrol-card provider' : uploadTypeDetails[viewModel.mode].providerLabel}
             disabled={busy}

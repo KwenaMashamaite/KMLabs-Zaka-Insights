@@ -4,9 +4,11 @@ using MudBlazor;
 using KMLabs.ZakaInsights.Web.Features.Documents.Models;
 using KMLabs.ZakaInsights.Web.Features.Documents.Services;
 using KMLabs.ZakaInsights.DTOs.Financial;
+using KMLabs.ZakaInsights.DTOs.Features;
 using KMLabs.ZakaInsights.DTOs.Settings;
 using KMLabs.ZakaInsights.Domain.Providers;
 using KMLabs.ZakaInsights.Web.Clients;
+using KMLabs.ZakaInsights.Web.Features.FeatureManagement.Services;
 
 namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
 {
@@ -18,6 +20,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         [Inject]
         private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
 
+        [Inject]
+        private IClientFeatureService FeatureService { get; set; } = default!;
+
+        private IReadOnlySet<string> disabledFeatures = new HashSet<string>(StringComparer.Ordinal);
         private IReadOnlyList<IBrowserFile> selectedFiles = [];
         private string selectedStatementProviderId = FinancialProviders.CapitecKey;
         private string selectedTransactionProviderId = FinancialProviders.DiscoveryKey;
@@ -146,6 +152,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             _ => "Uploading documents..."
         };
 
+        private bool IsDocumentStorageDisabled => disabledFeatures.Contains(activeUploadMode switch
+        {
+            UploadMode.Statements => FeatureNames.PersistBankStatementDocuments,
+            UploadMode.Transactions => FeatureNames.PersistTransactionImportDocuments,
+            UploadMode.PaySlips => FeatureNames.PersistPaySlipDocuments,
+            UploadMode.Benefits => FeatureNames.PersistBenefitStatementDocuments,
+            _ => string.Empty
+        });
+
         private bool IsUploadDisabled =>
             isUploading ||
             isLoadingPasswordStatus ||
@@ -169,6 +184,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             {
                 isLoadingPasswordStatus = false;
             }
+
+            disabledFeatures = await FeatureService.GetExplicitlyDisabledFeaturesAsync();
         }
 
         private void OnPasswordSet()

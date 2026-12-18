@@ -1,9 +1,14 @@
 import type { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
 import type { LibraryDocument } from '../models/LibraryDocument';
+import { loadDocumentStorageFeatures } from './documentStorageNotice';
 
 export class DocumentLibraryClient {
   public constructor(private readonly http: Pick<ApiHttpClient, 'request'>) {}
+
+  public storageFeatures(signal: AbortSignal): Promise<readonly unknown[]> {
+    return loadDocumentStorageFeatures(this.http, signal);
+  }
 
   public async list(signal: AbortSignal): Promise<LibraryDocument[]> {
     const response = await this.http.request('/api/documents', 'GET', undefined, signal);
