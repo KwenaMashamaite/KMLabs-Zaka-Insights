@@ -1,13 +1,16 @@
+import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import { SessionActivityProvider } from '../../shared/interaction/SessionActivity';
 import { SessionResumeFailure } from './SessionResumeFailure';
 import { AccountDeletedView } from '../../features/auth/presentation/screens/AccountDeletedView';
 import { useReducedMotion } from '../../shared/motion/useReducedMotion';
 import { pageTransitionOptions } from '../../shared/motion/pageTransitionOptions';
-import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AuthNavigator, useAuthSessionViewModel } from '../../features/auth';
 import { MainTabNavigator } from './MainTabNavigator';
+import { InactivityNavigation } from './InactivityNavigation';
+import type { SessionEndReason } from '../../features/auth/services/sessionInactivity';
 import { RootStackParamList } from './navigationTypes';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 
@@ -15,12 +18,22 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function RootNavigator() {
   const reducedMotion = useReducedMotion();
-  const authSessionViewModel = useAuthSessionViewModel();
+  const navigationRef = useNavigationContainerRef<RootStackParamList>();
+  const [inactivityNavigation] = useState(() => new InactivityNavigation());
+  const captureOnSessionEnd = useCallback((reason: SessionEndReason, accountId: string) => {
+    inactivityNavigation.capture(reason, accountId, navigationRef.getRootState());
+  }, [inactivityNavigation, navigationRef]);
+  const authSessionViewModel = useAuthSessionViewModel(captureOnSessionEnd);
+  const accountId = authSessionViewModel.session?.profile.id;
   const { colors, themeMode } = useAppTheme();
   const navigationTheme = themeMode === 'dark' ? DarkTheme : DefaultTheme;
 
   return (
     <NavigationContainer
+      key={authSessionViewModel.isAuthenticated ? 'signed-in' : 'signed-out'}
+      ref={navigationRef}
+      initialState={inactivityNavigation.forAccount(accountId)}
+      onReady={() => { if (accountId !== undefined) inactivityNavigation.clear(); }}
       theme={{
         ...navigationTheme,
         colors: {
@@ -34,7 +47,7 @@ export function RootNavigator() {
         },
       }}
     >
-      <Stack.Navigator key={authSessionViewModel.isAuthenticated ? 'signed-in' : 'signed-out'} screenOptions={pageTransitionOptions(reducedMotion)}>
+      <Stack.Navigator screenOptions={pageTransitionOptions(reducedMotion)}>
         {authSessionViewModel.isAuthenticated && authSessionViewModel.session ? (
           <Stack.Screen name="Main">
             {() => <SessionActivityProvider record={authSessionViewModel.recordInteraction}>
