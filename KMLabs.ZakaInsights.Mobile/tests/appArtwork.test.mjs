@@ -28,7 +28,7 @@ test('navigation, More, Home shortcuts and feature icons all use the same artwor
 
 test('the ledger Sort button keeps its label and sheet entry point and uses distinct decorative artwork', () => {
   const ledger = read('features/transactions/presentation/screens/TransactionsLedgerView.tsx');
-  assert.match(ledger, /label="Filters" icon="filter"[\s\S]*label="Sort" icon="sort" variant="secondary" disabled=\{!viewModel.state.data\} onPress=\{\(\) => setSortOpen\(true\)\}[\s\S]*label="Summary" icon="chart"/);
+  assert.match(ledger, /id: 'sort', label: 'Sort',[\s\S]*?<ControlIcon name="sort"[\s\S]*?disabled: !viewModel.state.data, onPress: \(\) => setSortOpen\(true\)/);
   assert.match(ledger, /\{sortOpen \? <TransactionSortSheet/);
   assert.match(read('shared/components/ControlIcon.tsx'), /sort: 'sort'/);
   const asset = readFileSync(new URL('../assets/feature-icons/sort.webp', import.meta.url));

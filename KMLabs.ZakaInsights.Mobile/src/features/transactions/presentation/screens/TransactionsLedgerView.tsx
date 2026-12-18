@@ -1,14 +1,15 @@
+import { SearchActionToolbar } from 'kmlabs.components.reactnative';
 import { useCallback, useState } from 'react';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMemo } from 'react';
 import { SectionList, StyleSheet, Text, View } from 'react-native';
 import { MainTabParamList } from '../../../../application/navigation/navigationTypes';
-import { ActionButton } from '../../../../shared/components/ActionButton';
-import { ListActionRow } from '../../../../shared/components/ListActionRow';
+import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../../shared/components/SearchField';
+import { useSessionInteraction } from '../../../../shared/interaction/SessionActivity';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
 import { ErrorNotice } from '../../../../shared/feedback/ErrorNotice';
 import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
@@ -38,6 +39,7 @@ interface TransactionsLedgerViewProps {
 
 export function TransactionsLedgerView({ client, navigation, filter, routeKey }: TransactionsLedgerViewProps) {
   const { colors } = useAppTheme();
+  const recordInteraction = useSessionInteraction();
   const styles = createTransactionStyles(colors);
   const viewModel = useTransactionLedgerViewModel(client, filter);
   const sheet = useTransactionActionSheet();
@@ -106,15 +108,26 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
                 navigation.navigate('TransferRules');
               }
             }} />
-            <ListActionRow>
-              <ActionButton label="Filters" icon="filter" variant="secondary" onPress={() => navigation.navigate('Filters', { filter: viewModel.filter })} />
-              <ActionButton label="Sort" icon="sort" variant="secondary" disabled={!viewModel.state.data} onPress={() => setSortOpen(true)} />
-              <ActionButton label="Summary" icon="chart" variant="secondary" disabled={!viewModel.state.data}
-                onPress={() => navigation.navigate('Summary', { filter: viewModel.filter, summaries: viewModel.summaries, searchActive: searching })} />
-              <ActionButton label="Transaction names" icon="edit" variant="secondary"
-                onPress={() => navigation.navigate('TransactionNames', { originRouteKey: routeKey })} />
-            </ListActionRow>
-            <SearchField accessibilityLabel="Search descriptions" onChangeText={viewModel.setSearch} placeholder="Search descriptions" value={viewModel.search} />
+            <SearchActionToolbar onInteraction={recordInteraction}
+              search={<SearchField appearance="embedded" accessibilityLabel="Search descriptions"
+                onChangeText={viewModel.setSearch} placeholder="Search descriptions" value={viewModel.search} />}
+              actions={[
+                { id: 'filters', label: 'Filters',
+                  renderIcon: (color, size) => <ControlIcon name="filter" color={color} size={size} />,
+                  onPress: () => navigation.navigate('Filters', { filter: viewModel.filter }) },
+                { id: 'sort', label: 'Sort',
+                  renderIcon: (color, size) => <ControlIcon name="sort" color={color} size={size} />,
+                  disabled: !viewModel.state.data, onPress: () => setSortOpen(true) },
+                { id: 'summary', label: 'Summary',
+                  renderIcon: (color, size) => <ControlIcon name="chart" color={color} size={size} />,
+                  disabled: !viewModel.state.data, onPress: () => navigation.navigate('Summary', {
+                    filter: viewModel.filter, summaries: viewModel.summaries, searchActive: searching,
+                  }) },
+                { id: 'names', label: 'Names', accessibilityLabel: 'Transaction names',
+                  renderIcon: (color, size) => <ControlIcon name="edit" color={color} size={size} />,
+                  onPress: () => navigation.navigate('TransactionNames', { originRouteKey: routeKey }) },
+              ]}
+            />
             <View style={local.period}>
               <Text style={[local.month, { color: colors.text }]}>{formatTransactionPeriod(viewModel.filter, true)}</Text>
               {!byDate ? <Text style={[typography.caption, { color: colors.muted }]}>{ledgerSortLabel(viewModel.filter.sort)}</Text> : null}
