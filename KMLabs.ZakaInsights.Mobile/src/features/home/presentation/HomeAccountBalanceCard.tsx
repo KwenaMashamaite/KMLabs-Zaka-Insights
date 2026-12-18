@@ -62,7 +62,7 @@ export function HomeAccountBalanceCard({ balance }: { balance: HomeBalance }) {
   const { colors } = useAppTheme();
   const { accounts } = balance;
   return (
-    <Panel style={styles.panel}>
+    <Panel style={[styles.panel, accounts.length > 0 && styles.withBreakdown]}>
       {accounts.length === 0 ? (
         <View style={styles.content}>
           <Text accessibilityRole="header" style={[typography.compactLabel, { color: colors.muted }]}>Latest reported balance</Text>
@@ -90,6 +90,7 @@ export function HomeAccountBalanceCard({ balance }: { balance: HomeBalance }) {
 
 const styles = StyleSheet.create({
   panel: { borderRadius: radius.xl, gap: spacing.sm, padding: spacing.screen },
+  withBreakdown: { paddingBottom: 0 },
   content: { gap: spacing.sm },
   providerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   accountName: { flex: 1, minWidth: 0 },

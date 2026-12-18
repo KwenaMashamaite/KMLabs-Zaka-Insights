@@ -22,7 +22,7 @@ function harness({ width = 420, fontScale = 1 } = {}) {
   let expanded = false;
   const modules = {
     'react/jsx-runtime': { jsx, jsxs: jsx },
-    'kmlabs.components.reactnative': { InformationHelp: 'InformationHelp' },
+    'react-native-svg': { __esModule: true, default: 'Svg', Path: 'Path' },
     react: { useState: () => [expanded, (set) => { expanded = set(expanded); }] },
     'react-native': { Pressable: 'Pressable', View: 'View', Text: 'Text',
       useWindowDimensions: () => ({ width, fontScale }), StyleSheet: { create: (styles) => styles, hairlineWidth: 1 } },
@@ -57,12 +57,16 @@ function* nodes(node) {
 const pick = (root, type) => [...nodes(root)].filter((node) => node.type === type);
 const strings = (root) => pick(root, 'Text').flatMap((node) => node.props.children);
 
-test('breakdown starts collapsed, has separate help, and reveals all three data-driven category cards', () => {
+test('breakdown starts collapsed, has one disclosure with a ring icon, and reveals all three data-driven category cards', () => {
   const render = harness();
   const closed = render();
-  assert.equal(pick(closed, 'InformationHelp').length, 1);
+  assert.equal(pick(closed, 'InformationHelp').length, 0);
+  assert.equal(pick(closed, 'Pressable').length, 1);
+  assert.equal(pick(closed, 'Path').length, 4);
   const toggle = pick(closed, 'Pressable')[0];
   assert.equal(toggle.props.accessibilityState.expanded, false);
+  assert.equal(toggle.props.accessibilityLabel, 'Account balance breakdown');
+  assert.equal(pick(toggle, 'ControlIcon')[0].props.name, 'chevron-down');
   assert.equal(pick(closed, 'AppArtwork').length, 0);
   toggle.props.onPress();
   const open = render();
@@ -74,7 +78,7 @@ test('breakdown starts collapsed, has separate help, and reveals all three data-
     'Accounts without a recognized account type are not included in the breakdown.']) {
     assert.ok(strings(open).includes(text), text);
   }
-  pick(open, 'Pressable')[1].props.onPress();
+  pick(open, 'Pressable')[0].props.onPress();
   assert.equal(pick(render(), 'AppArtwork').length, 0);
 });
 
