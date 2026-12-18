@@ -128,7 +128,7 @@ test('cash flow uses server summaries for split and transfer treatment, includin
   assert.equal(homeCashFlow({ ...period, completeCount: 0 }, summaries(), []).partial, true);
 });
 
-test('recent activity sorts across providers, excludes split parents, and preserves signed or missing amounts', () => {
+test('recent activity preserves complete records for the latest three transactions across providers', () => {
   const rows = [
     transaction({ id: 1, date: '2026-12-15', isSplitParent: true }),
     transaction({ id: 2, date: '2026-12-14', parentTransactionId: 1, moneyOut: 25, nameOverride: 'Lunch' }),
@@ -136,16 +136,8 @@ test('recent activity sorts across providers, excludes split parents, and preser
     transaction({ id: 4, date: '2026-12-13', moneyOut: null, fee: null }),
     transaction({ id: 5, date: '2026-12-01' }),
   ];
-  assert.deepEqual(homeRecent(rows), [
-    { key: 'Discovery:3', provider: 'Discovery', description: 'Groceries', date: '2026-12-16', amount: 300, isTransfer: true },
-    { key: 'Capitec:2', provider: 'Capitec', description: 'Lunch', date: '2026-12-14', amount: -25, isTransfer: false },
-    { key: 'Capitec:4', provider: 'Capitec', description: 'Groceries', date: '2026-12-13', amount: null, isTransfer: false },
-  ]);
-  assert.equal(homeRecent([transaction({ moneyOut: 0 })])[0].amount, 0);
-  assert.equal(homeRecent([transaction({ moneyIn: 0, moneyOut: 12 })])[0].amount, -12);
-  assert.equal(homeRecent([transaction({ moneyIn: 0, moneyOut: 0, fee: 3 })])[0].amount, -3);
-  assert.equal(homeRecent([transaction({ moneyOut: null, fee: 7 })])[0].amount, -7);
-  assert.equal(homeRecent([transaction({ moneyIn: 5, moneyOut: 2 })])[0].amount, null);
+  assert.deepEqual(homeRecent(rows), [rows[2], rows[1], rows[3]]);
+  assert.deepEqual(rows.map(({ id }) => id), [1, 2, 3, 4, 5]);
   assert.deepEqual(homeRecent([transaction({ date: 'invalid' })]), []);
 });
 
@@ -167,7 +159,7 @@ test('panels share account metadata and query all providers with the correct per
   const [balance, flow, recent] = await results;
   assert.deepEqual(balance.accounts.map(({ amount }) => amount), [1250, 1250]);
   assert.equal(flow.moneyOut, 150);
-  assert.equal(recent[0].amount, -150);
+  assert.equal(recent[0].moneyOut, 150);
   assert.equal(calls.length, 2);
   const periodQueries = calls.find(({ queries }) => queries[0].filter.fromDate).queries;
   const recentQueries = calls.find(({ queries }) => !queries[0].filter.fromDate).queries;

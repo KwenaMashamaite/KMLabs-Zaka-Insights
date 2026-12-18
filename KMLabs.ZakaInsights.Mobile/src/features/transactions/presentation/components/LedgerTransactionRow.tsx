@@ -12,7 +12,7 @@ import { ledgerAccountSuffix, ledgerAmount, ledgerDateLabel, transactionAmountCo
 
 interface LedgerTransactionRowProps {
   transaction: TransactionRecord;
-  onPress: () => void;
+  onPress?: () => void;
   rowRef?: Ref<View>;
   showBalance?: boolean;
   showDate?: boolean;
@@ -21,7 +21,7 @@ interface LedgerTransactionRowProps {
 export function LedgerTransactionRow({ transaction, onPress, rowRef, showBalance = false, showDate = false }: LedgerTransactionRowProps) {
   const { themeMode } = useAppTheme();
   const { amount, direction } = ledgerAmount(transaction);
-  const description = transaction.nameOverride || transaction.descriptionOverride || transaction.description;
+  const description = transaction.nameOverride || transaction.descriptionOverride || transaction.description || 'Transaction';
   const category = transaction.categoryOverride || transaction.category || 'Uncategorised';
   const match = transferMatchPresentation(transaction, themeMode);
   const flags = [

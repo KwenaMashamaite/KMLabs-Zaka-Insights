@@ -1,8 +1,6 @@
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { ErrorState } from '../../../shared/feedback/ErrorState';
 import { ReactNode } from 'react';
-import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
-import { bankProviderPresentation } from '../../../shared/components/bankProviderPresentation';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { ControlIcon, ControlIconName } from '../../../shared/components/ControlIcon';
 import { Panel } from '../../../shared/components/Panel';
@@ -11,7 +9,10 @@ import { LoadingSkeleton } from '../../../shared/feedback/LoadingSkeleton';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../theme/layoutTokens';
 import { formatMoney } from '../../transactions/viewmodels/transactionFormatting';
-import { HomeActivityItem, HomeBalance, HomeCashFlow } from '../models/homeFinancialData';
+import type { TransactionRecord } from '../../transactions/models/TransactionRecord';
+import { LedgerTransactionRow } from '../../transactions/presentation/components/LedgerTransactionRow';
+import { ledgerRowKey } from '../../transactions/viewmodels/transactionLedgerPresentation';
+import type { HomeBalance, HomeCashFlow } from '../models/homeFinancialData';
 import { HomeAccountBalanceCard } from './HomeAccountBalanceCard';
 import { homeEmptyPanels } from './homeEmptyPanels';
 
@@ -53,11 +54,6 @@ function EmptyPanel({ icon, title, description }: { icon: ControlIconName; title
       </View>
     </Panel>
   );
-}
-
-function displayDate(date: string) {
-  return new Intl.DateTimeFormat('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-    .format(new Date(date.slice(0, 10) + 'T12:00:00Z'));
 }
 
 export function HomeBalancePanel({ state, onRetry }: { state: LoadSnapshot<HomeBalance>; onRetry: () => void }) {
@@ -146,29 +142,18 @@ function FlowMetric({ label, value, incoming = false }: { label: string; value: 
   );
 }
 
-export function HomeRecentPanel({ state, onRetry }: { state: LoadSnapshot<HomeActivityItem[]>; onRetry: () => void }) {
+export function HomeRecentPanel({ state, onRetry }: { state: LoadSnapshot<TransactionRecord[]>; onRetry: () => void }) {
   const { colors } = useAppTheme();
   return (
     <View style={styles.section}>
       <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>Recent activity</Text>
       <PanelState state={state} onRetry={onRetry} label="recent activity">
         {(items) => items.length === 0 ? <EmptyPanel {...homeEmptyPanels.recentActivity} /> : (
-          <Panel style={styles.content}>
-            {items.map((item, index) => (
-              <View key={item.key} style={[styles.activityRow, index > 0 && styles.divider, { borderTopColor: colors.softBorder }]}>
-                <BankProviderIcon provider={item.provider} />
-                <View style={styles.emptyCopy}>
-                  <Text style={[styles.emptyTitle, { color: colors.text }]}>{item.description}</Text>
-                  <Text style={[typography.caption, { color: colors.muted }]}>
-                    {displayDate(item.date)} · {bankProviderPresentation(item.provider).label}{item.isTransfer ? ' · Internal transfer' : ''}
-                  </Text>
-                </View>
-                <Text style={[styles.amount, { color: item.amount !== null && item.amount > 0 ? colors.positive : colors.text }]}>
-                  {item.amount === null ? 'Unavailable' : (item.amount > 0 ? '+' : '') + formatMoney(item.amount)}
-                </Text>
-              </View>
+          <View style={styles.content}>
+            {items.map((transaction) => (
+              <LedgerTransactionRow key={ledgerRowKey(transaction)} transaction={transaction} showDate />
             ))}
-          </Panel>
+          </View>
         )}
       </PanelState>
     </View>
@@ -198,7 +183,4 @@ const styles = StyleSheet.create({
   metricValue: { ...typography.contentHeading, fontVariant: ['tabular-nums'] },
   net: { gap: spacing.xs },
   netValue: { ...typography.display, fontVariant: ['tabular-nums'] },
-  activityRow: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm },
-  amount: { ...typography.contentHeading, flexShrink: 1 },
 });
