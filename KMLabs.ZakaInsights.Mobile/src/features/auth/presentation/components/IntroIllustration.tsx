@@ -2,6 +2,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { AppColors } from '../../../../theme/appTheme';
 import { ThemeMode } from '../../../../theme/ThemeMode';
+import { appBackdrop, appBackdropAspectRatio } from '../../../../theme/appBackdrop';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import { introExamples, IntroSlideId } from '../../models/introSlides';
 
@@ -22,11 +23,11 @@ export function IntroIllustration({ slide, colors, themeMode, width, height }: I
       {slide === 'transactions' ? (
         <>
           <Image
-            source={require('../../../../../assets/screen-backdrop-dark.png')}
+            source={appBackdrop[themeMode]}
+            accessible={false}
             resizeMode="cover"
-            style={{ position: 'absolute', width, height: width * 1672 / 940, top: -width * 0.12, left: 0 }}
+            style={{ position: 'absolute', width, height: width / appBackdropAspectRatio, top: -width * 0.12, left: 0 }}
           />
-          {themeMode === 'light' ? <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: 0.66 }]} /> : null}
           <View
             accessible
             accessibilityLabel={`Example bank statement. ${transactions.caption}. ${transactions.category}, ${transactions.amount}.`}

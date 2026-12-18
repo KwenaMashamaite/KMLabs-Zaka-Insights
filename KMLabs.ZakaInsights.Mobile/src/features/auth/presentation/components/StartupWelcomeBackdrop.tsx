@@ -2,6 +2,7 @@ import { Image, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { AppColors } from '../../../../theme/appTheme';
 import { ThemeMode } from '../../../../theme/ThemeMode';
+import { appBackdrop, appBackdropAspectRatio } from '../../../../theme/appBackdrop';
 
 interface StartupWelcomeBackdropProps {
   colors: AppColors;
@@ -11,18 +12,16 @@ interface StartupWelcomeBackdropProps {
 }
 
 export function StartupWelcomeBackdrop({ colors, themeMode, height, width }: StartupWelcomeBackdropProps) {
-  const imageHeight = Math.max(height, width * 1672 / 940);
+  const imageHeight = Math.max(height, width / appBackdropAspectRatio);
 
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={[styles.backdrop, { height }]}>
       <Image
-        source={require('../../../../../assets/screen-backdrop-dark.png')}
+        source={appBackdrop[themeMode]}
+        accessible={false}
         resizeMode="cover"
         style={{ position: 'absolute', top: 0, left: 0, width, height: imageHeight }}
       />
-      {themeMode === 'light' ? (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: 0.68 }]} />
-      ) : null}
       <Svg height="48%" width="100%" style={styles.fade}>
         <Defs>
           <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
