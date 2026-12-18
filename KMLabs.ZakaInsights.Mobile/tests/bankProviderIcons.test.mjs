@@ -18,7 +18,6 @@ test('direct transaction row implementations use the same bank badge with the re
     ['transactions/presentation/components/LedgerTransactionRow.tsx', 'provider'],
     ['transactions/presentation/components/TransactionRow.tsx', 'transaction.provider'],
     ['transactions/presentation/components/TransactionSheetAction.tsx', 'transaction.provider'],
-    ['home/presentation/HomeFinancialPanels.tsx', 'item.provider'],
     ['benefits/presentation/PetrolStatementView.tsx', 'identity.provider'],
   ];
   for (const [file, provider] of participants) {
@@ -27,12 +26,6 @@ test('direct transaction row implementations use the same bank badge with the re
     assert.ok(src.includes('bankProviderPresentation(' + provider + ').label'), file);
   }
 });
-
-test('Home retains the provider without deriving it from the description or transaction key', async () => {
-  const src = await readFile(new URL('../src/features/home/models/homeFinancialData.ts', import.meta.url), 'utf8');
-  assert.ok(src.includes('provider: transaction.provider,'));
-});
-
 
 test('known providers render local official artwork; only unknown providers use the bank glyph', async () => {
   const component = await readFile(new URL('../src/shared/components/BankProviderIcon.tsx', import.meta.url), 'utf8');

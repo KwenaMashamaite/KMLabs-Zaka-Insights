@@ -61,15 +61,6 @@ export interface HomeCashFlow {
   partial: boolean;
 }
 
-export interface HomeActivityItem {
-  provider: string;
-  key: string;
-  description: string;
-  date: string;
-  amount: number | null;
-  isTransfer: boolean;
-}
-
 function datePart(value: string | null | undefined): string | null {
   const match = value?.match(/^(\d{4}-\d{2}-\d{2})(?:T|$)/);
   if (!match) {
@@ -227,30 +218,10 @@ export function homeCashFlow(period: HomePeriod, summaries: TransactionSummary[]
   };
 }
 
-export function homeRecent(transactions: TransactionRecord[]): HomeActivityItem[] {
+export function homeRecent(transactions: TransactionRecord[]): TransactionRecord[] {
   return transactions
     .filter((transaction) => !transaction.isSplitParent && datePart(transaction.date) !== null)
     .sort((left, right) => right.date.localeCompare(left.date) ||
       left.provider.localeCompare(right.provider) || right.id - left.id)
-    .slice(0, 3)
-    .map((transaction) => {
-      const incoming = finite(transaction.moneyIn);
-      const outgoing = finite(transaction.moneyOut);
-      const fee = finite(transaction.fee);
-      const hasIn = incoming !== null && incoming !== 0;
-      const hasOut = outgoing !== null && outgoing !== 0;
-      const amount = hasIn && hasOut ? null
-        : hasIn ? Math.abs(incoming!)
-        : hasOut ? -Math.abs(outgoing!)
-        : fee !== null && fee !== 0 ? -Math.abs(fee)
-        : incoming !== null || outgoing !== null || fee !== null ? 0 : null;
-      return {
-        key: transaction.provider + ':' + transaction.id,
-        provider: transaction.provider,
-        description: transaction.nameOverride || transaction.descriptionOverride || transaction.description || 'Transaction',
-        date: datePart(transaction.date)!,
-        amount,
-        isTransfer: transaction.isMatchedInternalTransfer,
-      };
-    });
+    .slice(0, 3);
 }
