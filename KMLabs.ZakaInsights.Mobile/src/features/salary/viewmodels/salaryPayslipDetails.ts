@@ -31,6 +31,22 @@ export function payslipBreakdown(paySlip: PaySlip, basis: SalaryBreakdownBasis) 
   ].filter(({ amount }) => amount > 0) };
 }
 
+export function presentPayslipBreakdown(paySlip: PaySlip, basis: SalaryBreakdownBasis) {
+  const { total, entries } = payslipBreakdown(paySlip, basis);
+  const parts = entries.reduce((sum, item) => sum + item.amount, 0);
+  const primaryName = basis === 'ctc' ? 'Salary package' : 'Nett pay';
+  return {
+    mismatched: Math.abs(parts - total) >= 0.01,
+    entries: [...entries].sort((a, b) => Number(b.name === primaryName) - Number(a.name === primaryName)).map((item) => ({
+      ...item,
+      name: item.name === 'Nett pay' ? 'Take-home pay' : item.name === 'Employee deductions' ? 'Total deductions' : item.name,
+      primary: item.name === primaryName,
+      barShare: item.amount / parts,
+      totalShare: total > 0 ? item.amount / total : null,
+    })),
+  };
+}
+
 export function hasPayslipDocument(paySlip: Pick<PaySlip, 'documentId'>): boolean {
   return paySlip.documentId !== null && Number.isSafeInteger(paySlip.documentId) && paySlip.documentId > 0;
 }
