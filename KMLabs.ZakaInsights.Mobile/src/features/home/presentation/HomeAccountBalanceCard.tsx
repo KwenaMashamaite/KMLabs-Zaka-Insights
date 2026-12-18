@@ -20,15 +20,19 @@ const dateFormatter = new Intl.DateTimeFormat('en-ZA', {
 function AccountBalancePage({ account }: { account: HomeAccountBalance }) {
   const { colors } = useAppTheme();
   const { width, fontScale } = useWindowDimensions();
-  const stacked = width < 370 || fontScale > 1.2;
+  const stacked = width < 365 || fontScale > 1.28;
   const artwork = account.kind === 'credit' ? 'creditCard' : account.kind === 'savings' ? 'savings' : 'wallet';
   const name = account.name.trim() || account.accountType.trim() || 'Bank account';
+  const amount = account.amount === null ? 'Balance unavailable' : formatMoney(account.amount);
+  const nameLineHeight = Math.ceil((typography.contentHeading.fontSize ?? 17) * 1.26);
   return (
     <View style={styles.content}>
       <View style={styles.providerRow}>
         <BankProviderIcon provider={account.provider} />
         <View style={styles.accountName}>
-          <Text style={[typography.contentHeading, { color: colors.text }]}>{name}</Text>
+          <View style={{ minHeight: Math.ceil(2 * nameLineHeight * fontScale), justifyContent: 'center' }}>
+            <Text accessibilityLabel={name} numberOfLines={2} style={[typography.contentHeading, { lineHeight: nameLineHeight, color: colors.text }]}>{name}</Text>
+          </View>
           <Text style={[typography.caption, { color: colors.muted }]}>
             {bankProviderPresentation(account.provider).label}
             {account.accountNumber ? ' · ' + maskedPortfolioNumber(account.accountNumber) : ''}
@@ -38,8 +42,9 @@ function AccountBalancePage({ account }: { account: HomeAccountBalance }) {
       <View style={[styles.balanceHero, stacked && styles.stackedHero]}>
         <View style={styles.balanceCopy}>
           <Text accessibilityRole="header" style={[typography.compactLabel, { color: colors.muted }]}>Latest reported balance</Text>
-          <Text style={[styles.heroValue, { color: colors.text }]}>
-            {account.amount === null ? 'Balance unavailable' : formatMoney(account.amount)}
+          <Text accessibilityLabel={amount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.52}
+            style={[styles.heroValue, { color: colors.text }]}>
+            {amount}
           </Text>
           <View style={styles.statementRow}>
             <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -51,7 +56,7 @@ function AccountBalancePage({ account }: { account: HomeAccountBalance }) {
           </View>
         </View>
         <View style={stacked ? styles.stackedArtwork : undefined}>
-          <AppArtwork name={artwork} size={stacked ? 72 : 112} />
+          <AppArtwork name={artwork} size={stacked ? 64 : 88} />
         </View>
       </View>
     </View>
@@ -92,7 +97,7 @@ const styles = StyleSheet.create({
   panel: { borderRadius: radius.xl, gap: spacing.sm, padding: spacing.screen },
   withBreakdown: { paddingBottom: 0 },
   content: { gap: spacing.sm },
-  providerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  providerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   accountName: { flex: 1, minWidth: 0 },
   balanceHero: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm },
   stackedHero: { flexDirection: 'column', alignItems: 'stretch' },

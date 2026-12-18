@@ -7,16 +7,16 @@ import { bankProviderPresentation } from '../../../shared/components/bankProvide
 import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { useSessionInteraction } from '../../../shared/interaction/SessionActivity';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
-import type { FeedbackTone } from '../../../theme/appTheme';
 import { radius, spacing, typography } from '../../../theme/layoutTokens';
 import { formatMoney } from '../../transactions/viewmodels/transactionFormatting';
 import type { HomeBalance, HomeBalanceGroup } from '../models/homeFinancialData';
+import { homeBalanceTone } from '../viewmodels/homeBalanceTones';
 
 const presentation = {
-  transactional: { title: 'Transactional', artwork: 'wallet', tone: 'success' },
-  credit: { title: 'Credit', artwork: 'creditCard', tone: 'error' },
-  savings: { title: 'Savings', artwork: 'savings', tone: 'warning' },
-} satisfies Record<HomeBalanceGroup['kind'], { title: string; artwork: AppArtworkName; tone: FeedbackTone }>;
+  transactional: { title: 'Transactional', artwork: 'wallet' },
+  credit: { title: 'Credit', artwork: 'creditCard' },
+  savings: { title: 'Savings', artwork: 'savings' },
+} satisfies Record<HomeBalanceGroup['kind'], { title: string; artwork: AppArtworkName }>;
 
 const title = 'Account balance breakdown';
 function BalanceBreakdownMark() {
@@ -33,27 +33,32 @@ function BalanceBreakdownMark() {
 }
 
 function BalanceBreakdownGroup({ group }: { group: HomeBalanceGroup }) {
-  const { colors } = useAppTheme();
+  const { colors, themeMode } = useAppTheme();
   const { width, fontScale } = useWindowDimensions();
-  const { title, artwork, tone } = presentation[group.kind];
-  const palette = colors.feedback[tone];
-  const compact = width < 380 || fontScale > 1.2;
+  const { title, artwork } = presentation[group.kind];
+  const palette = homeBalanceTone(themeMode, group.kind);
+  const stackAmounts = width < 330 || fontScale > 1.35;
+  const subtotal = group.total === null ? 'Unavailable' : formatMoney(group.total);
   return (
-    <View style={[styles.group, compact && styles.stacked, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-      <AppArtwork name={artwork} size={compact ? 48 : 64} />
-      <View style={styles.groupContent}>
-        <View style={styles.subtotalRow}>
-          <Text accessibilityRole="header" style={[typography.contentHeading, styles.rowLabel, { color: colors.text }]}>{title}</Text>
-          <Text style={[typography.contentHeading, styles.amount, { color: palette.foreground }]}>
-            {group.total === null ? 'Unavailable' : formatMoney(group.total)}
-          </Text>
+    <View style={[styles.group, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      <View style={styles.groupHeader}>
+        <View style={styles.groupIdentity}>
+          <AppArtwork name={artwork} size={32} />
+          <Text accessibilityRole="header" style={[typography.contentHeading, styles.label, { color: colors.text }]}>{title}</Text>
         </View>
-        <View style={[styles.providers, { borderTopColor: palette.border }]}>
-          {group.providers.map((provider) => (
-            <View key={provider.provider.toLowerCase()} style={styles.subtotalRow}>
-              <View style={styles.providerIdentity}>
+        <Text accessibilityLabel={subtotal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}
+          style={[typography.contentHeading, styles.amount, stackAmounts && styles.headerAmountWide, { color: palette.foreground }]}>
+          {subtotal}
+        </Text>
+      </View>
+      <View style={[styles.providers, { borderColor: palette.border }]}>
+        {group.providers.map((provider) => {
+          const amount = provider.total === null ? 'Unavailable' : formatMoney(provider.total);
+          return (
+            <View key={provider.provider.toLowerCase()} style={[styles.providerRow, stackAmounts && styles.stackedProvider]}>
+              <View style={[styles.providerIdentity, stackAmounts && styles.stackedIdentity]}>
                 <BankProviderIcon provider={provider.provider} />
-                <View style={styles.rowLabel}>
+                <View style={styles.label}>
                   <Text style={[typography.body, { color: colors.text }]}>{bankProviderPresentation(provider.provider).label}</Text>
                   {provider.reportedCount < provider.accountCount ? (
                     <Text style={[typography.caption, { color: colors.muted }]}>
@@ -62,12 +67,13 @@ function BalanceBreakdownGroup({ group }: { group: HomeBalanceGroup }) {
                   ) : null}
                 </View>
               </View>
-              <Text style={[typography.body, styles.amount, { color: colors.text }]}>
-                {provider.total === null ? 'Unavailable' : formatMoney(provider.total)}
+              <Text accessibilityLabel={amount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}
+                style={[typography.body, styles.amount, stackAmounts && styles.providerAmountWide, { color: colors.text }]}>
+                {amount}
               </Text>
             </View>
-          ))}
-        </View>
+          );
+        })}
       </View>
     </View>
   );
@@ -124,14 +130,16 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.75 },
   reverseChevron: { transform: [{ rotate: '180deg' }] },
   content: { gap: spacing.sm, paddingBottom: spacing.sm },
-  group: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, padding: spacing.md,
-    borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.xl },
-  stacked: { flexDirection: 'column' },
-  groupContent: { flex: 1, minWidth: 0, alignSelf: 'stretch', gap: spacing.sm },
-  providers: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm, gap: spacing.xs },
-  subtotalRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center',
-    justifyContent: 'space-between', columnGap: spacing.sm, rowGap: spacing.xs },
-  providerIdentity: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexShrink: 1, minWidth: 0 },
-  rowLabel: { flexShrink: 1, minWidth: 0 },
-  amount: { flexShrink: 1, marginLeft: 'auto', textAlign: 'right', fontVariant: ['tabular-nums'] },
+  group: { gap: spacing.sm, padding: spacing.md, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.xl },
+  groupHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
+  groupIdentity: { flex: 1, minWidth: 126, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  providers: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm, gap: spacing.sm },
+  providerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  stackedProvider: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.xs },
+  providerIdentity: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minWidth: 0 },
+  stackedIdentity: { flex: 0 },
+  label: { flex: 1, minWidth: 0 },
+  amount: { flexShrink: 0, maxWidth: '54%', marginLeft: 'auto', textAlign: 'right', fontVariant: ['tabular-nums'] },
+  headerAmountWide: { maxWidth: '100%', minWidth: '100%' },
+  providerAmountWide: { maxWidth: '100%', minWidth: '100%' },
 });

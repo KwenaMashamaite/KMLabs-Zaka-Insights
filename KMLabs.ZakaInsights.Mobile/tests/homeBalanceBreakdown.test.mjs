@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
+import { homeBalanceTone } from '../src/features/home/viewmodels/homeBalanceTones.ts';
+import { getAppColors } from '../src/theme/appTheme.ts';
 
 const source = readFileSync(new URL('../src/features/home/presentation/HomeBalanceBreakdown.tsx', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: {
@@ -18,7 +20,7 @@ const sample = { groups: [
   { kind: 'credit', total: -11, providers: [{ provider: 'Discovery', total: null, reportedCount: 0, accountCount: 1 }] },
   { kind: 'savings', total: null, providers: [] },
 ], mixedDates: true, missingCount: 1, unclassifiedCount: 1 };
-function harness({ width = 420, fontScale = 1 } = {}) {
+function harness({ width = 420, fontScale = 1, themeMode = 'dark' } = {}) {
   let expanded = false;
   const modules = {
     'react/jsx-runtime': { jsx, jsxs: jsx },
@@ -31,8 +33,9 @@ function harness({ width = 420, fontScale = 1 } = {}) {
     '../../../shared/components/bankProviderPresentation': { bankProviderPresentation: (provider) => ({ label: provider }) },
     '../../../shared/components/ControlIcon': { ControlIcon: 'ControlIcon' },
     '../../../shared/interaction/SessionActivity': { useSessionInteraction: () => () => {} },
-    '../../../theme/AppThemeProvider': { useAppTheme: () => ({ colors: testColors }) },
+    '../../../theme/AppThemeProvider': { useAppTheme: () => ({ colors: testColors, themeMode }) },
     '../../../theme/layoutTokens': { radius: {}, spacing: {}, typography: {} },
+    '../viewmodels/homeBalanceTones': { homeBalanceTone },
     '../../transactions/viewmodels/transactionFormatting': { formatMoney: (n) => `R ${n}` },
   };
   const module = { exports: {} };
@@ -82,11 +85,46 @@ test('breakdown starts collapsed, has one disclosure with a ring icon, and revea
   assert.equal(pick(render(), 'AppArtwork').length, 0);
 });
 
-test('narrow layout uses smaller artwork and empty groups do not invent totals', () => {
+test('narrow layout keeps small header artwork and empty groups do not invent totals', () => {
   const render = harness({ width: 340, fontScale: 1.6 });
   pick(render(), 'Pressable')[0].props.onPress();
-  assert.deepEqual(pick(render(), 'AppArtwork').map((node) => node.props.size), [48, 48, 48]);
+  assert.deepEqual(pick(render(), 'AppArtwork').map((node) => node.props.size), [32, 32, 32]);
   const empty = render({ groups: [], missingCount: 0, unclassifiedCount: 0, mixedDates: false });
   assert.ok(strings(empty).includes('No accounts can be grouped yet.'));
   assert.equal(pick(empty, 'AppArtwork').length, 0);
+});
+
+
+test('category artwork sits inside the header while full-width bank rows keep their amounts intact', () => {
+  const render = harness();
+  pick(render(), 'Pressable')[0].props.onPress();
+  const tree = render();
+  const credit = pick(tree, 'View').find((n) => Array.isArray(n.props.style) &&
+    n.props.style.some((s) => s?.backgroundColor === homeBalanceTone('dark', 'credit').surface));
+  const [header, providers] = credit.props.children;
+  assert.equal(pick(header, 'AppArtwork')[0].props.name, 'creditCard');
+  assert.equal(pick(providers, 'AppArtwork').length, 0);
+  assert.equal(pick(providers, 'BankProviderIcon')[0].props.provider, 'Discovery');
+  const amount = pick(providers, 'Text').find(({ props }) => props.children === 'Unavailable').props;
+  assert.equal(amount.numberOfLines, 1);
+  assert.equal(amount.adjustsFontSizeToFit, true);
+  assert.equal(amount.style[1].textAlign, 'right');
+});
+
+const luminance = (hex) => hex.slice(1).match(/../g).map((x) => parseInt(x, 16) / 255)
+  .map((n) => n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4)
+  .reduce((total, ch, i) => total + ch * [.2126, .7152, .0722][i], 0);
+const contrast = (a, b) => (Math.max(luminance(a), luminance(b)) + .05) / (Math.min(luminance(a), luminance(b)) + .05);
+
+test('distinct muted card tints keep text, subtotals and captions readable in both themes', () => {
+  for (const mode of ['dark', 'light']) {
+    const colors = getAppColors(mode);
+    const tints = ['transactional', 'credit', 'savings'].map((kind) => homeBalanceTone(mode, kind));
+    assert.equal(new Set(tints.map(({ surface }) => surface)).size, 3);
+    for (const tint of tints) {
+      assert.ok(contrast(tint.foreground, tint.surface) >= 4.5);
+      assert.ok(contrast(colors.text, tint.surface) >= 4.5);
+      assert.ok(contrast(colors.muted, tint.surface) >= 4.5);
+    }
+  }
 });
