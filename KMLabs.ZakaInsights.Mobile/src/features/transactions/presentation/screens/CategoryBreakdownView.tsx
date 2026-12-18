@@ -38,7 +38,7 @@ export function CategoryBreakdownView({ client, navigation, category, month, rou
   const { colors } = useAppTheme();
   const viewModel = useCategoryBreakdownViewModel(client, category, month);
   const { state, transactions, summaries, mode, items, chart, reload, updateTransaction } = viewModel;
-  const sheet = useTransactionActionSheet();
+  const sheet = useTransactionActionSheet(transactions);
   const { finishAction } = sheet;
   const handleChange = useCallback((transaction: TransactionRecord, kind: TransactionChangeKind) => {
     finishAction();

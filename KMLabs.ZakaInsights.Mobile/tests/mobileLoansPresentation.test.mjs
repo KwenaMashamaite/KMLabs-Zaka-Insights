@@ -35,6 +35,7 @@ function setup(name, theme, data, initial) {
   new Function('require', 'module', 'exports', code)((path) => {
     if (modules[path]) return modules[path];
     const key = path.split('/').at(-1);
+    if (key === 'useWorkspacePosition') return { useWorkspacePosition: (_, initial) => modules.react.useState(initial) };
     if (key === 'AppThemeProvider') return { useAppTheme: () => ({ colors, themeMode: theme }) };
     if (key === 'layoutTokens') return { typography: { caption: {}, body: {}, compactLabel: {}, contentHeading: {} },
       spacing: { xs: 4, sm: 8, md: 12 }, radius: { sm: 10 } };

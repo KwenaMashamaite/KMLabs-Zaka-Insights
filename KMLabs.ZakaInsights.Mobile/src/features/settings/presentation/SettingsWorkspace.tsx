@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { BackLink, SegmentedControl, SettingRow, SettingsLayout, SettingsNotice } from 'kmlabs.components.reactnative';
 import { AppArtwork } from '../../../shared/components/AppArtwork';
@@ -39,10 +40,10 @@ const themeChoices: { value: ThemePreference; label: string }[] = [
 ];
 
 export function SettingsWorkspace({ client, chatClient, passwordClient, tokenClient, initialSelection }: Props) {
-  const [selection, select] = useState<SettingsSelection>(initialSelection ?? { panel: 'general', child: 'appearance' });
+  const [selection, select] = useWorkspacePosition<SettingsSelection>('settingsSelection', initialSelection ?? { panel: 'general', child: 'appearance' });
   const [blocked, setBlocked] = useState(false);
-  const [query, setQuery] = useState('');
-  const [backTrail, setBackTrail] = useState<SettingsReturnPoint[]>([]);
+  const [query, setQuery] = useWorkspacePosition('settingsSearch', '');
+  const [backTrail, setBackTrail] = useWorkspacePosition<SettingsReturnPoint[]>('settingsBack', []);
   const openChild = (next: SettingsSelection) => {
     if (blocked) return;
     setBackTrail((previous) => [...previous, { selection, query }]);

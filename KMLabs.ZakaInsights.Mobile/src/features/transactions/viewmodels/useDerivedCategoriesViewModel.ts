@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { useCallback, useMemo, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { ITransactionsApiClient } from '../services/ITransactionsApiClient';
@@ -6,7 +7,7 @@ import { loadDerivedCategoryPeriod, summarizeDerivedCategories } from './derived
 type CategoryPeriod = Awaited<ReturnType<typeof loadDerivedCategoryPeriod>>;
 
 export function useDerivedCategoriesViewModel(client: ITransactionsApiClient) {
-  const [selectedMonth, selectMonth] = useState<string>();
+  const [selectedMonth, selectMonth] = useWorkspacePosition<string | undefined>('categoryMonth', undefined);
   const [knownMonths, setKnownMonths] = useState<string[]>([]);
   const load = useCallback(async (signal: AbortSignal, previous: CategoryPeriod | undefined) => {
     const result = await loadDerivedCategoryPeriod(client, selectedMonth, previous?.month, signal);

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useWorkspacePosition } from '../../../../application/navigation/useWorkspacePosition';
 import { StyleSheet, Text, View } from 'react-native';
 import { Panel } from '../../../../shared/components/Panel';
 import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
@@ -17,7 +17,7 @@ const sides: { value: BudgetHealthSide; label: string }[] = [
 
 export function BudgetHealthView({ items }: { items: BudgetItem[] }) {
   const { colors } = useAppTheme();
-  const [selection, select] = useState<BudgetHealthSide>();
+  const [selection, select] = useWorkspacePosition<BudgetHealthSide | undefined>('healthImpact', undefined);
   const health = budgetPeriodHealth(items);
   const side = selection ?? (health.overspend > 0 || health.underspend === 0 ? 'over' : 'under');
   const rows = health.impact[side];

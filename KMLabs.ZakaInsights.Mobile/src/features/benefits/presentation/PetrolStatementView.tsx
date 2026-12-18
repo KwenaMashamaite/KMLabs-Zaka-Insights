@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { toAppError } from '../../../shared/errors/errors';
 import type { AppError } from '../../../shared/errors/AppError';
@@ -53,14 +54,14 @@ const money = (value: number | null | undefined) => typeof value === 'number' &&
 
 export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolStatementViewProps) {
   const { colors } = useAppTheme();
-  const [tab, setTab] = useState<'transactions' | 'usage' | 'statements' | 'vehicle'>('transactions');
+  const [tab, setTab] = useWorkspacePosition<'transactions' | 'usage' | 'statements' | 'vehicle'>('petrolPanel', 'transactions');
   const [limitDraft, setLimitDraft] = useState<string>();
   const [limitBusy, setLimitBusy] = useState(false);
   const [limitFailed, setLimitFailed] = useState<AppError>();
   const [limitSaved, setLimitSaved] = useState(false);
   const limitFlight = useRef(false);
   usePreventRemove(limitBusy, () => {});
-  const [sort, setSort] = useState<PetrolSort>('recent');
+  const [sort, setSort] = useWorkspacePosition<PetrolSort>('petrolSort', 'recent');
   const [draftSort, setDraftSort] = useState<PetrolSort>();
   const [selectedId, setSelectedId] = useState<number>();
   const load = useCallback(async (signal: AbortSignal) => {

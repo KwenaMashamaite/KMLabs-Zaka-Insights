@@ -1,7 +1,8 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
 import { pageTransitionOptions } from '../../../shared/motion/pageTransitionOptions';
 import { createNativeStackNavigator, type NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
 import type { AuthSession } from '../../auth/models/AuthSession';
@@ -31,8 +32,8 @@ function SavingsWorkspace({ client, accounts, navigation, onOpenUploads }: {
   navigation: NativeStackNavigationProp<SavingsStackParamList, 'Current'>;
   onOpenUploads: () => void;
 }) {
-  const [panel, setPanel] = useState<SavingsPanel>('overview');
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [panel, setPanel] = useWorkspacePosition<SavingsPanel>('savingsPanel', 'overview');
+  const [selectedKey, setSelectedKey] = useWorkspacePosition<string | null>('savingsAccount', null);
   const scope = selectedKey !== null && accounts.data && !accounts.data.some((account) => savingsAccountKey(account) === selectedKey)
     ? null : selectedKey;
   useEffect(() => { if (scope !== selectedKey) setSelectedKey(scope); }, [scope, selectedKey]);

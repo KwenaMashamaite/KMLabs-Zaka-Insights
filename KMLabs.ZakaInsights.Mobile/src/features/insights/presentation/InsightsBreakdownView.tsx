@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { SelectablePanel } from '../../../shared/components/SelectablePanel';
 import { SelectField } from '../../../shared/components/SelectField';
@@ -34,7 +35,7 @@ export function InsightsBreakdownView({ client, selected, filter, onBack, onFilt
   const { colors } = useAppTheme();
   const [aggregateLabel, setAggregateLabel] = useState<string>();
   const [showSummaryPicker, setShowSummaryPicker] = useState(false);
-  const [mode, setMode] = useState<ViewMode>('bars');
+  const [mode, setMode] = useWorkspacePosition<ViewMode>('insightsChart', 'bars');
   const load = useCallback((signal: AbortSignal) => loadTransactionLedger(client, selected ? { ...filter, category: selected } : filter,
     filter, signal, undefined), [client, filter, selected]);
   const state = useLoadBoundary('insights-breakdown:' + JSON.stringify([filter, selected]), load);

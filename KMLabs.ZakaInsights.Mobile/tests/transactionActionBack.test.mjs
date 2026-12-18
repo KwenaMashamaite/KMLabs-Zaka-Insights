@@ -14,7 +14,7 @@ const router = StackRouter({ initialRouteName: 'Ledger' });
 const options = { routeNames: names, routeParamList: {}, routeGetIdList: {} };
 const row = { id: 19, provider: 'Capitec' };
 
-function harness(origin) {
+function harness(origin, resumeMenu = false) {
   let nav = router.getInitialState(options);
   if (origin !== 'Ledger') nav = router.getStateForAction(nav, CommonActions.navigate(origin), options);
   const active = () => nav.routes[nav.index].name;
@@ -25,6 +25,9 @@ function harness(origin) {
   let wasFocused = false;
   const module = { exports: {} };
   const modules = {
+    '../../../application/navigation/useWorkspacePosition': {
+      useWorkspacePosition: (_, initial) => modules.react.useState(resumeMenu ? String(row.id) : initial),
+    },
     react: {
       useState(initial) {
         const index = stateIndex++;
@@ -53,7 +56,7 @@ function harness(origin) {
   return {
     render() {
       stateIndex = refIndex = 0;
-      const read = () => { stateIndex = refIndex = 0; return module.exports.useTransactionActionSheet(); };
+      const read = () => { stateIndex = refIndex = 0; return module.exports.useTransactionActionSheet(resumeMenu ? [row] : []); };
       read();
       return read();
     },
@@ -106,4 +109,12 @@ test('the same mounted sheet handles the return and existing save notifications 
   assert.match(menu, /const \[selected, setSelected\] = useState\(transaction\)/);
   assert.match(menu, /if \(!visible\) return null/);
   assert.match(menu, /onNavigate\(destination\.route, destination\.transaction/);
+});
+
+
+test('after a remount the saved menu resolves its row from the reloaded ledger', () => {
+  const resumed = harness('Ledger', true);
+  assert.deepEqual(resumed.render().transaction, row);
+  resumed.render().close(false);
+  assert.equal(resumed.render().transaction, null);
 });

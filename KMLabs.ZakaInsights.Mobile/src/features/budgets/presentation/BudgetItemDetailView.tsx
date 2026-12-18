@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { ChartProgress } from '../../../shared/charts/ChartTrack';
 import { useRecordBack } from '../../../application/navigation/useRecordBack';
 import type { RecordReturnTab } from '../../../application/navigation/workspaceBack';
@@ -51,11 +52,11 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation, r
   const [actionsVisible, setActionsVisible] = useState(false);
   const [deleteVisible, setDeleteVisible] = useState(false);
   const [removed, setRemoved] = useState(false);
-  const [panel, setPanel] = useState<BudgetItemPanel>('overview');
+  const [panel, setPanel] = useWorkspacePosition<BudgetItemPanel>('itemPanel', 'overview');
   const model = useBudgetItemDetailsViewModel(client, budget, budgetItem, panel === 'overview');
-  const [historyMode, setHistoryMode] = useState<BudgetHistoryMode>('periods');
-  const [dailyMode, setDailyMode] = useState<DailySpendMode>('bars');
-  const [breakdownMode, setBreakdownMode] = useState<BudgetChartType>('bar');
+  const [historyMode, setHistoryMode] = useWorkspacePosition<BudgetHistoryMode>('itemHistory', 'periods');
+  const [dailyMode, setDailyMode] = useWorkspacePosition<DailySpendMode>('dailyChart', 'bars');
+  const [breakdownMode, setBreakdownMode] = useWorkspacePosition<BudgetChartType>('itemChart', 'bar');
   const item = model.data?.item ?? budgetItem;
   const period = model.data?.budget ?? budget;
   const { isDeleting } = model;

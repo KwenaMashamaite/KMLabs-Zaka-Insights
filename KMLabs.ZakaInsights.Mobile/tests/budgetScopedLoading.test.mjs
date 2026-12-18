@@ -21,7 +21,7 @@ const monthInputDate = (date) => monthKey(date) + '-01';
 const budget = (id, month) => ({ id, month, periodStartDate: month, periodEndDate: month, isFinalized: false });
 const item = (id, scope) => ({ id, budgetId: scope.id, budgetMonth: scope.month, name: 'Rent' });
 
-function harness() {
+function harness(workspace = new Map()) {
   const slots = [];
   let cursor = 0;
   const operations = new Map();
@@ -46,6 +46,12 @@ function harness() {
     render(fn) { cursor = 0; return fn(); },
     operations,
     imports: {
+      useWorkspacePosition: {
+        useWorkspacePosition(field, initial) {
+          const [value, set] = react.useState(workspace.has(field) ? workspace.get(field) : initial);
+          return [value, (next) => { workspace.set(field, next); set(next); }];
+        },
+      },
       react, native: { useFocusEffect() {} }, errors: {},
       budgetFormatting: { monthKey, monthInputDate },
       budgetPeriodRules: { canonicalBudgetMonth: monthInputDate },
@@ -108,4 +114,32 @@ test('item summary verifies one period and item without fetching lists or transa
   await tx.loadFresh();
   assert.deepEqual(await tx.operation(new AbortController().signal, tx.data), []);
   assert.deepEqual(calls, [['period', 41, scope.month], ['item', 71, 41, scope.month], ['transactions', 71]]);
+});
+
+test('a Budget workspace remount loads the same selected period and shows the same panel', async () => {
+  const original = new Map();
+  const first = budget(41, '2026-07-01');
+  const other = budget(42, '2026-08-01');
+  const calls = [];
+  const client = {
+    async getBudgetPeriods() { calls.push('catalog'); return [first, other]; },
+    async getBudgetPeriod(id, month) { calls.push(['period', id, month]); return id === first.id ? first : other; },
+    async getBudgetItems(id, month) { calls.push(['items', id, month]); return []; },
+  };
+  const open = (checkpoint) => {
+    const h = harness(checkpoint);
+    const { useBudgetsOverviewViewModel } = load('viewmodels/useBudgetsOverviewViewModel.ts', h.imports);
+    return () => h.render(() => useBudgetsOverviewViewModel(client, '41:2026-07'));
+  };
+  const initial = open(original);
+  await initial().state.loadFresh();
+  await initial().selectBudget('42:2026-08');
+  initial().setWorkspaceView('health');
+  calls.length = 0;
+  const resumed = open(new Map(original));
+  const restored = resumed();
+  assert.equal(restored.workspaceView, 'health');
+  await restored.state.loadFresh();
+  assert.equal(resumed().selectedBudget.id, 42);
+  assert.deepEqual(calls, ['catalog', ['period', 42, other.month], ['items', 42, other.month]]);
 });

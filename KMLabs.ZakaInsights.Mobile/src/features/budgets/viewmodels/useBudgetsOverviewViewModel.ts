@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { errorMessageOf } from '../../../shared/errors/errors';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
@@ -16,8 +17,9 @@ export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudg
     previousRevision.current = savedPeriodRevision;
     periodCatalog.current = { client };
   }
-  const requestedKey = useRef(linkedBudgetKey ?? savedBudgetKey ?? '');
-  const exactLink = useRef(linkedBudgetKey);
+  const [resumedPeriodKey, rememberPeriod] = useWorkspacePosition<string | undefined>('budgetPeriod', undefined);
+  const requestedKey = useRef(resumedPeriodKey ?? linkedBudgetKey ?? savedBudgetKey ?? '');
+  const exactLink = useRef(resumedPeriodKey ? undefined : linkedBudgetKey);
   const linkIdentity = linkedBudgetKey ? `${linkedBudgetKey}:${linkedBudgetRequestId ?? ''}` : undefined;
   const previousLink = useRef(linkIdentity);
   if (previousLink.current !== linkIdentity) {
@@ -36,8 +38,8 @@ export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudg
     }
   }
   const finalizing = useRef(false);
-  const [workspaceView, setWorkspaceView] = useState<BudgetWorkspaceView>('budgets');
-  const [search, setSearch] = useState('');
+  const [workspaceView, setWorkspaceView] = useWorkspacePosition<BudgetWorkspaceView>('budgetPanel', 'budgets');
+  const [search, setSearch] = useWorkspacePosition('budgetSearch', '');
   const [isFinalizing, setIsFinalizing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -58,19 +60,25 @@ export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudg
     const budget = await client.getBudgetPeriod(selected.id, month, signal);
     if (!budget || getBudgetKey(budget) !== getBudgetKey(selected)) throw new Error('This exact budget period is no longer available.');
     const items = await client.getBudgetItems(selected.id, month, signal);
-    if (!signal.aborted) requestedKey.current = getBudgetKey(budget);
+    if (!signal.aborted) {
+      requestedKey.current = getBudgetKey(budget);
+      rememberPeriod(requestedKey.current);
+    }
     return { budgets, budget, items: items
       .filter(item => item.budgetId === selected.id && monthKey(item.budgetMonth ?? '') === monthKey(month))
       .sort((a, b) => a.name.localeCompare(b.name)) };
-  }, [client]);
+  }, [client, rememberPeriod]);
 
   const state = useLoadBoundary(`budget-workspace:${linkIdentity ?? ''}`, load);
+  const previousWorkspaceLink = useRef(linkIdentity);
   useEffect(() => {
-    if (linkIdentity) {
+    const changed = previousWorkspaceLink.current !== linkIdentity;
+    previousWorkspaceLink.current = linkIdentity;
+    if (linkIdentity && changed) {
       setWorkspaceView('budgets');
       setSearch('');
     }
-  }, [linkIdentity]);
+  }, [linkIdentity, setSearch, setWorkspaceView]);
   const selectedBudget = state.data?.budget ?? null;
   const selectedKey = selectedBudget ? getBudgetKey(selectedBudget) : undefined;
   useEffect(() => {
@@ -88,6 +96,7 @@ export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudg
     if (key === requestedKey.current) return;
     exactLink.current = key;
     requestedKey.current = key;
+    rememberPeriod(key);
     setActionError(null);
     await state.loadFresh();
   }

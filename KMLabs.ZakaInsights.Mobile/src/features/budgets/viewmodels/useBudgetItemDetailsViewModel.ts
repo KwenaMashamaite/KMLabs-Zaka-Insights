@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { useFocusEffect } from '@react-navigation/native';
 import { errorMessageOf } from '../../../shared/errors/errors';
 import { useCallback, useMemo, useRef, useState } from 'react';
@@ -12,9 +13,9 @@ import { canonicalBudgetMonth } from './budgetPeriodRules';
 import { summarizeBudgetTransactions } from './budgetDetailSeries';
 
 export function useBudgetItemDetailsViewModel(client: IBudgetsApiClient, scope: Budget, original: BudgetItem, overviewActive: boolean) {
-  const [detailView, setDetailView] = useState<BudgetDetailView>('transactions');
+  const [detailView, setDetailView] = useWorkspacePosition<BudgetDetailView>('itemSubtab', 'transactions');
   const [transactionRevision, setTransactionRevision] = useState(0);
-  const [group, setGroup] = useState<string | undefined>();
+  const [group, setGroup] = useWorkspacePosition<string | undefined>('spendGroup', undefined);
   const [isDeleting, setIsDeleting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const deleting = useRef(false);
