@@ -15,6 +15,8 @@ const native = {
   Text: ({ children, accessibilityLabel }) => React.createElement('span', { 'aria-label': accessibilityLabel }, children),
   View: ({ children, accessibilityLabel, accessibilityRole, accessibilityValue }) => React.createElement('div',
     { 'aria-label': accessibilityLabel, role: accessibilityRole, 'aria-valuetext': accessibilityValue?.text }, children),
+  Pressable: ({ children, accessibilityLabel, accessibilityRole, accessibilityState }) => React.createElement('button',
+    { 'aria-label': accessibilityLabel, role: accessibilityRole, 'aria-checked': accessibilityState?.checked }, children),
   ScrollView: ({ children }) => React.createElement('div', null, children),
   StyleSheet: { create: (styles) => styles, hairlineWidth: 1 },
   useWindowDimensions: () => ({ width: 320, fontScale: 2 }),
@@ -22,7 +24,10 @@ const native = {
 const svg = (name) => ({ children, height, width, fill, strokeDasharray }) => React.createElement(name,
   { width, height, fill, strokeDasharray: Array.isArray(strokeDasharray) ? strokeDasharray.join(' ') : strokeDasharray }, children);
 const mocks = {
-  AppThemeProvider: ({ theme }) => ({ useAppTheme: () => ({ colors: load(resolve(src, "theme/appTheme.ts")).getAppColors(theme) }) }),
+  AppThemeProvider: ({ theme }) => ({ useAppTheme: () => ({ colors: load(resolve(src, "theme/appTheme.ts")).getAppColors(theme), themeMode: theme }) }),
+  BottomSheet: () => ({ BottomSheet: ({ children, title }) => React.createElement('section', { 'aria-label': title }, children) }),
+  BudgetItemIcon: () => ({ BudgetItemIcon: ({ icon }) => React.createElement('i', { 'data-artwork': icon }) }),
+  AppArtwork: () => ({ AppArtwork: ({ name }) => React.createElement('i', { 'data-artwork': name }) }),
   Buttons: () => ({ ActionButton: ({ label }) => React.createElement('button', null, label) }),
   ActionButton: () => ({ ActionButton: ({ label }) => React.createElement('button', null, label) }),
   Panel: () => ({ Panel: native.View }),
@@ -39,10 +44,10 @@ function load(path, theme = 'dark', cache = new Map()) {
   const contextualRequire = (name) => {
     if (name === 'react-native') return native;
     if (name === 'react-native-svg') return { __esModule: true, default: svg('svg'), Circle: svg('circle'), G: svg('g'), Line: svg('line'),
-      Rect: svg('rect'), Text: svg('text') };
+      Rect: svg('rect'), Text: svg('text'), Path: svg('path') };
     if (name === 'kmlabs.components.reactnative') {
       const files = ['CartesianChart', 'ChartLegend', 'ChartTrack', 'CompositionRing'];
-      return Object.assign({}, ...files.map((file) => load(resolve(library, 'shared/charts', file + '.js'), theme, cache)));
+      return Object.assign({ SelectionMark: () => null }, ...files.map((file) => load(resolve(library, 'shared/charts', file + '.js'), theme, cache)));
     }
     if (!name.startsWith('.')) return requirePackage(name);
     const lastPart = name.split('/').at(-1);
@@ -100,5 +105,36 @@ for (const theme of ['light', 'dark']) {
     assert.match(html, /role="progressbar"/);
     assert.match(html, /aria-valuetext="115.4%"/);
     assert.match(html, /Savings progress · 115.4%/);
+  });
+}
+
+for (const theme of ['light', 'dark']) {
+  test(`${theme}: Budget Breakdown renders all six charts and the exclusive radio choices`, () => {
+    const { BudgetBreakdownView } = load(resolve(src, 'features/budgets/presentation/components/BudgetBreakdownView.tsx'), theme);
+    const props = { budget: { amount: 1600, availableAmount: 100 }, items: [
+      { id: 1, name: 'Rent', icon: 'rent', amount: 1200, spentAmount: 1250 },
+      { id: 2, name: 'Groceries', icon: 'groceries', amount: 300, spentAmount: 0 },
+    ], onModeChange() {}, onChartTypeChange() {}, onShowItems() {} };
+    for (const mode of ['actual', 'budgeted', 'expectations']) {
+      for (const chartType of ['bar', 'pie']) {
+        const html = show(BudgetBreakdownView, { ...props, mode, chartType });
+        assert.equal((html.match(/role="radio"/g) ?? []).length, 5);
+        assert.equal((html.match(/aria-checked="true"/g) ?? []).length, 2);
+        assert.doesNotMatch(html, /role="checkbox"/);
+        assert.match(html, /See what you spent by category/);
+        assert.match(html, /Rent/);
+        assert.equal(/<circle/.test(html), chartType === 'pie');
+        if (mode === 'actual') assert.match(html, /Total spent/);
+        if (mode === 'budgeted') assert.match(html, /Total budgeted/);
+        if (mode === 'expectations') {
+          assert.match(html, /Groceries/);
+          assert.match(html, /Target/);
+          if (chartType === 'bar') assert.match(html, /R50[,.]00 over/);
+          else assert.match(html, /aria-label="Actual, R/);
+        }
+        if (chartType === 'pie' && mode !== 'expectations') assert.match(html, /Share/);
+      }
+    }
+    assert.match(show(BudgetBreakdownView, { ...props, items: [], mode: 'actual', chartType: 'pie' }), /No spending to show/);
   });
 }
