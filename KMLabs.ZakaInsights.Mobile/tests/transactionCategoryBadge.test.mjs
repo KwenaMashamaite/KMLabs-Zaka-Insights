@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import test from 'node:test';
+import ts from 'typescript';
+import { getAppColors } from '../src/theme/appTheme.ts';
+
+const file = (path) => new URL('../src/' + path, import.meta.url);
+const jsx = (type, props) => ({ type, props });
+const compile = (url, resolve) => {
+  const output = {};
+  const { outputText } = ts.transpileModule(readFileSync(url, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+  });
+  new Function('require', 'exports', outputText)(resolve, output);
+  return output;
+};
+
+const catalog = file('features/budgets/viewmodels/budgetIconCatalog.ts');
+const { findBudgetIcon } = compile(catalog, (path) => {
+  assert.ok(existsSync(new URL(path, catalog)), path);
+  return path.split('/').at(-1);
+});
+
+for (const mode of ['light', 'dark']) {
+  test(mode + ' category badge uses bundled category art or the generic tag without changing the label', () => {
+    const colors = getAppColors(mode);
+    const { TransactionCategoryBadge: render } = compile(file('features/transactions/presentation/components/TransactionCategoryBadge.tsx'), (path) => {
+      const modules = {
+        'react/jsx-runtime': { jsx, jsxs: jsx },
+        'react-native': { StyleSheet: { create: (styles) => styles }, View: 'View', Text: 'Text', Image: 'Image' },
+        AppArtwork: { AppArtwork: 'AppArtwork' },
+        AppThemeProvider: { useAppTheme: () => ({ colors }) },
+        layoutTokens: { radius: {}, spacing: {}, typography: {} },
+        budgetIconCatalog: { findBudgetIcon },
+      };
+      return modules[path] ?? modules[path.split('/').at(-1)];
+    });
+    for (const [label, expected] of [
+      ['Fees', 'bank-fees.webp'], ['Home Support', 'home.webp'], ['Cellphone', 'phone.webp'],
+      ['E‑hailing', 'ride-hailing.webp'], ['Public Transport', 'public-transport.webp'],
+      ['Takeaways', 'takeaways.webp'], ['Transfer', 'transfer'], ['Debit Order', 'receipt'],
+      ['My custom category', 'category'], ['Uncategorised', 'category'], ['', 'category'],
+    ]) {
+      const badge = render({ category: label });
+      const [icon, text] = badge.props.children;
+      assert.equal(icon.props.source ?? icon.props.name, expected);
+      assert.equal(text.props.children, label || 'Uncategorised');
+      assert.equal(badge.props.style[1].backgroundColor, colors.informationSurface);
+      assert.equal(text.props.style[1].color, colors.informationText);
+    }
+  });
+}

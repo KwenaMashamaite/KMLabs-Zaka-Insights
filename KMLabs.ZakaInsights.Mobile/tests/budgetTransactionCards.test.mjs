@@ -55,7 +55,9 @@ test('Budget uses the same rendered content and provider badge as Transactions b
   });
   const [panel] = find(budget, 'Panel');
   const [target] = find(main, 'Pressable');
-  assert.deepEqual(panel.children.props.children, target.children);
+  assert.deepEqual(find(panel.children, 'Text'), find(target.children, 'Text'));
+  assert.deepEqual(find(panel.children, 'TransactionCategoryBadge'), find(target.children, 'TransactionCategoryBadge'));
+  assert.deepEqual(find(target.children, 'ControlIcon').map(({ name }) => name), ['chevron-right']);
   assert.equal(find(budget, 'BankProviderIcon')[0].provider, 'Capitec');
   assert.equal(find(budget, 'Pressable').length, 0);
   assert.equal(find(budget, 'ControlIcon').length, 0);
@@ -64,7 +66,9 @@ test('Budget uses the same rendered content and provider badge as Transactions b
   assert.equal(target.accessibilityRole, 'button');
   target.onPress();
   assert.equal(opens, 1);
-  assert.ok(find(budget, 'Text').some(({ children }) => children === 'Food · Capitec Bank · •••• 6789'));
+  assert.ok(find(budget, 'Text').some(({ children }) => children === 'Capitec Bank · •••• 6789'));
+  assert.equal(find(budget, 'TransactionCategoryBadge')[0].category, 'Food');
+  assert.ok(!JSON.stringify(budget).includes(transaction.description));
   assert.ok(!JSON.stringify(budget).includes(transaction.accountNumber));
 });
 
@@ -81,8 +85,9 @@ test('Budget retains incoming/outgoing signs, theme colours and fallback metadat
   assert.equal(outAmount.style[1].color, colors.error);
   assert.equal(inAmount.style[1].color, colors.positive);
   assert.deepEqual(find(incoming.children, 'Text').map(({ children }) => children), [
-    'Transaction', ['+', formatMoney(35)], 'Uncategorised · Discovery Bank',
+    'Discovery Bank', ['+', formatMoney(35)], 'Transaction',
   ]);
+  assert.equal(find(incoming.children, 'TransactionCategoryBadge')[0].category, 'Uncategorised');
   assert.equal(find(BudgetTransactionList({ transactions: [] }), 'FeedbackNotice')[0].title, 'No matching transactions');
 });
 
