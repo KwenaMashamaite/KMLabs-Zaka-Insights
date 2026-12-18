@@ -23,7 +23,7 @@ function render(accounts, width = 410, fontScale = 1) {
     '../../../shared/components/ControlIcon': { ControlIcon: 'ControlIcon' },
     '../../../shared/components/Panel': { Panel: 'Panel' },
     '../../../theme/AppThemeProvider': { useAppTheme: () => ({ colors: { text: 'text', muted: 'muted' } }) },
-    '../../../theme/layoutTokens': { radius: {}, spacing: { screen: 16 }, typography: {} },
+    '../../../theme/layoutTokens': { radius: {}, spacing: { screen: 16 }, typography: { contentHeading: { fontSize: 17 } } },
     '../../accounts/viewmodels/accountPortfolio': { maskedPortfolioNumber: (value) => '•••• ' + value.slice(-4) },
     '../../transactions/viewmodels/transactionFormatting': { formatMoney: (n) => 'R ' + n },
     './homeEmptyPanels': { homeEmptyPanels: { balance: { title: 'No balance yet', description: 'Import a statement.' } } },
@@ -65,7 +65,7 @@ test('hero shows the account first and leaves the shared pager instructions and 
   assert.match(copy(first), /Transaction Account .*Capitec Bank.*•••• 5678 Latest reported balance R 423.19 Statement: /);
   assert.equal(pick(first, 'ProviderIcon')[0].props.provider, 'Capitec');
   assert.deepEqual(pick(first, 'ControlIcon').map((x) => x.props.name), ['calendar']);
-  assert.deepEqual(pick(first, 'Artwork')[0].props, { name: 'wallet', size: 112 });
+  assert.deepEqual(pick(first, 'Artwork')[0].props, { name: 'wallet', size: 88 });
   assert.equal(pick(pager.props.renderItem(accounts[1]), 'Artwork')[0].props.name, 'creditCard');
 });
 
@@ -73,7 +73,7 @@ test('narrow or enlarged text stacks the hero without dropping balance and date 
   const row = { ...account, kind: 'savings', amount: null, date: null };
   for (const [width, scale] of [[350, 1], [410, 1.5]]) {
     const page = pick(render([row], width, scale), 'Pager')[0].props.renderItem(row);
-    assert.equal(pick(page, 'Artwork')[0].props.size, 72);
+    assert.equal(pick(page, 'Artwork')[0].props.size, 64);
     assert.equal(pick(page, 'Artwork')[0].props.name, 'savings');
     assert.match(copy(page), /Balance unavailable Statement date unavailable/);
   }
@@ -86,4 +86,23 @@ test('only a card with a disclosure removes the unused bottom inset', () => {
   assert.equal(cardStyle([account]).paddingBottom, 0);
   assert.equal(cardStyle([account]).padding, 16);
   assert.equal(cardStyle([]).paddingBottom, undefined);
+});
+
+
+test('short and long account pages reserve the same identity space and fit exact amounts on one line', () => {
+  const credit = { ...account, key: 'long', name: 'Anytime Access Emergency Savings Account', amount: -22967.64, kind: 'credit' };
+  const root = render([account, credit]);
+  const pager = pick(root, 'Pager')[0];
+  const rows = [account, credit].map((item) => pager.props.renderItem(item));
+  const height = (row) => pick(row, 'View').map((v) => v.props.style?.minHeight).find(Boolean);
+  assert.ok(height(rows[0]) > 0);
+  assert.equal(height(rows[0]), height(rows[1]));
+  assert.equal(pick(rows[0], 'Artwork')[0].props.size, pick(rows[1], 'Artwork')[0].props.size);
+  const title = pick(rows[1], 'Text').find((node) => node.props.children === credit.name).props;
+  assert.equal(title.numberOfLines, 2);
+  assert.equal(title.accessibilityLabel, credit.name);
+  const amount = pick(rows[1], 'Text').find((node) => node.props.children === 'R -22967.64').props;
+  assert.equal(amount.numberOfLines, 1);
+  assert.equal(amount.adjustsFontSizeToFit, true);
+  assert.equal(amount.accessibilityLabel, 'R -22967.64');
 });
