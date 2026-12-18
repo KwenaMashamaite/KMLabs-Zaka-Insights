@@ -110,3 +110,20 @@ test('filter changes are staged, custom date selection returns to the draft, and
   assert.equal(applied.length, 1);
   assert.deepEqual(applied[0], { ...defaultFilters, provider: 'Payroll Co', period: 'custom', from: '2026-12-01' });
 });
+
+test('increase uses the same draft filter with Reset inside the sheet and only Apply in its footer', () => {
+  const render = harness('SalaryHistoryFiltersSheet', 'dark');
+  let applied = 0;
+  const props = { mode: 'increase', filters: { ...defaultFilters, provider: 'Payroll Co' },
+    providers: ['All', 'Payroll Co'], start: '2026-01-01', end: '2027-02-28',
+    onApply: () => applied++, onClose: () => {} };
+  const sheet = find(render(props), 'BottomSheet')[0];
+  assert.equal(sheet.title, 'Salary increase filters');
+  assert.deepEqual(find(sheet.footer, 'ActionButton').filter(Boolean).map(({ label }) => label), ['Apply filters']);
+  const reset = find(sheet.children, 'ActionButton').find(({ label }) => label === 'Reset');
+  reset.onPress();
+  assert.equal(applied, 0);
+  const next = find(render(props), 'BottomSheet')[0];
+  assert.equal(find(next.children, 'SelectField').find(({ label }) => label === 'Provider').value, 'All providers');
+  assert.equal(find(next.footer, 'ActionButton')[0].disabled, false);
+});

@@ -16,6 +16,7 @@ import { salaryOverviewMetrics } from '../../viewmodels/salaryHistoryOverview';
 
 interface SalaryHistoryFiltersSheetProps {
   filters: SalaryHistoryFilters;
+  mode?: 'history' | 'increase';
   providers: string[];
   start: string;
   end: string;
@@ -34,7 +35,7 @@ const changed = (a: SalaryHistoryFilters, b: SalaryHistoryFilters) =>
   a.provider !== b.provider || a.period !== b.period || a.metric !== b.metric
   || (a.period === 'custom' && (a.from !== b.from || a.to !== b.to));
 
-export function SalaryHistoryFiltersSheet({ filters, providers, start, end, onApply, onClose }: SalaryHistoryFiltersSheetProps) {
+export function SalaryHistoryFiltersSheet({ filters, providers, start, end, onApply, onClose, mode = 'history' }: SalaryHistoryFiltersSheetProps) {
   const [draft, setDraft] = useState(filters);
   const [expanded, setExpanded] = useState<'provider' | 'period' | 'metric' | null>(null);
   const [calendar, setCalendar] = useState<'from' | 'to' | null>(null);
@@ -63,11 +64,14 @@ export function SalaryHistoryFiltersSheet({ filters, providers, start, end, onAp
     );
   }
 
+  const reset = <ActionButton label="Reset" variant="secondary" disabled={!changed(draft, defaults)}
+    onPress={() => { setDraft(defaults); setExpanded(null); }} />;
+  const increasing = mode === 'increase';
+
   return (
-    <BottomSheet visible title="Salary history filters" onClose={onClose}
+    <BottomSheet visible title={increasing ? 'Salary increase filters' : 'Salary history filters'} onClose={onClose}
       footer={<SheetActionFooter>
-        <ActionButton label="Reset" variant="secondary" disabled={!changed(draft, defaults)}
-          onPress={() => { setDraft(defaults); setExpanded(null); }} />
+        {increasing ? null : reset}
         <ActionButton label="Apply filters" disabled={!!error || !changed(draft, filters)} onPress={() => { onApply(draft); onClose(); }} />
       </SheetActionFooter>}>
       <View style={styles.stack}>
@@ -87,6 +91,7 @@ export function SalaryHistoryFiltersSheet({ filters, providers, start, end, onAp
         ) : null}
         {selector('metric', 'Metric', overviewMetricLabel(draft.metric), 'chart', metricOptions.map(({ id, label }) =>
           <SelectablePanel key={id} label={label} selected={draft.metric === id} onPress={() => choose({ metric: id })} />))}
+        {increasing ? <View style={styles.reset}>{reset}</View> : null}
       </View>
     </BottomSheet>
   );
@@ -96,4 +101,5 @@ const styles = StyleSheet.create({
   stack: { gap: spacing.sm },
   field: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   control: { flex: 1, minWidth: 0 },
+  reset: { alignSelf: 'flex-start', paddingTop: spacing.xs },
 });
