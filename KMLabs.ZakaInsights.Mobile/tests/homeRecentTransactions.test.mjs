@@ -59,7 +59,10 @@ for (const mode of ['light', 'dark']) {
     const [ledgerCard] = find(main, 'Panel');
     assert.equal(find(home, 'Panel').length, 1);
     assert.deepEqual(homeCard.style, ledgerCard.style);
-    assert.deepEqual(homeCard.children.props.children, ledgerCard.children.props.children);
+    assert.deepEqual(find(homeCard.children, 'Text'), find(ledgerCard.children, 'Text'));
+    assert.deepEqual(find(homeCard.children, 'TransactionCategoryBadge'), find(ledgerCard.children, 'TransactionCategoryBadge'));
+    assert.deepEqual(find(ledgerCard.children, 'ControlIcon').map(({ name }) => name), ['chevron-right']);
+    assert.equal(find(homeCard.children, 'ControlIcon').length, 0);
     assert.equal(find(home, 'Pressable').length, 0);
     assert.equal(find(home, 'BankProviderIcon')[0].provider, transaction.provider);
     const rows = find(homeCard.children, 'Text');

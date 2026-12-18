@@ -55,7 +55,9 @@ test('Budget uses the same rendered content and provider badge as Transactions b
   });
   const [panel] = find(budget, 'Panel');
   const [target] = find(main, 'Pressable');
-  assert.deepEqual(panel.children.props.children, target.children);
+  assert.deepEqual(find(panel.children, 'Text'), find(target.children, 'Text'));
+  assert.deepEqual(find(panel.children, 'TransactionCategoryBadge'), find(target.children, 'TransactionCategoryBadge'));
+  assert.deepEqual(find(target.children, 'ControlIcon').map(({ name }) => name), ['chevron-right']);
   assert.equal(find(budget, 'BankProviderIcon')[0].provider, 'Capitec');
   assert.equal(find(budget, 'Pressable').length, 0);
   assert.equal(find(budget, 'ControlIcon').length, 0);

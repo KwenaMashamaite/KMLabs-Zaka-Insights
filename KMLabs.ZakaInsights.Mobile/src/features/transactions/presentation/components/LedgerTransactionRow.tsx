@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 import Svg, { Path } from 'react-native-svg';
 import { BankProviderIcon } from '../../../../shared/components/BankProviderIcon';
 import { bankProviderPresentation } from '../../../../shared/components/bankProviderPresentation';
+import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { Panel } from '../../../../shared/components/Panel';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
@@ -67,7 +68,10 @@ export function LedgerTransactionCard({ description, category, provider, account
           <BankProviderIcon provider={provider} />
           <Text style={[styles.provider, { color: colors.muted }]}>{metadata}</Text>
         </View>
-        <Text style={[styles.amount, { color: transactionAmountColor(direction, colors) }]}>{sign}{formatMoney(amount)}</Text>
+        <View style={styles.trailing}>
+          <Text style={[styles.amount, { color: transactionAmountColor(direction, colors) }]}>{sign}{formatMoney(amount)}</Text>
+          {onPress ? <ControlIcon name="chevron-right" color={colors.muted} size={16} /> : null}
+        </View>
       </View>
       <View style={styles.details}>
         <Text style={[styles.title, { color: colors.text }]}>{description}</Text>
@@ -109,7 +113,8 @@ const styles = StyleSheet.create({
   provider: { ...typography.caption, flexShrink: 1 },
   details: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   title: { ...typography.contentHeading, flexBasis: 130, flexGrow: 1, flexShrink: 1, minWidth: 0 },
-  amount: { ...typography.contentHeading, fontVariant: ['tabular-nums'], marginStart: 'auto', textAlign: 'right', maxWidth: '100%' },
+  trailing: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginStart: 'auto', maxWidth: '100%' },
+  amount: { ...typography.contentHeading, fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right' },
   flags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   flag: { ...typography.compactLabel, borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 2 },
   transfer: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm },
