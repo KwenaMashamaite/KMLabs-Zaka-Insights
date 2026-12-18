@@ -81,7 +81,7 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
   }
   const transactions = sortedPetrolTransactions(statement?.transactions ?? [], sort);
   const selected = transactions.find((item) => item.id === selectedId);
-  const scope = benefitProviderName(identity.provider) + (statement ? ' · ' + benefitStatementMonth(statement.statementMonth) : '');
+  const scope = tab === 'usage' ? undefined : benefitProviderName(identity.provider) + (statement ? ' · ' + benefitStatementMonth(statement.statementMonth) : '');
 
   return (
     <Screen header={<ScreenHeader eyebrow="Benefits" title="Petrol card" description="Review fuel usage, card activity and your company limit." subtitle={tab === 'transactions' || tab === 'vehicle' ? undefined : scope} onBack={limitBusy ? undefined : onBack} />} refreshControl={limitBusy ? undefined : refreshControl}>
@@ -89,8 +89,8 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
         emptyTitle="Petrol-card statement unavailable" emptyMessage="Return to Benefits to select another imported statement." onRetry={refresh}>
         {statement && card ? <View style={styles.stack}>
           <PanelTabs<'transactions' | 'usage' | 'statements' | 'vehicle'> label="Petrol card views" value={tab} onChange={setTab}
-            options={[{ value: 'transactions', label: 'Transactions' }, { value: 'vehicle', label: 'Vehicle' }, { value: 'statements', label: 'Statements' }, { value: 'usage', label: 'Usage' }]} />
-          {tab === 'vehicle' ? <PetrolVehiclePanel statement={statement} /> : tab === 'usage' ? <PetrolUsagePanel card={card} cards={state.data?.cards ?? [card]} /> : tab === 'statements' ? <>
+            options={[{ value: 'transactions', label: 'Transactions' }, { value: 'vehicle', label: 'Vehicle' }, { value: 'usage', label: 'Usage' }, { value: 'statements', label: 'Statements' }]} />
+          {tab === 'vehicle' ? <PetrolVehiclePanel statement={statement} /> : tab === 'usage' ? <PetrolUsagePanel statement={statement} card={card} cards={state.data?.cards ?? [card]} /> : tab === 'statements' ? <>
             <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Statement history</Text>
             {[...card.statements].sort((a, b) => b.statementMonth.localeCompare(a.statementMonth)).map((item) => {
               const title = benefitStatementMonth(item.statementMonth);
