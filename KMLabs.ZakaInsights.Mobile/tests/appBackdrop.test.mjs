@@ -79,3 +79,34 @@ test('welcome artwork uses the same theme source and does not lose the bottom fa
   }
   assert.match(source('../src/features/auth/presentation/components/StartupWelcomeBackdrop.tsx'), /LinearGradient[\s\S]+stopOpacity="1"/);
 });
+
+test('Settings inherits the app-wide themed brand without replacing it with a dark-only asset', () => {
+  const root = source('../App.tsx');
+  const settings = source('../src/features/settings/presentation/SettingsWorkspace.tsx');
+  assert.match(root, /brand: MobileBrand = \{ backdrops: appBackdrop \}/);
+  assert.match(root, /<AppLayout brand=\{brand\}/);
+  assert.match(settings, /<SettingsLayout\b/);
+  assert.doesNotMatch(settings, /MobileBrandProvider|screen-backdrop-dark/);
+});
+
+test('light auth and startup use the screen backdrop without changing the dark or customised startup layouts', () => {
+  function loadLayout(name) {
+    return load('../src/features/auth/presentation/components/' + name + '.tsx', (dependency) => {
+      if (dependency === 'react-native') return { ...native, StatusBar: 'StatusBar' };
+      if (dependency === 'kmlabs.components.reactnative') return { ScreenFrame: 'ScreenFrame' };
+      if (dependency.endsWith('/ScreenBackdrop')) return { ScreenBackdrop: 'AppBackdrop' };
+      throw new Error('Unexpected dependency ' + dependency);
+    })[name];
+  }
+  const auth = loadLayout('AuthScreenLayout');
+  const startup = loadLayout('StartupLayout');
+  const options = { colors, styles: { screen: { backgroundColor: colors.background } } };
+  const light = auth({ ...options, themeMode: 'light' });
+  const dark = auth({ ...options, themeMode: 'dark' });
+  assert.equal(light.props.backdrop.type, 'AppBackdrop');
+  assert.equal(light.props.scrollProps.style.at(-1).backgroundColor, 'transparent');
+  assert.equal(dark.props.backdrop, undefined);
+  assert.equal(startup({ themeMode: 'light' }).props.backdrop.type, 'AppBackdrop');
+  assert.equal(startup({ themeMode: 'dark' }).props.backdrop, undefined);
+  assert.equal(startup({ themeMode: 'light', backdrop: 'welcome artwork' }).props.backdrop, 'welcome artwork');
+});

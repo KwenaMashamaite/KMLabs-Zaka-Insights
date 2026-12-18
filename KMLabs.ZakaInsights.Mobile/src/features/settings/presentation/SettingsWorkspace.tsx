@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { BackLink, MobileBrandProvider, SegmentedControl, SettingRow, SettingsLayout, SettingsNotice } from 'kmlabs.components.reactnative';
+import { BackLink, SegmentedControl, SettingRow, SettingsLayout, SettingsNotice } from 'kmlabs.components.reactnative';
 import { AppArtwork } from '../../../shared/components/AppArtwork';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { useFocusedBack } from '../../../shared/navigation/useFocusedBack';
@@ -34,7 +34,6 @@ type Props = {
   initialSelection?: SettingsSelection;
 };
 const noFeatures = new Set<string>();
-const settingsBrand = { backdrop: require('../../../../assets/screen-backdrop-dark.png') };
 const themeChoices: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' },
 ];
@@ -96,7 +95,7 @@ export function SettingsWorkspace({ client, chatClient, passwordClient, tokenCli
       ? () => openChild({ panel: 'reports', child: 'reportSections' }) : undefined} />;
   };
 
-  return <MobileBrandProvider brand={settingsBrand}><SettingsPanelContext.Provider value={panelContext}>
+  return <SettingsPanelContext.Provider value={panelContext}>
     <SettingsLayout tabAppearance="unfilled" screen={{ title: 'Settings', subtitle: 'Tune how ZakaInsights works for you.',
       description: 'Configure application behaviour and preferences.',
       onRefresh: query.trim() ? undefined : () => void refresh(), refreshing }}
@@ -119,7 +118,7 @@ export function SettingsWorkspace({ client, chatClient, passwordClient, tokenCli
           <SettingsNotice text="Chat history preferences are unavailable." />
         </SettingsPanelFrame> : child === 'history' ? <>{show('chatRetention')}<ChatHistoryDeletionSettings client={chatClient} /></> : show(child)}
     </SettingsLayout>
-  </SettingsPanelContext.Provider></MobileBrandProvider>;
+  </SettingsPanelContext.Provider>;
 }
 
 function AppearanceSettings() {
