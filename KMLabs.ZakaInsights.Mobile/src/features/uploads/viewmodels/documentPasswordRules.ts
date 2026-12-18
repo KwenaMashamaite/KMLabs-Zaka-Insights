@@ -2,8 +2,7 @@ import type { LoadSnapshot } from '../../../shared/feedback/LoadController';
 import type { DocumentPasswordStatus } from '../models/DocumentPasswordStatus';
 import type { UpdateDocumentPasswordRequest } from '../models/UpdateDocumentPasswordRequest';
 
-export function documentPasswordGate(state: LoadSnapshot<DocumentPasswordStatus>, retentionEnabled?: boolean) {
-  if (retentionEnabled === false) return 'ready';
+export function documentPasswordGate(state: LoadSnapshot<DocumentPasswordStatus>) {
   if (state.activity !== 'idle') return 'checking';
   if (state.failure) return 'unavailable';
   if (state.data?.isSet === true) return 'ready';

@@ -1,7 +1,8 @@
 namespace KMLabs.ZakaInsights.Application.Interfaces
 {
     /// <summary>
-    /// Imports source documents and retains a protected copy when enabled for that document type.
+    /// Imports source documents after verifying that a document password has been set.
+    /// Retains a protected copy only when enabled for that document type.
     /// </summary>
     public interface IDocumentRetentionService
     {

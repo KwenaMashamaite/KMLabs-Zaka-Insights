@@ -76,6 +76,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             string? contentType,
             CancellationToken ct = default)
         {
+            await EnsureDocumentPasswordIsSetAsync(ct);
+
             if (!await _featureAvailability.IsEnabledAsync(FeatureNames.PersistBankStatementDocuments, ct))
             {
                 await using var processingContent = await CopyToMemoryStreamAsync(content, ct);
@@ -83,7 +85,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return;
             }
 
-            await EnsureDocumentPasswordIsSetAsync(ct);
             var existingStatementIds = await _capitecDb.Statements
                 .Where(statement => statement.Account.UserId == _currentUser.UserId)
                 .Select(statement => statement.Id)
@@ -123,6 +124,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             string? contentType,
             CancellationToken ct = default)
         {
+            await EnsureDocumentPasswordIsSetAsync(ct);
+
             if (!await _featureAvailability.IsEnabledAsync(FeatureNames.PersistBankStatementDocuments, ct))
             {
                 await using var processingContent = await CopyToMemoryStreamAsync(content, ct);
@@ -130,7 +133,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return;
             }
 
-            await EnsureDocumentPasswordIsSetAsync(ct);
             var existingStatementIds = await _discoveryDb.Statements
                 .Where(statement => statement.Account.UserId == _currentUser.UserId)
                 .Select(statement => statement.Id)
@@ -170,6 +172,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             string? contentType,
             CancellationToken ct = default)
         {
+            await EnsureDocumentPasswordIsSetAsync(ct);
+
             if (!await _featureAvailability.IsEnabledAsync(FeatureNames.PersistTransactionImportDocuments, ct))
             {
                 await using var processingContent = await CopyToMemoryStreamAsync(content, ct);
@@ -177,7 +181,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return;
             }
 
-            await EnsureDocumentPasswordIsSetAsync(ct);
             var existingTransactionIds = await _discoveryDb.Transactions
                 .Where(transaction => transaction.Statement.Account.UserId == _currentUser.UserId)
                 .Select(transaction => transaction.Id)
@@ -222,6 +225,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             string? contentType,
             CancellationToken ct = default)
         {
+            await EnsureDocumentPasswordIsSetAsync(ct);
+
             if (!await _featureAvailability.IsEnabledAsync(FeatureNames.PersistPaySlipDocuments, ct))
             {
                 await using var processingContent = await CopyToMemoryStreamAsync(content, ct);
@@ -229,7 +234,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return;
             }
 
-            await EnsureDocumentPasswordIsSetAsync(ct);
             await using var retainedContent = await CopyToMemoryStreamAsync(content, ct);
 
             var importedPaySlipId = await _salaryService.ImportPaySlipAsync(retainedContent, provider, ct);
@@ -263,6 +267,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             string? contentType,
             CancellationToken ct = default)
         {
+            await EnsureDocumentPasswordIsSetAsync(ct);
+
             if (!await _featureAvailability.IsEnabledAsync(FeatureNames.PersistBenefitStatementDocuments, ct))
             {
                 await using var processingContent = await CopyToMemoryStreamAsync(content, ct);
@@ -270,7 +276,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return;
             }
 
-            await EnsureDocumentPasswordIsSetAsync(ct);
             await using var retainedContent = await CopyToMemoryStreamAsync(content, ct);
 
             var importResult = await _benefitsService.ImportAsync(

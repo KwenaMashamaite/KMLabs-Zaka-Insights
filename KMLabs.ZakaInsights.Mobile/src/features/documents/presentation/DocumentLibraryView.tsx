@@ -54,13 +54,13 @@ export function DocumentLibraryView({ client, passwordClient, onBack, onOpen, em
   const results = data?.kind === 'ready' ? filterDocumentLibrary(data.documents, group, query) : [];
 
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Documents" description="Open budget reports and any retained payslips or statements." onBack={onBack} />}
+    <Screen backdrop="home" header={<ScreenHeader title="Documents" description="Find saved budget reports and imported financial documents." onBack={onBack} />}
       refreshControl={refreshControl}>
       <LoadBoundary state={state} empty={false} loadingLabel="Checking document access" failureTitle="Couldn’t load documents"
         emptyTitle="No documents" emptyMessage="Available documents will appear here." onRetry={refresh}>
         <View style={styles.stack}>
           {data?.kind === 'password' ? <FeedbackNotice title="Set a document password" variant="panel" tone="info"
-            message="This separate password protects your PDFs." actionLabel="Set password" onAction={() => setSetup(true)} /> : null}
+            message="This separate password protects your stored PDFs." actionLabel="Set password" onAction={() => setSetup(true)} /> : null}
           {data?.kind === 'ready' && state.failure?.kind !== 'forbidden' && state.failure?.kind !== 'sessionExpired' ? <>
             <PanelTabs label="Document type" value={group} options={groups} onChange={setGroup} />
             {group === 'budgets' ? <BudgetReportEmailAction client={emailClient} /> : null}

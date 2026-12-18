@@ -52,9 +52,11 @@ public sealed class DocumentRetentionServiceTests
             _features);
     }
 
-    [Test]
-    public void ImportCapitecStatementAsync_WithoutPassword_ThrowsBeforeImport()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ImportCapitecStatementAsync_WithoutPassword_ThrowsBeforeImport(bool retentionEnabled)
     {
+        _features.IsEnabledAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(retentionEnabled);
         AssertPasswordRequired(
             stream => _service.ImportCapitecStatementAsync(
                 stream,
@@ -62,9 +64,11 @@ public sealed class DocumentRetentionServiceTests
                 "application/pdf"));
     }
 
-    [Test]
-    public void ImportDiscoveryStatementAsync_WithoutPassword_ThrowsBeforeImport()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ImportDiscoveryStatementAsync_WithoutPassword_ThrowsBeforeImport(bool retentionEnabled)
     {
+        _features.IsEnabledAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(retentionEnabled);
         AssertPasswordRequired(
             stream => _service.ImportDiscoveryStatementAsync(
                 stream,
@@ -72,9 +76,11 @@ public sealed class DocumentRetentionServiceTests
                 "application/pdf"));
     }
 
-    [Test]
-    public void ImportDiscoveryTransactionsAsync_WithoutPassword_ThrowsBeforeImport()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ImportDiscoveryTransactionsAsync_WithoutPassword_ThrowsBeforeImport(bool retentionEnabled)
     {
+        _features.IsEnabledAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(retentionEnabled);
         AssertPasswordRequired(
             stream => _service.ImportDiscoveryTransactionsAsync(
                 stream,
@@ -82,9 +88,11 @@ public sealed class DocumentRetentionServiceTests
                 "text/csv"));
     }
 
-    [Test]
-    public void ImportPaySlipAsync_WithoutPassword_ThrowsBeforeImport()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ImportPaySlipAsync_WithoutPassword_ThrowsBeforeImport(bool retentionEnabled)
     {
+        _features.IsEnabledAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(retentionEnabled);
         AssertPasswordRequired(
             stream => _service.ImportPaySlipAsync(
                 stream,
@@ -93,9 +101,11 @@ public sealed class DocumentRetentionServiceTests
                 "application/pdf"));
     }
 
-    [Test]
-    public void ImportBenefitAsync_WithoutPassword_ThrowsBeforeImport()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ImportBenefitAsync_WithoutPassword_ThrowsBeforeImport(bool retentionEnabled)
     {
+        _features.IsEnabledAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(retentionEnabled);
         AssertPasswordRequired(
             stream => _service.ImportBenefitAsync(
                 stream,
@@ -159,9 +169,11 @@ public sealed class DocumentRetentionServiceTests
     }
 
     [Test]
-    public async Task DisabledRetention_ImportsEverySourceWithoutConsultingPasswordOrStorage()
+    public async Task DisabledRetention_WithDocumentPassword_ImportsEverySourceWithoutStorage()
     {
         _features.IsEnabledAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(false);
+        _settings.GetDocumentPasswordStatusAsync(Arg.Any<CancellationToken>())
+            .Returns(new DocumentPasswordStatus(true));
         using var statement = new MemoryStream([1]);
         using var discoveryStatement = new MemoryStream([2]);
         using var transactions = new MemoryStream([3]);
@@ -181,16 +193,20 @@ public sealed class DocumentRetentionServiceTests
         await _benefits.Received(1).ImportAsync(Arg.Any<Stream>(), "PetrolCard", "StandardBank", Arg.Any<CancellationToken>());
         Assert.That(_documents.ReceivedCalls(), Is.Empty);
         await _benefits.DidNotReceiveWithAnyArgs().LinkDocumentAsync(default!, default!, default, default, default);
-        await _settings.DidNotReceiveWithAnyArgs().GetDocumentPasswordStatusAsync(default);
+        await _settings.Received(5).GetDocumentPasswordStatusAsync(Arg.Any<CancellationToken>());
     }
 
     [Test]
     public async Task StatementRetentionEnabled_DoesNotEnableTransactionFileRetention()
     {
         _features.IsEnabledAsync(FeatureNames.PersistTransactionImportDocuments, Arg.Any<CancellationToken>()).Returns(false);
+        _settings.GetDocumentPasswordStatusAsync(Arg.Any<CancellationToken>())
+            .Returns(new DocumentPasswordStatus(true));
         using var transactions = new MemoryStream([1]);
         await _service.ImportDiscoveryTransactionsAsync(transactions, "transactions.csv", "text/csv");
         await _discovery.Received(1).ImportTransactionsCsvAsync(Arg.Any<Stream>(), "transactions.csv", Arg.Any<CancellationToken>());
+        _settings.GetDocumentPasswordStatusAsync(Arg.Any<CancellationToken>())
+            .Returns(new DocumentPasswordStatus(false));
         AssertPasswordRequired(stream => _service.ImportDiscoveryStatementAsync(stream, "statement.pdf", "application/pdf"));
         Assert.That(_documents.ReceivedCalls(), Is.Empty);
     }

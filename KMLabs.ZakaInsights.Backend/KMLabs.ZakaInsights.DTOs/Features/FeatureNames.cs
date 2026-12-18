@@ -65,8 +65,6 @@ namespace KMLabs.ZakaInsights.DTOs.Features
 
         /// <summary>Gets all feature names that may be exposed to authenticated clients.</summary>
         public static IReadOnlyCollection<string> ClientVisible { get; } =
-            Array.AsReadOnly([AdvancedBudgetReports, OnDemandDocumentEmails,
-                PersistPaySlipDocuments, PersistBankStatementDocuments,
-                PersistTransactionImportDocuments, PersistBenefitStatementDocuments]);
+            Array.AsReadOnly([AdvancedBudgetReports, OnDemandDocumentEmails]);
     }
 }
