@@ -1,23 +1,21 @@
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ControlIcon } from '../../../shared/components/ControlIcon';
-import { Panel } from '../../../shared/components/Panel';
+import { Keyboard, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActionButton } from '../../../shared/components/ActionButton';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../shared/components/SearchField';
-import { SelectField } from '../../../shared/components/SelectField';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
-import { useAppTheme } from '../../../theme/AppThemeProvider';
-import { spacing, typography } from '../../../theme/layoutTokens';
+import { spacing } from '../../../theme/layoutTokens';
 import { ISalaryApiClient } from '../services/ISalaryApiClient';
 import type { PayslipIdentity } from '../models/PayslipIdentity';
 import { payslipRemovalKey } from '../viewmodels/payslipRemoval';
 import { allSalaryProviders, formatSalaryMonth } from '../viewmodels/salaryPayslipList';
 import { useSalaryPayslipsViewModel } from '../viewmodels/useSalaryPayslipsViewModel';
 import { SalaryStackParamList } from './SalaryNavigation';
+import { SalaryPayslipYearList } from './components/SalaryPayslipYearList';
 import { SalaryProviderSheet } from './components/SalaryProviderSheet';
 import { SalaryWorkspaceTabs } from './components/SalaryWorkspaceTabs';
 
@@ -30,12 +28,15 @@ interface SalaryPayslipsViewProps {
 }
 
 export function SalaryPayslipsView({ client, navigation, removedPayslips, lastRemovedPayslip, onDismissRemoval }: SalaryPayslipsViewProps) {
-  const { colors } = useAppTheme();
+  const { fontScale, width } = useWindowDimensions();
+  const stackToolbar = fontScale > 1.25 || width < 340;
   const model = useSalaryPayslipsViewModel(client);
   const [choosingProvider, setChoosingProvider] = useState(false);
   const refresh = () => { void model.state.refresh(); };
   const refreshControl = useLoadRefreshControl(model.state.activity, refresh);
-  const filtered = model.search.trim() !== '' || model.selectedProvider !== allSalaryProviders;
+  const searchKey = model.search.trim().toLowerCase();
+  const filtered = searchKey !== '' || model.selectedProvider !== allSalaryProviders;
+  const providerLabel = model.selectedProvider === allSalaryProviders ? 'All providers' : model.selectedProvider;
   const hasPayslips = model.state.data?.some((record) => !removedPayslips.has(payslipRemovalKey(record))) ?? false;
   const visiblePaySlips = model.filteredPaySlips.filter((record) => !removedPayslips.has(payslipRemovalKey(record)));
 
@@ -47,9 +48,17 @@ export function SalaryPayslipsView({ client, navigation, removedPayslips, lastRe
           if (value === 'history') navigation.navigate('History');
           if (value === 'benefits') navigation.navigate('Benefits');
         }} />
-        <SelectField label="Provider" value={model.selectedProvider === allSalaryProviders ? 'All providers' : model.selectedProvider}
-          onPress={() => setChoosingProvider(true)} expanded={choosingProvider} disabled={!hasPayslips && !filtered} />
-        <SearchField label="Search payslips" placeholder="Month, provider or line item" value={model.search} onChangeText={model.setSearch} />
+        <View style={[styles.toolbar, stackToolbar && styles.toolbarStack]}>
+          <View style={stackToolbar ? undefined : styles.search}>
+            <SearchField accessibilityLabel="Search payslips" placeholder="Search payslips"
+              value={model.search} onChangeText={model.setSearch} />
+          </View>
+          <View style={stackToolbar ? undefined : styles.provider}>
+            <ActionButton label={providerLabel} accessibilityLabel={`Choose provider, ${providerLabel}`}
+              variant="secondary" icon="filter" trailingIcon="chevron-down" style={styles.providerButton}
+              disabled={!hasPayslips && !filtered} onPress={() => { Keyboard.dismiss(); setChoosingProvider(true); }} />
+          </View>
+        </View>
         {lastRemovedPayslip ? <FeedbackNotice title="Payslip deleted" tone="success"
           message={lastRemovedPayslip.provider + ' · ' + formatSalaryMonth(lastRemovedPayslip.salaryMonth)}
           actionLabel="Dismiss" onAction={onDismissRemoval} /> : null}
@@ -59,27 +68,8 @@ export function SalaryPayslipsView({ client, navigation, removedPayslips, lastRe
             <FeedbackNotice title="No payslips match" message="Try a different search or provider." tone="info" variant="panel"
               actionLabel="Clear filters" onAction={() => { model.setSearch(''); model.setSelectedProvider(allSalaryProviders); }} />
           ) : (
-            <View style={styles.stack}>
-              <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Payslips</Text>
-              {visiblePaySlips.map((paySlip) => {
-                const month = formatSalaryMonth(paySlip.salaryMonth);
-                return (
-                  <Pressable key={`${paySlip.provider}:${paySlip.id}:${paySlip.salaryMonth}`} accessibilityRole="button"
-                    accessibilityLabel={`${month}, ${paySlip.provider}`}
-                    onPress={() => navigation.navigate('PayslipDetails', { paySlip })}
-                    style={({ pressed }) => pressed ? { opacity: 0.72 } : undefined}>
-                    <Panel style={styles.row}>
-                      <ControlIcon name="receipt" color={colors.muted} />
-                      <View style={styles.copy}>
-                        <Text style={[typography.contentHeading, { color: colors.text }]}>{month}</Text>
-                        <Text style={[typography.caption, { color: colors.muted }]}>{paySlip.provider}</Text>
-                      </View>
-                      <ControlIcon name="chevron-right" color={colors.muted} size={16} />
-                    </Panel>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <SalaryPayslipYearList key={JSON.stringify([model.selectedProvider, searchKey])} paySlips={visiblePaySlips}
+              filtered={filtered} onOpen={(paySlip) => navigation.navigate('PayslipDetails', { paySlip })} />
           )}
         </LoadBoundary>
       </View>
@@ -91,6 +81,9 @@ export function SalaryPayslipsView({ client, navigation, removedPayslips, lastRe
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  copy: { flexGrow: 1, flexShrink: 1, flexBasis: 120 },
+  toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: spacing.sm },
+  toolbarStack: { flexDirection: 'column' },
+  search: { flexGrow: 3, flexShrink: 1, minWidth: 140, flexBasis: 140 },
+  provider: { flexGrow: 1, flexShrink: 1, minWidth: 150, flexBasis: 150, maxWidth: 220 },
+  providerButton: { minHeight: 50, paddingHorizontal: 10, gap: spacing.xs },
 });
