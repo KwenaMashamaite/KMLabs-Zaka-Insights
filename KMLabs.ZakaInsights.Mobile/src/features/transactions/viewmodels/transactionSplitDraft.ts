@@ -65,9 +65,17 @@ export function initialSplitLines(defaults: SplitLineDefaults, parentAmount: num
 export function splitDraftChanged(lines: readonly SplitDraftLine[], baseline: readonly SplitDraftLine[]): boolean {
   return lines.length !== baseline.length || lines.some((line, index) => {
     const before = baseline[index];
-    return !before || line.key !== before.key || line.description !== before.description
-      || splitAmountCents(line.amount) !== splitAmountCents(before.amount) || line.category !== before.category;
+    return !before || line.key !== before.key || line.description.trim() !== before.description.trim()
+      || splitAmountCents(line.amount) !== splitAmountCents(before.amount) || line.category.trim() !== before.category.trim();
   });
+}
+
+export function appendSplitLine(lines: readonly SplitDraftLine[], key: string, draft: SplitChildInput): SplitDraftLine[] {
+  const valid = splitLineRequest(draft);
+  if (!valid || lines.some((line) => line.key === key)) {
+    return [...lines];
+  }
+  return [...lines, newSplitLine(key, valid, Math.round(valid.amount * 100))];
 }
 
 export function replaceSplitLine(lines: readonly SplitDraftLine[], updated: SplitDraftLine, parentAmount: number): SplitDraftLine[] {

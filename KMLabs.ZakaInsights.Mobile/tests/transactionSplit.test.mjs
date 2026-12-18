@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import ts from 'typescript';
-import { initialSplitLines, newSplitLine, removeSplitLine, replaceSplitLine, splitAmountCents, splitBalance, splitDraftChanged, splitDraftRequest, splitLineRequest } from '../src/features/transactions/viewmodels/transactionSplitDraft.ts';
+import { appendSplitLine, initialSplitLines, newSplitLine, removeSplitLine, replaceSplitLine, splitAmountCents, splitBalance, splitDraftChanged, splitDraftRequest, splitLineRequest } from '../src/features/transactions/viewmodels/transactionSplitDraft.ts';
 
 const clientSource = await readFile(new URL('../src/features/transactions/services/TransactionsApiClient.ts', import.meta.url), 'utf8');
 const clientCode = ts.transpileModule(clientSource, {
@@ -138,4 +138,21 @@ test('split reads address one transaction and category-only reads are scoped by 
     ['/api/transaction-categories/rule-options?includeDescriptions=false&provider=Bank%20A%2F1', 'GET', undefined, signal],
     ['/api/transaction-categories/rule-options?includeDescriptions=false', 'GET', undefined, signal],
   ]);
+});
+
+test('adding an incomplete split line does not mutate the parent; a valid line is staged in cents', () => {
+  const lines = initialSplitLines({ description: 'Parent', category: 'Food' }, 100);
+  assert.deepEqual(appendSplitLine(lines, 'new', { description: '', category: 'Food', amount: '1.23' }), lines);
+  const updated = appendSplitLine(lines, 'new', { description: '  Snack ', category: ' Food ', amount: '1,23' });
+  assert.equal(lines.length, 2);
+  assert.deepEqual(updated[2], { key: 'new', description: 'Snack', category: 'Food', amount: '1.23' });
+  assert.equal(splitBalance(updated, 100).remainingCents, -123);
+  assert.equal(splitDraftRequest(updated, 100), null);
+  assert.deepEqual(appendSplitLine(updated, 'new', updated[2]), updated);
+});
+
+test('formatting-only edits do not make a saved split dirty', () => {
+  const original = initialSplitLines({ description: 'Parent', category: 'Food' }, 100);
+  const edited = replaceSplitLine(original, { ...original[0], description: '  Parent  ', amount: '50,00' }, 100);
+  assert.equal(splitDraftChanged(edited, original), false);
 });
