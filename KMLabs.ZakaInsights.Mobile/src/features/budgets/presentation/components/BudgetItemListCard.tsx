@@ -20,7 +20,7 @@ export function BudgetItemListCard({ item, onPress }: { item: BudgetItem; onPres
   const percent = state?.progress == null ? null
     : (100 * item.spentAmount / item.amount).toLocaleString('en-ZA', { maximumFractionDigits: 1 }) + '%';
   const limitLabel = item.isMinimumAmount ? 'Minimum target' : 'Maximum limit';
-  const badges = [item.isSystemGenerated ? 'System' : null, item.isRecurring ? 'Recurring' : null];
+  const badges = [...(item.isSystemGenerated ? ['System'] : []), ...(item.isRecurring ? ['Recurring'] : [])];
 
   return <Pressable accessibilityRole="button" onPress={onPress}
     style={({ pressed }) => pressed && styles.pressed}>
@@ -42,16 +42,16 @@ export function BudgetItemListCard({ item, onPress }: { item: BudgetItem; onPres
         </Text>
         {state.progress !== null ? <ChartTrack percent={state.progress} color={statusColor} /> : null}
       </> : null}
-      <View style={styles.metadata}>
-        <Text style={[typography.caption, styles.metadataText, { color: colors.muted }]}>
-          {item.transactionCount} {item.transactionCount === 1 ? 'transaction' : 'transactions'}{details ? ' · ' + details : ''}
-        </Text>
-        {badges.map((badge) => badge ? (
-          <View key={badge} style={[styles.statusPill, { backgroundColor: colors.surfaceRaised, borderColor: colors.softBorder }]}>
-            <Text style={[typography.captionPill, { color: colors.text }]}>{badge}</Text>
-          </View>
-        ) : null)}
-      </View>
+      {details || badges.length > 0 ? (
+        <View style={styles.metadata}>
+          {details ? <Text style={[typography.caption, styles.metadataText, { color: colors.muted }]}>{details}</Text> : null}
+          {badges.map((badge) => (
+            <View key={badge} style={[styles.statusPill, { backgroundColor: colors.surfaceRaised, borderColor: colors.softBorder }]}>
+              <Text style={[typography.captionPill, { color: colors.text }]}>{badge}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </Panel>
   </Pressable>;
 }

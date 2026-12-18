@@ -17,8 +17,8 @@ test('allocation uses the server’s available amount and subtracts unallocated 
 test('budget search includes managed and regular items but excludes components', () => {
   assert.deepEqual(filterBudgetItems(items, ' ReCurring '), [rent]);
   assert.deepEqual(filterBudgetItems(items, 'income'), [system[1]]);
-  assert.deepEqual(filterBudgetItems(items, ' system '), system);
-  assert.deepEqual(filterBudgetItems([...items, { ...rent, id: 5, isComponent: true }], ''), items);
+  assert.deepEqual(filterBudgetItems(items, ' system '), [system[1], system[0]]);
+  assert.deepEqual(filterBudgetItems([...items, { ...rent, id: 5, isComponent: true }], ''), [rent, groceries, system[1], system[0]]);
 });
 
 test('budgeted and actual series keep protected income out and use real unallocated spend', () => {
@@ -31,4 +31,14 @@ test('budgeted and actual series keep protected income out and use real unalloca
 test('expectations retain zero-spend targets but never target system-managed rows', () => {
   assert.deepEqual(budgetSpendRows(items, 'expectations', 325).map(({ key, amount, target }) => [key, amount, target]),
     [['1', 425, 400], ['3', 75, null], ['2', 0, 200]]);
+});
+
+test('budget list keeps user items first and puts unallocated last even when searching', () => {
+  const regular = { ...rent, id: 6, name: 'Unallocated travel' };
+  const managed = { ...system[1], id: 7, name: 'System pool' };
+  const mixed = [system[0], groceries, managed, regular, system[1], rent];
+  assert.deepEqual(filterBudgetItems(mixed, ''), [groceries, regular, rent, managed, system[1], system[0]]);
+  assert.deepEqual(filterBudgetItems(mixed, 'unallocated'), [regular, system[0]]);
+  assert.deepEqual(filterBudgetItems(mixed, 'system'), [managed, system[1], system[0]]);
+  assert.deepEqual(mixed, [system[0], groceries, managed, regular, system[1], rent]);
 });

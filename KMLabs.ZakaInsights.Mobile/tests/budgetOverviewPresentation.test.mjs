@@ -125,17 +125,18 @@ test('the main list opens managed and regular items in the same Budget item deta
   const system = { id: 3, name: 'Other Income', isSystemGenerated: true };
   const rent = { id: 4, name: 'Rent' };
   const component = { id: 5, name: 'Fuel', isComponent: true };
-  const state = { data: { budgets: [selectedBudget], items: [system, rent, component] }, activity: 'idle' };
+  const unallocated = { id: 6, name: 'Unallocated transactions', isSystemGenerated: true };
+  const state = { data: { budgets: [selectedBudget], items: [unallocated, system, rent, component] }, activity: 'idle' };
   const calls = [];
   const navigation = { navigate: (...args) => calls.push(args) };
   const view = render({ state, selectedBudget, navigation });
   const rows = find(view, 'BudgetItemListCard');
-  assert.deepEqual(rows.map(({ item }) => item), [system, rent]);
-  rows[0].onPress();
+  assert.deepEqual(rows.map(({ item }) => item), [rent, system, unallocated]);
+  rows[1].onPress();
   assert.deepEqual(calls, [['BudgetItemDetail', { budget: selectedBudget, budgetItem: system }]]);
   assert.ok(!find(view, 'ActionButton').some(({ label }) => label === 'Managed items'));
   const filtered = render({ state, selectedBudget, navigation, search: 'system' });
-  assert.deepEqual(find(filtered, 'BudgetItemListCard').map(({ item }) => item), [system]);
+  assert.deepEqual(find(filtered, 'BudgetItemListCard').map(({ item }) => item), [system, unallocated]);
 });
 
 test('System and Recurring use the same pill, and system rows still show an amount without a target', () => {
@@ -164,5 +165,5 @@ test('System and Recurring use the same pill, and system rows still show an amou
   assert.deepEqual(chip(sys, 'System').style, chip(recurring, 'Recurring').style);
   assert.equal(chip(recurring, 'System'), undefined);
   assert.deepEqual(find(sys, 'FinancialDataRow').map(({ label, value }) => [label, value]), [['Amount', '50']]);
-  assert.ok(find(sys, 'Text').some(({ children }) => Array.isArray(children) && children.some((value) => typeof value === 'string' && value.includes('Income outside salary'))));
+  assert.ok(find(sys, 'Text').some(({ children }) => children === 'Income outside salary'));
 });
