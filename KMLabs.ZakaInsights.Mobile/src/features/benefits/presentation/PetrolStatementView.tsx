@@ -84,7 +84,7 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
   const scope = benefitProviderName(identity.provider) + (statement ? ' · ' + benefitStatementMonth(statement.statementMonth) : '');
 
   return (
-    <Screen header={<ScreenHeader eyebrow="Benefits" title="Petrol card" description="Review fuel usage, card activity and your company limit." subtitle={tab === 'transactions' ? undefined : scope} onBack={limitBusy ? undefined : onBack} />} refreshControl={limitBusy ? undefined : refreshControl}>
+    <Screen header={<ScreenHeader eyebrow="Benefits" title="Petrol card" description="Review fuel usage, card activity and your company limit." subtitle={tab === 'transactions' || tab === 'vehicle' ? undefined : scope} onBack={limitBusy ? undefined : onBack} />} refreshControl={limitBusy ? undefined : refreshControl}>
       <LoadBoundary state={state} loadingLabel="Loading petrol-card statement" failureTitle="Couldn’t load this statement" empty={!statement}
         emptyTitle="Petrol-card statement unavailable" emptyMessage="Return to Benefits to select another imported statement." onRetry={refresh}>
         {statement && card ? <View style={styles.stack}>
