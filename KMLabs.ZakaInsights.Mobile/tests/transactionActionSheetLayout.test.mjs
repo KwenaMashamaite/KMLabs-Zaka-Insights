@@ -25,7 +25,7 @@ const ui = (name) => ({ [name]: name });
 const colors = { text: 'text', muted: 'muted', positive: 'positive', error: 'error', softBorder: 'divider' };
 
 function render(record, onNavigate = () => {}) {
-  const { TransactionActionSheet } = evaluate('presentation/components/TransactionActionSheet.tsx', {
+  const modules = {
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
     react: { useState: (value) => [value, () => {}], useRef: (current) => ({ current }) },
     'react-native': { StyleSheet: { create: (styles) => styles, hairlineWidth: 1 }, Text: 'Text', View: 'View' },
@@ -49,7 +49,9 @@ function render(record, onNavigate = () => {}) {
     '../../viewmodels/transactionSplitLoading': {},
     '../../viewmodels/useTransactionActionsViewModel': { useTransactionActionsViewModel: () => ({}) },
     '../../viewmodels/useTransactionRequestState': { useTransactionRequestState: () => ({}) },
-  });
+  };
+  const summary = evaluate('presentation/components/TransactionSummaryCard.tsx', modules);
+  const { TransactionActionSheet } = evaluate('presentation/components/TransactionActionSheet.tsx', { ...modules, './TransactionSummaryCard': summary });
   return TransactionActionSheet({ transaction: record, onNavigate, onClose: () => {}, onUpdated: () => {} });
 }
 
@@ -57,8 +59,11 @@ function* walk(node) {
   if (Array.isArray(node)) {
     for (const item of node) yield* walk(item);
   } else if (node && typeof node === 'object') {
-    yield node;
-    yield* walk(node.props?.children);
+    if (typeof node.type === 'function') yield* walk(node.type(node.props));
+    else {
+      yield node;
+      yield* walk(node.props?.children);
+    }
   }
 }
 

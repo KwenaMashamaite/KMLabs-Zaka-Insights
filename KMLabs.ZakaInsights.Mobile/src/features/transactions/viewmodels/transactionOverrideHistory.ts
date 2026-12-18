@@ -45,3 +45,30 @@ export function formatOverrideHistoryDate(value: string): string {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? 'Date unavailable' : dateTimeFormat.format(date);
 }
+
+const calendarDateFormat = new Intl.DateTimeFormat('en-ZA', {
+  day: '2-digit', month: 'short', year: 'numeric',
+});
+const timeFormat = new Intl.DateTimeFormat('en-ZA', {
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+export function formatOverrideHistoryTime(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Time unavailable' : timeFormat.format(date);
+}
+
+export function groupOverrideHistory(entries: readonly TransactionOverrideHistoryEntry[]) {
+  const groups: { day: string; entries: TransactionOverrideHistoryEntry[] }[] = [];
+  for (const entry of entries) {
+    const date = new Date(entry.changedAtUtc);
+    const day = Number.isNaN(date.getTime()) ? 'Date unavailable' : calendarDateFormat.format(date);
+    const current = groups[groups.length - 1];
+    if (current?.day === day) {
+      current.entries.push(entry);
+    } else {
+      groups.push({ day, entries: [entry] });
+    }
+  }
+  return groups;
+}
