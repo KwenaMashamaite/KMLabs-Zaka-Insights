@@ -19,6 +19,7 @@ function load(path, mode, imports = {}) {
   const modules = {
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
     'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', StyleSheet: { create: (style) => style } },
+    'react-native-svg': { __esModule: true, default: 'Svg', Path: 'Path' },
     AppThemeProvider: { useAppTheme: () => ({ themeMode: mode, colors }) },
     layoutTokens: { radius: {}, spacing: {}, typography: {} },
     bankProviderPresentation: { bankProviderPresentation },
@@ -61,10 +62,36 @@ for (const mode of ['light', 'dark']) {
     assert.deepEqual(homeCard.children.props.children, ledgerCard.children.props.children);
     assert.equal(find(home, 'Pressable').length, 0);
     assert.equal(find(home, 'BankProviderIcon')[0].provider, transaction.provider);
-    const rows = find(home, 'Text');
-    assert.ok(rows.some(({ children }) => children === 'Food · Capitec Bank · •••• 6789'));
+    const rows = find(homeCard.children, 'Text');
+    assert.equal(rows[0].children, 'Capitec Bank · •••• 6789');
+    assert.equal(rows[1].children.join(''), '−' + formatMoney(200));
+    assert.equal(rows[1].style[0].textAlign, 'right');
+    assert.equal(rows[2].children, 'Groceries');
+    assert.equal(find(home, 'TransactionCategoryBadge')[0].category, 'Food');
     assert.ok(rows.some(({ children }) => children === 'Matched inter-account transfer'));
+    assert.equal(find(home, 'Svg').length, 1);
     assert.ok(rows.some(({ children }) => children === 'Split item'));
     assert.ok(!JSON.stringify(home).includes(transaction.accountNumber));
+    assert.ok(!JSON.stringify(home).includes(transaction.description));
   });
 }
+
+test('a blank name still displays the effective description and retains ledger-only balance and press behavior', () => {
+  const { LedgerTransactionRow } = load('transactions/presentation/components/LedgerTransactionRow.tsx', 'light');
+  const ref = {};
+  let opens = 0;
+  const tree = LedgerTransactionRow({
+    transaction: { id: 9, provider: 'Discovery', nameOverride: '  ', descriptionOverride: 'Corrected description',
+      description: 'Imported description', category: '', date: '2026-12-17', moneyIn: 90, balance: 230 },
+    showBalance: true, rowRef: ref, onPress: () => opens++,
+  });
+  const [card] = find(tree, 'Pressable');
+  assert.equal(card.ref, ref);
+  card.onPress();
+  assert.equal(opens, 1);
+  const rows = find(card.children, 'Text');
+  assert.equal(rows[1].children.join(''), '+' + formatMoney(90));
+  assert.equal(rows[2].children, 'Corrected description');
+  assert.equal(rows[3].children.join(''), 'Balance · ' + formatMoney(230));
+  assert.equal(find(card.children, 'Svg').length, 0);
+});

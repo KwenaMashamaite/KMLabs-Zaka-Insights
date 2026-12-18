@@ -64,7 +64,9 @@ test('Budget uses the same rendered content and provider badge as Transactions b
   assert.equal(target.accessibilityRole, 'button');
   target.onPress();
   assert.equal(opens, 1);
-  assert.ok(find(budget, 'Text').some(({ children }) => children === 'Food · Capitec Bank · •••• 6789'));
+  assert.ok(find(budget, 'Text').some(({ children }) => children === 'Capitec Bank · •••• 6789'));
+  assert.equal(find(budget, 'TransactionCategoryBadge')[0].category, 'Food');
+  assert.ok(!JSON.stringify(budget).includes(transaction.description));
   assert.ok(!JSON.stringify(budget).includes(transaction.accountNumber));
 });
 
@@ -81,8 +83,9 @@ test('Budget retains incoming/outgoing signs, theme colours and fallback metadat
   assert.equal(outAmount.style[1].color, colors.error);
   assert.equal(inAmount.style[1].color, colors.positive);
   assert.deepEqual(find(incoming.children, 'Text').map(({ children }) => children), [
-    'Transaction', ['+', formatMoney(35)], 'Uncategorised · Discovery Bank',
+    'Discovery Bank', ['+', formatMoney(35)], 'Transaction',
   ]);
+  assert.equal(find(incoming.children, 'TransactionCategoryBadge')[0].category, 'Uncategorised');
   assert.equal(find(BudgetTransactionList({ transactions: [] }), 'FeedbackNotice')[0].title, 'No matching transactions');
 });
 
