@@ -37,6 +37,20 @@
                 </MudSelect>
             </div>
         </div>
+        @if (IsDocumentStorageDisabled)
+        {
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                Document storage is disabled by your administrator.
+                @if (selectedDocumentKind == DocumentKind.Budget)
+                {
+                    <span>Reports aren’t saved after generation. You can still download them.</span>
+                }
+                else
+                {
+                    <span>Files will be discarded after processing.</span>
+                }
+            </MudAlert>
+        }
         @if (isLoading)
         {
             <AppLoading Message="Loading documents..." />

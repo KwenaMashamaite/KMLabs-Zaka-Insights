@@ -50,3 +50,19 @@ test('transient failure is recoverable and does not masquerade as no history', a
   const failure = client({ open: async () => { throw new Error('connection unavailable'); } });
   assert.deepEqual(await resolveFinancialChatOpening(failure, new AbortController().signal, () => true), { type: 'error' });
 });
+
+test('inactivity restores the exact owned saved chat instead of the opening preference or newest conversation', async () => {
+  const signal = new AbortController().signal;
+  const calls = [];
+  const selected = await resolveFinancialChatOpening({
+    getChatOpeningPreference: async () => { throw new Error('Should not use startup preference'); },
+    listSaved: async () => { throw new Error('Should not select the newest chat'); },
+    openSaved: async (id) => { calls.push(id); return { sessionId: id }; },
+  }, signal, () => true, 'previous-chat');
+  assert.deepEqual(calls, ['previous-chat']);
+  assert.deepEqual(selected, { type: 'last', chat: { sessionId: 'previous-chat' } });
+
+  const rejected = { openSaved: async () => { throw { statusCode: 404 }; } };
+  assert.deepEqual(await resolveFinancialChatOpening(rejected, signal, () => true, 'deleted'), { type: 'new' });
+  assert.deepEqual(await resolveFinancialChatOpening(rejected, signal, () => true, null), { type: 'new' });
+});

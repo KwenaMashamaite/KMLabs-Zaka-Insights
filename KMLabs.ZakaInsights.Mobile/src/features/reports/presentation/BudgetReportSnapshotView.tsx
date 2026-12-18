@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { ChartTrack } from '../../../shared/charts/ChartTrack';
 import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -40,10 +41,11 @@ const periodLabel = ({ periodStartDate, periodEndDate }: ReportPeriod) => period
 
 export function BudgetReportSnapshotView({ client, budgets, onBack, onOpenBudget }: BudgetReportSnapshotViewProps) {
   const { colors } = useAppTheme();
-  const [mode, setMode] = useState<'snapshot' | 'analysis' | 'history'>('snapshot');
-  const [visitedHistory, setVisitedHistory] = useState(false);
+  const [mode, setMode] = useWorkspacePosition<'snapshot' | 'analysis' | 'history'>('reportPanel', 'snapshot');
+  const [visitedHistory, setVisitedHistory] = useState(mode === 'history');
   const history = useBudgetReportHistory({ client, budgets, enabled: visitedHistory, active: mode === 'history', onOpen: onOpenBudget });
-  const requested = useRef<ReportPeriod | undefined>(undefined);
+  const [restoredPeriod, rememberPeriod] = useWorkspacePosition<Pick<ReportPeriod, 'id' | 'month'> | undefined>('reportPeriod', undefined);
+  const requested = useRef(restoredPeriod);
   const [picker, setPicker] = useState<'month' | 'period'>();
   const [pendingMonth, setPendingMonth] = useState<string>();
   const [opening, setOpening] = useState<number | 'budget'>();
@@ -66,7 +68,8 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onOpenBudget
 
   function choose(row: ReportPeriod) {
     if (state.activity !== 'idle') return;
-    requested.current = row;
+    requested.current = { id: row.id, month: row.month };
+    rememberPeriod(requested.current);
     setPicker(undefined);
     setPendingMonth(undefined);
     setOpenError(undefined);

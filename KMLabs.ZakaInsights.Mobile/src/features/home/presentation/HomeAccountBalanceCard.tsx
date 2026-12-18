@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
   panel: { borderRadius: radius.xl, gap: spacing.sm, padding: spacing.screen },
   withBreakdown: { paddingBottom: 0 },
   content: { gap: spacing.sm },
-  providerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  providerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   accountName: { flex: 1, minWidth: 0 },
   balanceHero: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm },
   stackedHero: { flexDirection: 'column', alignItems: 'stretch' },

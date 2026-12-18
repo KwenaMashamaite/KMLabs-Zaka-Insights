@@ -1,8 +1,9 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { ChartTrack } from '../../../shared/charts/ChartTrack';
 import { LoanCreditCardsView, loanTabs } from './LoanCreditCardsView';
 import type { LoansTab } from './LoanCreditCardsView';
 import { ActionButton } from '../../../shared/components/ActionButton';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
@@ -21,7 +22,7 @@ const percent = new Intl.NumberFormat('en-ZA', { maximumFractionDigits: 2 });
 
 export function LoansView({ client, onBack, onUploads }: { client: LoansClient; onBack?: () => void; onUploads: () => void }) {
   const { colors } = useAppTheme();
-  const [tab, setTab] = useState<LoansTab>('overview');
+  const [tab, setTab] = useWorkspacePosition<LoansTab>('loansPanel', 'overview');
   const load = useCallback((signal: AbortSignal) => tab === 'overview' ? client.getOverview(signal) : Promise.resolve(null), [client, tab]);
   const state = useLoadBoundary('loan-overview', load);
   const refresh = () => { void state.refresh(); };

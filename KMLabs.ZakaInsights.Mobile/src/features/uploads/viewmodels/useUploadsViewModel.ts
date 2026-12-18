@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import * as DocumentPicker from 'expo-document-picker';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
@@ -36,8 +37,8 @@ export interface UploadsViewModel {
 }
 
 export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel {
-  const [mode, setModeState] = useState<UploadMode>('statements');
-  const [providerId, setProviderId] = useState(defaultProviderId('statements'));
+  const [mode, setModeState] = useWorkspacePosition<UploadMode>('uploadPanel', 'statements');
+  const [providerId, setProviderId] = useWorkspacePosition('uploadProvider', defaultProviderId('statements'));
   const [files, setFiles] = useState<UploadFile[]>([]);
   const [fileResults, setFileResults] = useState<UploadOutcome[]>([]);
   const [progress, setProgress] = useState<UploadOutcome[]>([]);

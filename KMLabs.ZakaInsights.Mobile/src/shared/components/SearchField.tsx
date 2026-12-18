@@ -3,6 +3,7 @@ import { TextField } from './TextField';
 
 interface SearchFieldProps extends Omit<TextInputProps, 'style'> {
   label?: string;
+  appearance?: 'framed' | 'embedded';
   error?: string;
   disabled?: boolean;
 }

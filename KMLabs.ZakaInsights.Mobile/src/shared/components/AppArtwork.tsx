@@ -16,6 +16,8 @@ const artwork = {
   documents: require('../../../assets/about/documents.webp'),
   accounts: require('../../../assets/about/accounts.webp'),
   loans: require('../../../assets/about/loans.webp'),
+  fuel: require('../../../assets/budget-icons/fuel.webp'),
+  bankFees: require('../../../assets/budget-icons/bank-fees.webp'),
   vehicle: require('../../../assets/budget-icons/car-maintenance.webp'),
   carFinance: require('../../../assets/budget-icons/car-payment.webp'),
   creditCard: require('../../../assets/about/credit-card.webp'),

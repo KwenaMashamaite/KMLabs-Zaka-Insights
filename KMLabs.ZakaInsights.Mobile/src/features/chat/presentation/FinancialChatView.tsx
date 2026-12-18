@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { ChatComposerLayout, ChatImagePreview, MessageBubble } from 'kmlabs.components.reactnative';
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { financialChatProductName } from '../models/financialChatIdentity';
@@ -105,6 +106,8 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
   const [openingChat, setOpeningChat] = useState(false);
   const [openingError, setOpeningError] = useState(false);
   const [activeSaved, setActiveSaved] = useState<{ id: string; title: string }>();
+  const [savedPosition, rememberChat] = useWorkspacePosition<string | null | undefined>('savedChat', undefined);
+  const resumeChat = useRef(savedPosition);
   const [newChat, setNewChat] = useState(false);
   const [checkingDeletedChats, setCheckingDeletedChats] = useState(false);
   const [deletedChatsCheckFailed, setDeletedChatsCheckFailed] = useState(false);
@@ -115,8 +118,10 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
     if (id && removed.has(id)) {
       ++openingIntent.current;
       conversation.newChat();
+      resumeChat.current = undefined;
+      rememberChat(null);
     }
-  }, [conversation]);
+  }, [conversation, rememberChat]);
   useEffect(() => changes.subscribe(discardDeleted), [changes, discardDeleted]);
   useFocusEffect(useCallback(() => {
     if (!changes.needsReconciliation()) {
@@ -165,13 +170,17 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
     if (!safe()) return () => controller.abort();
     setOpeningChat(true);
     setOpeningError(false);
-    void resolveFinancialChatOpening(client, controller.signal, safe).then((outcome) => {
+    void resolveFinancialChatOpening(client, controller.signal, safe, resumeChat.current).then((outcome) => {
       if (controller.signal.aborted || !safe()) return;
       if (outcome.type === 'new') {
         conversation.newChat();
         setActiveSaved(undefined);
+        resumeChat.current = undefined;
+        rememberChat(null);
       } else if (outcome.type === 'last' && conversation.resume(outcome.chat.sessionId, savedTranscriptTurns(outcome.chat))) {
         setActiveSaved({ id: outcome.chat.sessionId, title: outcome.chat.title });
+        resumeChat.current = undefined;
+        rememberChat(outcome.chat.sessionId);
       } else if (outcome.type === 'error') {
         setOpeningError(true);
       }
@@ -179,7 +188,7 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
       if (!controller.signal.aborted) setOpeningChat(false);
     });
     return () => { controller.abort(); setOpeningChat(false); };
-  }, [client, conversation, openingRetry]));
+  }, [client, conversation, openingRetry, rememberChat]));
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => { if (state !== 'active') clearPreviews(); });
     return () => sub.remove();
@@ -291,10 +300,23 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
     dictationStartImages.current = null;
     if (!conversation.resume(chat.sessionId, savedTranscriptTurns(chat))) return;
     setActiveSaved({ id: chat.sessionId, title: chat.title });
+    resumeChat.current = undefined;
+    rememberChat(chat.sessionId);
     setDraft('');
     setImages([]);
     setAttachError(undefined);
     setHistoryOpen(false);
+  }
+
+  function confirmNewChat() {
+    conversation.newChat();
+    setActiveSaved(undefined);
+    resumeChat.current = undefined;
+    rememberChat(null);
+    setDraft('');
+    setImages([]);
+    setAttachError(undefined);
+    setNewChat(false);
   }
 
   function finishDictation(text: string, autoSend: boolean) {
@@ -449,7 +471,7 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
             accessibilityLabel={preview.fileName} style={{ width: '100%', height: 320 }} onError={() => setPreviewFailed(true)} />}
       </BottomSheet> : null}
       <ConfirmationSheet visible={newChat} title="Start a new chat?" subtitle="This clears the current view and draft. Saved conversations stay in history."
-        confirmLabel="New chat" onCancel={() => setNewChat(false)} onConfirm={() => { conversation.newChat(); setActiveSaved(undefined); setDraft(''); setImages([]); setAttachError(undefined); setNewChat(false); }} />
+        confirmLabel="New chat" onCancel={() => setNewChat(false)} onConfirm={confirmNewChat} />
       {historyOpen ? <SavedConversationsView client={client} activeId={conversation.activeSessionId()}
         onClose={() => setHistoryOpen(false)} onOpen={openSaved}
         onRename={(id, title) => setActiveSaved((active) => active?.id === id || conversation.activeSessionId() === id ? { id, title } : active)}

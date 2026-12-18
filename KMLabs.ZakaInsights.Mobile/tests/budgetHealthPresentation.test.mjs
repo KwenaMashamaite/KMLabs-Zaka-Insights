@@ -32,6 +32,7 @@ function load(name, overrides = {}) {
   };
   new Function('require', 'module', 'exports', js)((id) => {
     const n = id.split('/').at(-1);
+    if (n === 'useWorkspacePosition') return { useWorkspacePosition: (_, initial) => imports.react.useState(initial) };
     return imports[id] ?? imports[n] ?? { [n]: n };
   }, module, module.exports);
   return module.exports[name.split('/').at(-1)];

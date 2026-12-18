@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../../application/navigation/useWorkspacePosition';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -48,13 +49,13 @@ export function GroupingCategoryDetailView({ client, navigation, categoryId, mon
   const state = useGroupingCategoryDetail(client, categoryId, month);
   const data = state.data;
   const category = data?.category;
-  const [tab, setTab] = useState<'setup' | 'transactions' | 'breakdown'>('setup');
-  const [chart, setChart] = useState<'bars' | 'pie'>('bars');
+  const [tab, setTab] = useWorkspacePosition<'setup' | 'transactions' | 'breakdown'>('groupPanel', 'setup');
+  const [chart, setChart] = useWorkspacePosition<'bars' | 'pie'>('groupChart', 'bars');
   const [modal, setModal] = useState<'actions' | 'edit' | 'child' | 'rules' | 'remove'>();
   const [removeError, setRemoveError] = useState<string>();
   const [removing, setRemoving] = useState(false);
   const removingRef = useRef(false);
-  const actionSheet = useTransactionActionSheet();
+  const actionSheet = useTransactionActionSheet(data?.transactions ?? []);
   const { finishAction } = actionSheet;
   const { refresh, updateData } = state;
   const reload = useCallback(() => { void refresh(); }, [refresh]);

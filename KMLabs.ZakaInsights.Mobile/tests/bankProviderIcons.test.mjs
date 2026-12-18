@@ -18,7 +18,7 @@ test('direct transaction row implementations use the same bank badge with the re
     ['transactions/presentation/components/LedgerTransactionRow.tsx', 'provider'],
     ['transactions/presentation/components/TransactionRow.tsx', 'transaction.provider'],
     ['transactions/presentation/components/TransactionSheetAction.tsx', 'transaction.provider'],
-    ['benefits/presentation/PetrolStatementView.tsx', 'identity.provider'],
+    ['benefits/presentation/PetrolStatementSummary.tsx', 'card.provider'],
   ];
   for (const [file, provider] of participants) {
     const src = await readFile(new URL('../src/features/' + file, import.meta.url), 'utf8');

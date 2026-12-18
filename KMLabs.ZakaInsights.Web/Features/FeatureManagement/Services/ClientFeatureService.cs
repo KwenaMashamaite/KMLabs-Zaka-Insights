@@ -1,4 +1,4 @@
-using KMLabs.ZakaInsights.DTOs.Features;
+using KMLabs.ZakaInsights.Web.Features.FeatureManagement.Models;
 using KMLabs.ZakaInsights.Web.Clients;
 
 namespace KMLabs.ZakaInsights.Web.Features.FeatureManagement.Services
@@ -26,6 +26,23 @@ namespace KMLabs.ZakaInsights.Web.Features.FeatureManagement.Services
         {
             var states = await GetFeatureStatesAsync(ct);
             return states.TryGetValue(featureName, out var enabled) && enabled;
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlySet<string>> GetExplicitlyDisabledFeaturesAsync(CancellationToken ct = default)
+        {
+            try
+            {
+                var states = await GetFeatureStatesAsync(ct);
+                return states
+                    .Where(state => !state.Value)
+                    .Select(state => state.Key)
+                    .ToHashSet(StringComparer.Ordinal);
+            }
+            catch (InvalidOperationException)
+            {
+                return new HashSet<string>(StringComparer.Ordinal);
+            }
         }
 
         /// <summary>
@@ -57,11 +74,15 @@ namespace KMLabs.ZakaInsights.Web.Features.FeatureManagement.Services
 
         private async Task<IReadOnlyDictionary<string, bool>> LoadAsync(CancellationToken ct)
         {
-            var states = await _client.GetAsync<IReadOnlyCollection<FeatureState>>("api/features", ct);
-            return states.ToDictionary(
-                state => state.Name,
-                state => state.Enabled,
-                StringComparer.Ordinal);
+            var states = await _client.GetAsync<IReadOnlyCollection<AdvertisedFeatureState>>("api/features", ct);
+            return states
+                .Where(state => state is not null && !string.IsNullOrWhiteSpace(state.Name))
+                .GroupBy(state => state.Name!, StringComparer.Ordinal)
+                .Where(group => group.Count() == 1 && group.First().Enabled.HasValue)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.First().Enabled.GetValueOrDefault(),
+                    StringComparer.Ordinal);
         }
     }
 }

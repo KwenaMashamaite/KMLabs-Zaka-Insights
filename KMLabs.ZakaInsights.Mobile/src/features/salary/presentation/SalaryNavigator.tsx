@@ -1,3 +1,4 @@
+import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { PetrolStatementPdfView } from '../../benefits/presentation/PetrolStatementPdfView';
 import { DocumentPdfClient } from '../../documents/services/DocumentPdfClient';
 import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
@@ -30,9 +31,9 @@ interface SalaryNavigatorProps {
 }
 
 export function SalaryNavigator({ session }: SalaryNavigatorProps) {
-  const [historyFilters, setHistoryFilters] = useState(initialSalaryHistoryFilters);
-  const [benefitProvider, setBenefitProvider] = useState(allBenefitProviders);
-  const [benefitSearch, setBenefitSearch] = useState('');
+  const [historyFilters, setHistoryFilters] = useWorkspacePosition('salaryHistoryFilters', initialSalaryHistoryFilters);
+  const [benefitProvider, setBenefitProvider] = useWorkspacePosition('benefitProvider', allBenefitProviders);
+  const [benefitSearch, setBenefitSearch] = useWorkspacePosition('benefitSearch', '');
   const [removedPayslips, setRemovedPayslips] = useState<ReadonlySet<string>>(() => new Set());
   const [lastRemovedPayslip, setLastRemovedPayslip] = useState<PayslipIdentity>();
   const confirmRemoval = useCallback((identity: PayslipIdentity) => {

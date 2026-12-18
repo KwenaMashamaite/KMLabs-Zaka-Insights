@@ -92,6 +92,8 @@ public sealed class DocumentGenerationServiceTests
     [Test]
     public async Task GenerateAsync_FinalizedCurrentMonth_ReturnsPreviouslyStoredDocument()
     {
+        _featureAvailability.IsEnabledAsync(FeatureNames.PersistBudgetReportDocuments, Arg.Any<CancellationToken>())
+            .Returns(true);
         var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
         var budget = CreateBudget(8, currentMonth) with { IsFinalized = true };
         _userSettingsService.GetDocumentPasswordAsync(Arg.Any<CancellationToken>())
@@ -117,6 +119,32 @@ public sealed class DocumentGenerationServiceTests
         await _documentService.Received(1).GetByStorageKeyAsync(
             storageKey,
             Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task GenerateFinalizedAsync_RetentionOff_ProtectsAndReturnsPdfWithoutStorage()
+    {
+        var budget = CreateBudget(18, new DateTime(2026, 5, 1)) with { IsFinalized = true };
+        _userSettingsService.GetDocumentPasswordAsync(Arg.Any<CancellationToken>()).Returns("secret");
+        _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>()).Returns([budget]);
+        _budgetService.GetBudgetItemsAsync(Arg.Any<CancellationToken>()).Returns([]);
+        _documentService.ProtectGeneratedAsync(
+                Arg.Any<Stream>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                Assert.That(call.ArgAt<Stream>(0).Length, Is.GreaterThan(0));
+                return new DocumentDownload([1, 2, 3], "application/pdf", call.ArgAt<string>(1));
+            });
+
+        var document = await _service.GenerateFinalizedAsync(budget.Id);
+
+        Assert.That(document.Content, Is.EqualTo(new byte[] { 1, 2, 3 }));
+        Assert.That(document.ContentType, Is.EqualTo("application/pdf"));
+        await _documentService.Received(1).ProtectGeneratedAsync(
+            Arg.Any<Stream>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>());
+        await _documentService.DidNotReceiveWithAnyArgs().GetByStorageKeyAsync(default!, default);
+        await _documentService.DidNotReceiveWithAnyArgs()
+            .SaveGeneratedAsync(default!, default!, default, default, default!, default!, default, default!, default);
     }
 
     [Test]
@@ -958,6 +986,8 @@ public sealed class DocumentGenerationServiceTests
     [Test]
     public async Task GenerateFinalizedAsync_ReturnsPreviouslyStoredDocument()
     {
+        _featureAvailability.IsEnabledAsync(FeatureNames.PersistBudgetReportDocuments, Arg.Any<CancellationToken>())
+            .Returns(true);
         var budget = CreateBudget(7, DateTime.Today.AddMonths(-1)) with { IsFinalized = true };
         _userSettingsService.GetDocumentPasswordAsync(Arg.Any<CancellationToken>())
             .Returns("secret");

@@ -1,3 +1,4 @@
+import type { PetrolCardStatement } from '../models/PetrolCardStatement';
 import type { PetrolCardBenefit } from '../models/PetrolCardBenefit';
 import type { PetrolCardTransaction } from '../models/PetrolCardTransaction';
 import type { PetrolStatementIdentity } from '../models/PetrolStatementIdentity';
@@ -25,4 +26,9 @@ export function sortedPetrolTransactions(transactions: PetrolCardTransaction[], 
     if (newAscending) return left - right;
     return (sort === 'lowest' ? left - right : right - left) || chronological;
   });
+}
+
+export function petrolStatementDocumentId(statement: PetrolCardStatement | undefined): number | undefined {
+  const id = statement?.documentId;
+  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 && id <= 2147483647 ? id : undefined;
 }
