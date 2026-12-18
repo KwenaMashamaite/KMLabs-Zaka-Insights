@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { BankProviderIcon } from '../../../../shared/components/BankProviderIcon';
 import { bankProviderPresentation } from '../../../../shared/components/bankProviderPresentation';
+import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
 import type { TransactionRecord } from '../../models/TransactionApiTypes';
@@ -8,7 +9,11 @@ import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting'
 import { ledgerAccountSuffix, ledgerAmount, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 import { TransactionMatchPanel } from './TransactionMatchPanel';
 
-export function TransactionSummaryCard({ transaction, expanded = false }: { transaction: TransactionRecord; expanded?: boolean }) {
+export function TransactionSummaryCard({ transaction, expanded = false, currentCategory }: {
+  transaction: TransactionRecord;
+  expanded?: boolean;
+  currentCategory?: string;
+}) {
   const { colors } = useAppTheme();
   const name = transaction.nameOverride || transaction.descriptionOverride || transaction.description;
   const amount = ledgerAmount(transaction);
@@ -41,6 +46,18 @@ export function TransactionSummaryCard({ transaction, expanded = false }: { tran
           <Text style={[typography.body, { color: colors.text }]}>{name}</Text>
         </View>
       ) : null}
+      {currentCategory !== undefined ? (
+        <>
+          <View style={[layout.divider, { backgroundColor: colors.softBorder }]} />
+          <View style={layout.financialRow}>
+            <Text style={[typography.caption, { color: colors.muted }]}>Current category</Text>
+            <View style={layout.category}>
+              <ControlIcon name="category" color={colors.muted} size={26} />
+              <Text style={[layout.categoryValue, { color: colors.text }]}>{currentCategory}</Text>
+            </View>
+          </View>
+        </>
+      ) : null}
       {expanded && (transaction.fee != null || (transaction.balance != null && transaction.accountNumber)) ? (
         <>
           <View style={[layout.divider, { backgroundColor: colors.softBorder }]} />
@@ -70,5 +87,7 @@ const layout = StyleSheet.create({
   amount: { ...typography.contentHeading, marginLeft: 'auto', maxWidth: '100%', textAlign: 'right', fontVariant: ['tabular-nums'] },
   description: { gap: spacing.xs },
   divider: { height: StyleSheet.hairlineWidth },
+  category: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginLeft: 'auto', flexShrink: 1 },
+  categoryValue: { ...typography.contentHeading, textAlign: 'right', flexShrink: 1 },
   financialRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
 });
