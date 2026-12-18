@@ -9,11 +9,12 @@ import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting'
 import { ledgerAccountSuffix, ledgerAmount, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 import { TransactionMatchPanel } from './TransactionMatchPanel';
 
-export function TransactionSummaryCard({ transaction, expanded = false, descriptionLabel = 'Imported description', currentCategory }: {
+export function TransactionSummaryCard({ transaction, expanded = false, descriptionLabel = 'Imported description', currentCategory, categoryPlacement = 'row' }: {
   transaction: TransactionRecord;
   expanded?: boolean;
   descriptionLabel?: string;
   currentCategory?: string;
+  categoryPlacement?: 'row' | 'inline';
 }) {
   const { colors } = useAppTheme();
   const name = transaction.nameOverride || transaction.descriptionOverride || transaction.description;
@@ -47,7 +48,13 @@ export function TransactionSummaryCard({ transaction, expanded = false, descript
           <Text style={[typography.body, { color: colors.text }]}>{name}</Text>
         </View>
       ) : null}
-      {currentCategory !== undefined ? (
+      {currentCategory !== undefined ? (categoryPlacement === 'inline' ? (
+        <View style={layout.categoryInline}>
+          <ControlIcon name="category" color={colors.informationText} size={24} />
+          <Text accessibilityLabel={`Current category: ${currentCategory}`}
+            style={[typography.compactLabel, layout.categoryText, { color: colors.informationText }]}>{currentCategory}</Text>
+        </View>
+      ) : (
         <>
           <View style={[layout.divider, { backgroundColor: colors.softBorder }]} />
           <View style={layout.financialRow}>
@@ -58,7 +65,7 @@ export function TransactionSummaryCard({ transaction, expanded = false, descript
             </View>
           </View>
         </>
-      ) : null}
+      )) : null}
       {expanded && (transaction.fee != null || (transaction.balance != null && transaction.accountNumber)) ? (
         <>
           <View style={[layout.divider, { backgroundColor: colors.softBorder }]} />
@@ -89,6 +96,8 @@ const layout = StyleSheet.create({
   description: { gap: spacing.xs },
   divider: { height: StyleSheet.hairlineWidth },
   category: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginLeft: 'auto', flexShrink: 1 },
+  categoryInline: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  categoryText: { flexShrink: 1 },
   categoryValue: { ...typography.contentHeading, textAlign: 'right', flexShrink: 1 },
   financialRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
 });
