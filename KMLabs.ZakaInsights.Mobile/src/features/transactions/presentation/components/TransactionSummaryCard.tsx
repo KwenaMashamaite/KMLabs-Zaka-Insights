@@ -9,9 +9,10 @@ import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting'
 import { ledgerAccountSuffix, ledgerAmount, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 import { TransactionMatchPanel } from './TransactionMatchPanel';
 
-export function TransactionSummaryCard({ transaction, expanded = false, currentCategory }: {
+export function TransactionSummaryCard({ transaction, expanded = false, descriptionLabel = 'Imported description', currentCategory }: {
   transaction: TransactionRecord;
   expanded?: boolean;
+  descriptionLabel?: string;
   currentCategory?: string;
 }) {
   const { colors } = useAppTheme();
@@ -37,7 +38,7 @@ export function TransactionSummaryCard({ transaction, expanded = false, currentC
       </View>
       <View style={[layout.divider, { backgroundColor: colors.softBorder }]} />
       <View style={layout.description}>
-        <Text style={[typography.caption, { color: colors.muted }]}>Imported description</Text>
+        <Text style={[typography.caption, { color: colors.muted }]}>{descriptionLabel}</Text>
         <Text style={[typography.contentHeading, { color: colors.text }]}>{importedDescription}</Text>
       </View>
       {expanded && name !== importedDescription ? (

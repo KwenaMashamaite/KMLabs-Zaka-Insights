@@ -171,8 +171,8 @@ test('transaction edit and history headers do not duplicate transaction-card met
     assert.ok(header.attributes.some(({ name }) => name.getText() === 'onBack'));
     assert.ok(!header.attributes.some(({ name }) => name.getText() === 'subtitle'));
   }
-  assert.match(read(root + 'SplitTransactionView.tsx'), /const meta = \[formatDate\(record\.date\), record\.provider, account\]/);
-  assert.match(read(root + 'SplitTransactionView.tsx'), /<Text style=\{\[typography\.caption, \{ color: colors\.muted \}\]\}>\{meta\}<\/Text>/);
+  assert.match(read(root + 'SplitTransactionView.tsx'), /<TransactionSummaryCard transaction=\{record\}/);
+  assert.match(read('features/transactions/presentation/components/SplitLineEditor.tsx'), /<TransactionSummaryCard transaction=\{parent\}/);
 });
 
 test('detail and result views keep one header Back action without a second Back button', () => {
