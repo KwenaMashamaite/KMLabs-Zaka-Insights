@@ -15,24 +15,37 @@ interface SalaryHistoryPlotProps {
 }
 
 export function SalaryHistoryPlot({ months, series }: SalaryHistoryPlotProps) {
+  const spansYears = months[0]?.month.slice(0, 4) !== months.at(-1)?.month.slice(0, 4);
+  return <SalaryGroupedPlot series={series} points={months.map(({ month, actual }, index) => ({
+    key: month,
+    label: salaryMonthLabel(month, false, spansYears && (index === 0 || month.slice(5, 7) === '01')),
+    values: series.map(({ id }) => actual?.[id]),
+  }))} />;
+}
+
+interface SalaryGroupedPlotProps {
+  points: readonly { key: string; label: string; values: readonly (number | undefined)[] }[];
+  series: readonly { color: string }[];
+}
+
+export function SalaryGroupedPlot({ points, series }: SalaryGroupedPlotProps) {
   const { colors } = useAppTheme();
   const { fontScale } = useWindowDimensions();
   const [viewport, setViewport] = useState(0);
-  if (!months.length || !series.length) return null;
-  const values = months.flatMap(({ actual }) => series.map(({ id }) => actual?.[id]));
+  if (!points.length || !series.length) return null;
+  const values = points.flatMap((point) => point.values);
   const scale = chartScale(values);
   const ticks = scale.ticks.map((value) => ({ value, label: formatChartTick(value, formatCurrency) }));
   const tickWidth = Math.max(44, Math.max(...ticks.map(({ label }) => label.length)) * 6.5 * fontScale + spacing.sm);
   const top = Math.max(12, 10 * fontScale);
   const height = Math.max(154, (ticks.length - 1) * 20 * fontScale);
   const chartHeight = height + top * 2;
-  const step = Math.max(viewport / months.length, 52 * fontScale, series.length * 12 + 8);
-  const plotWidth = step * months.length;
+  const step = Math.max(viewport / points.length, 52 * fontScale, series.length * 12 + 8);
+  const plotWidth = step * points.length;
   const groupWidth = Math.min(step * 0.8, series.length * 23);
   const barSlot = groupWidth / series.length;
   const y = (value: number) => top + scale.fraction(value) * height;
   const zero = y(0);
-  const spansYears = months[0].month.slice(0, 4) !== months.at(-1)?.month.slice(0, 4);
 
   return (
     <View style={styles.axes} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -50,22 +63,21 @@ export function SalaryHistoryPlot({ months, series }: SalaryHistoryPlotProps) {
                 <Line key={value} x1={0} x2={plotWidth} y1={y(value)} y2={y(value)}
                   stroke={value === 0 ? colors.border : colors.softBorder} strokeDasharray={value === 0 ? undefined : '3 3'} />
               ))}
-              {months.flatMap(({ month, actual }, index) => actual ? series.map(({ id, color }, seriesIndex) => {
-                const value = actual[id];
-                if (!Number.isFinite(value)) return null;
+              {points.flatMap(({ key, values }, index) => series.map(({ color }, seriesIndex) => {
+                const value = values[seriesIndex];
+                if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+                const seriesKey = `${key}:${seriesIndex}`;
                 const x = (index + 0.5) * step - groupWidth / 2 + seriesIndex * barSlot;
                 const width = Math.max(1, barSlot - 2);
                 return value === 0
-                  ? <Line key={month + id} x1={x} x2={x + width} y1={zero} y2={zero} stroke={color} strokeWidth={2} />
-                  : <Rect key={month + id} x={x} y={Math.min(y(value), zero)} width={width}
+                  ? <Line key={seriesKey} x1={x} x2={x + width} y1={zero} y2={zero} stroke={color} strokeWidth={2} />
+                  : <Rect key={seriesKey} x={x} y={Math.min(y(value), zero)} width={width}
                     height={Math.abs(y(value) - zero)} fill={color} rx={2} />;
-              }) : [])}
+              }))}
             </Svg>
             <View style={styles.months}>
-              {months.map(({ month }, index) => (
-                <Text key={month} style={[typography.caption, styles.month, { width: step, color: colors.muted }]}>
-                  {salaryMonthLabel(month, false, spansYears && (index === 0 || month.slice(5, 7) === '01'))}
-                </Text>
+              {points.map(({ key, label }) => (
+                <Text key={key} style={[typography.caption, styles.month, { width: step, color: colors.muted }]}>{label}</Text>
               ))}
             </View>
           </View>
