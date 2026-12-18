@@ -1,11 +1,12 @@
 import { TransactionSheetAction } from './TransactionSheetAction';
-import { TransactionMatchPanel } from './TransactionMatchPanel';
+import { TransactionSummaryCard } from './TransactionSummaryCard';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
 import { SheetConfirmationAction } from '../../../../shared/components/ConfirmationActions';
+import { Panel } from '../../../../shared/components/Panel';
 import { SheetAction } from '../../../../shared/components/SheetAction';
 import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
@@ -17,13 +18,14 @@ import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { availableTransactionActions, transactionActionDestination, TransactionAction, TransactionActionRoute } from '../../viewmodels/transactionActions';
 import { useTransactionActionsViewModel } from '../../viewmodels/useTransactionActionsViewModel';
 import { useTransactionRequestState } from '../../viewmodels/useTransactionRequestState';
-import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
-import { ledgerAccountSuffix, ledgerAmount, ledgerRowKey, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
+import { formatMoney } from '../../viewmodels/transactionFormatting';
+import { ledgerAmount, ledgerRowKey, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
 import type { TransactionChangeKind } from '../TransactionChanges';
 
 interface TransactionActionSheetProps {
   client: ITransactionsApiClient;
+  visible?: boolean;
   transaction: TransactionRecord;
   onClose: () => void;
   onNavigate: (route: TransactionActionRoute, transaction: TransactionRecord, split?: TransactionSplit) => void;
@@ -32,7 +34,7 @@ interface TransactionActionSheetProps {
 
 type SheetPage = 'actions' | 'lines' | 'revertDescription' | 'revertCategory';
 
-export function TransactionActionSheet({ client, transaction, onClose, onNavigate, onUpdated }: TransactionActionSheetProps) {
+export function TransactionActionSheet({ client, transaction, visible = true, onClose, onNavigate, onUpdated }: TransactionActionSheetProps) {
   const { colors } = useAppTheme();
   const [selected, setSelected] = useState(transaction);
   const [page, setPage] = useState<SheetPage>('actions');
@@ -43,8 +45,6 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
   const viewModel = useTransactionActionsViewModel(client, selected);
   const busy = useRef(false);
   const name = selected.nameOverride || selected.descriptionOverride || selected.description;
-  const amount = ledgerAmount(selected);
-  const signedAmount = amount.amount == null ? '—' : (amount.direction === 'in' ? '+' : amount.direction === 'out' ? '−' : '') + formatMoney(amount.amount);
   const isRevert = page === 'revertDescription' || page === 'revertCategory';
   const isBusy = viewModel.isLoading || request.isLoading;
 
@@ -95,6 +95,8 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
 
   const backToActions = () => setPage('actions');
 
+  if (!visible) return null;
+
   if (page === 'revertCategory') {
     const cancel = () => {
       if (!busy.current) {
@@ -113,6 +115,30 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
       </ConfirmationSheet>
     );
   }
+  const actions = page === 'actions' ? availableTransactionActions(selected) : [];
+  const recordActions = actions.filter((action) => action === 'history' || action === 'details');
+  const managementActions = actions.filter((action) => action !== 'history' && action !== 'details');
+  function renderActionGroup(heading: string, group: TransactionAction[]) {
+    if (!group.length) return null;
+
+    return (
+      <View style={layout.section}>
+        <Text accessibilityRole="header" style={[typography.compactLabel, { color: colors.muted }]}>{heading}</Text>
+        <Panel style={layout.groupCard}>
+          {group.map((action, index) => (
+            <View key={action}>
+              {index > 0 ? <View style={[layout.divider, { backgroundColor: colors.softBorder }]} /> : null}
+              <SheetAction {...actionLabels[action]} style={layout.actionRow}
+                label={action === 'split' && selected.isSplitParent ? 'Manage split'
+                  : action === 'name' && selected.nameOverride ? 'Edit transaction name' : actionLabels[action].label}
+                onPress={() => handleAction(action)} />
+            </View>
+          ))}
+        </Panel>
+      </View>
+    );
+  }
+
   const title = page === 'lines' ? 'Split lines'
     : page === 'revertDescription' ? 'Revert description?'
     : 'Transaction actions';
@@ -127,21 +153,12 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
       ) : page !== 'actions' ? <ActionButton label="Back to actions" variant="secondary" onPress={backToActions} /> : undefined}
     >
       {page === 'actions' ? (
-        <>
-          <TransactionMatchPanel transaction={selected} style={layout.summary}>
-            <View style={layout.summaryRow}>
-              <Text style={[layout.name, { color: colors.text }]}>{name}</Text>
-              <Text style={[layout.amount, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
-            </View>
-            <Text style={[typography.caption, { color: colors.muted }]}>{formatDate(selected.date)} · {selected.provider} · {ledgerAccountSuffix(selected.accountNumber)}</Text>
-            {selected.fee != null ? <Text style={[typography.caption, { color: colors.muted }]}>Fee {formatMoney(selected.fee)}</Text> : null}
-            {selected.balance != null && selected.accountNumber ? <Text style={[typography.caption, { color: colors.muted }]}>Balance {formatMoney(selected.balance)}</Text> : null}
-          </TransactionMatchPanel>
-          {availableTransactionActions(selected).map((action) => (
-            <SheetAction key={action} {...actionLabels[action]} label={action === 'split' && selected.isSplitParent ? 'Manage split' : action === 'name' && selected.nameOverride ? 'Edit transaction name' : actionLabels[action].label} onPress={() => handleAction(action)} />
-          ))}
+        <View style={layout.stack}>
+          <TransactionSummaryCard transaction={selected} expanded />
+          {renderActionGroup('Manage transaction', managementActions)}
+          {renderActionGroup('Activity and details', recordActions)}
           {selected !== transaction ? <ActionButton label="Back to split parent" variant="secondary" onPress={() => setSelected(transaction)} /> : null}
-        </>
+        </View>
       ) : page === 'lines' ? (
         <>
           {request.isLoading ? <Text style={[typography.body, { color: colors.muted }]}>Loading split lines…</Text> : null}
@@ -179,8 +196,9 @@ const actionLabels = {
 } as const;
 
 const layout = StyleSheet.create({
-  summary: { marginBottom: spacing.md, gap: spacing.xs },
-  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing.sm },
-  name: { ...typography.contentHeading, flexGrow: 1, flexShrink: 1 },
-  amount: { ...typography.contentHeading },
+  stack: { gap: spacing.md },
+  section: { gap: spacing.sm },
+  divider: { height: StyleSheet.hairlineWidth },
+  groupCard: { paddingHorizontal: spacing.sm, paddingVertical: 0 },
+  actionRow: { marginBottom: 0, borderWidth: 0, backgroundColor: 'transparent' },
 });

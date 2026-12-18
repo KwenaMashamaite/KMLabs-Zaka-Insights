@@ -28,7 +28,7 @@ import { budgetReportSnapshot } from '../viewmodels/budgetReportSnapshot';
 
 interface BudgetReportSnapshotViewProps {
   client: BudgetReportsClient;
-  budgets: Pick<IBudgetsApiClient, 'getBudgets' | 'getBudgetItems'>;
+  budgets: Pick<IBudgetsApiClient, 'getBudgetPeriod' | 'getBudgetItem'>;
   onBack?: () => void;
   onOpenBudget: (budget: Budget, item?: BudgetItem) => void;
 }
@@ -81,12 +81,10 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onOpenBudget
     try {
       const signal = new AbortController().signal;
       const period = selected.month.slice(0, 10);
-      const [budgetsForUser, items] = await Promise.all([budgets.getBudgets(signal),
-        itemId == null ? Promise.resolve([]) : budgets.getBudgetItems(period, undefined, signal)]);
-      const exact = budgetsForUser.find((entry) => entry.id === selected.id && entry.month.slice(0, 10) === period);
-      const item = items.find((entry) => entry.id === itemId && entry.budgetId === selected.id && entry.budgetMonth?.slice(0, 10) === period);
+      const exact = await budgets.getBudgetPeriod(selected.id, period, signal);
+      const item = exact && itemId != null ? await budgets.getBudgetItem(itemId, selected.id, period, signal) : undefined;
       if (!exact || (itemId != null && !item)) throw new Error('Budget unavailable.');
-      onOpenBudget(exact, item);
+      onOpenBudget(exact, item ?? undefined);
     } catch (failure) {
       setOpenError(loadFailureCopy(classifyLoadFailure(failure), false));
     } finally {

@@ -18,11 +18,17 @@ export function budgetAmounts(budget: Budget, items: BudgetItem[]) {
   return { budgeted, unallocated, remaining };
 }
 
+function budgetListRank(item: BudgetItem): number {
+  if (!item.isSystemGenerated) return 0;
+  return isUnallocated(item) ? 2 : 1;
+}
+
 export function filterBudgetItems(items: BudgetItem[], search: string): BudgetItem[] {
   const query = search.trim().toLowerCase();
   return items.filter((item) => !item.isComponent &&
-    (!query || `${item.name} ${item.transactionCount} ${item.isRecurring ? 'recurring' : ''} ${item.isSystemGenerated ? 'system' : ''}`
-      .toLowerCase().includes(query)));
+    (!query || `${item.name} ${item.isRecurring ? 'recurring' : ''} ${item.isSystemGenerated ? 'system' : ''}`
+      .toLowerCase().includes(query)))
+    .sort((left, right) => budgetListRank(left) - budgetListRank(right));
 }
 
 export function budgetSpendRows(items: BudgetItem[], mode: SpendView, remaining: number) {

@@ -16,6 +16,11 @@ internal sealed class BudgetsControllerIntegrationTests : AuthenticatedIntegrati
     [TestCase("GET", "/api/budgets")]
     [TestCase("GET", "/api/budgets/items")]
     [TestCase("GET", "/api/budgets/proposal?budgetMonth=2026-07-01")]
+    [TestCase("GET", "/api/budgets/periods")]
+    [TestCase("GET", "/api/budgets/periods/41?budgetMonth=2026-07-01")]
+    [TestCase("GET", "/api/budgets/current")]
+    [TestCase("GET", "/api/budgets/items/71?budgetId=41&budgetMonth=2026-07-01")]
+    [TestCase("GET", "/api/budgets/items/71/history?budgetId=41&budgetMonth=2026-07-01")]
     [TestCase("POST", "/api/budgets")]
     [TestCase("PUT", "/api/budgets/41")]
     [TestCase("POST", "/api/budgets/41/finalize")]
@@ -88,6 +93,115 @@ internal sealed class BudgetsControllerIntegrationTests : AuthenticatedIntegrati
             Assert.That(item.Components.Single().Name, Is.EqualTo("Household"));
             Assert.That(item.Components.Single().SpentAmount, Is.EqualTo(320m));
         });
+    }
+
+    [Test]
+    public async Task GetBudgetPeriodOptions_ReturnsPickerDatesAndStatus()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/budgets/periods");
+        using var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var period = (await ReadAsync<IReadOnlyList<BudgetPeriodOption>>(response)).Data!.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(period.Id, Is.EqualTo(41));
+            Assert.That(period.Month, Is.EqualTo(new DateTime(2026, 7, 1)));
+            Assert.That(period.PeriodStartDate, Is.EqualTo(new DateTime(2026, 6, 25)));
+            Assert.That(period.IsFinalized, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task GetBudgetPeriod_ReturnsExactPlanningTotals()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/budgets/periods/41?budgetMonth=2026-07-01");
+        using var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var period = (await ReadAsync<Budget>(response)).Data!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(period.Id, Is.EqualTo(41));
+            Assert.That(period.AvailableAmount, Is.EqualTo(13_250m));
+            Assert.That(period.BudgetItemCount, Is.EqualTo(3));
+        });
+    }
+
+    [Test]
+    public async Task GetBudgetItemsForPeriod_ExcludesAnotherBudgetWithTheSameMonth()
+    {
+        var item = BudgetService.BudgetItems.Single();
+        BudgetService.ReplaceBudgetItems([item, item with { Id = 83, BudgetId = 43 }]);
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/budgets/items?budgetId=41&budgetMonth=2026-07-01");
+        using var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await ReadAsync<IReadOnlyList<BudgetItem>>(response)).Data!.Select(value => value.Id), Is.EqualTo(new[] { 71 }));
+    }
+
+    [Test]
+    public async Task GetBudgetItem_ReturnsExactItemSpend()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/budgets/items/71?budgetId=41&budgetMonth=2026-07-01");
+        using var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var item = (await ReadAsync<BudgetItem>(response)).Data!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(item.Id, Is.EqualTo(71));
+            Assert.That(item.SpentAmount, Is.EqualTo(2_125.75m));
+            Assert.That(item.Rules, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task GetRecurringBudgetItemHistory_ReturnsTheSelectedSeries()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/budgets/items/71/history?budgetId=41&budgetMonth=2026-07-01");
+        using var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await ReadAsync<IReadOnlyList<BudgetItem>>(response)).Data!.Select(item => item.Id), Is.EqualTo(new[] { 71 }));
+    }
+
+    [Test]
+    public async Task GetCurrentBudgetStatus_ReturnsAnActiveBudgetEnvelope()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/budgets/current");
+        using var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var status = (await ReadAsync<CurrentBudgetStatus>(response)).Data!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(status.Budget?.Id, Is.EqualTo(41));
+            Assert.That(status.OffTrack, Is.False);
+        });
+    }
+
+    [TestCase("/api/budgets/periods/41?budgetMonth=2026-08-01")]
+    [TestCase("/api/budgets/items/71?budgetId=43&budgetMonth=2026-07-01")]
+    [TestCase("/api/budgets/items/71/history?budgetId=41&budgetMonth=2026-08-01")]
+    public async Task ExactReads_ReturnNotFoundForTheWrongBudgetOrMonth(string path)
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, path);
+        using var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [TestCase("/api/budgets/periods/41")]
+    [TestCase("/api/budgets/items?budgetId=41")]
+    [TestCase("/api/budgets/items/71?budgetMonth=2026-07-01")]
+    [TestCase("/api/budgets/items/71/history?budgetId=0&budgetMonth=2026-07-01")]
+    public async Task ExactReads_RejectMissingScope(string path)
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, path);
+        using var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
     }
 
     [Test]

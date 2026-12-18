@@ -111,8 +111,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private IReadOnlyList<ZInAccount> overviewAccounts = Array.Empty<ZInAccount>();
         private IReadOnlyList<TransactionSummary> summaries = Array.Empty<TransactionSummary>();
         private IReadOnlyList<InsightTransactionRow> transactions = Array.Empty<InsightTransactionRow>();
-        private IReadOnlyList<Budget> overviewBudgets = Array.Empty<Budget>();
-        private IReadOnlyList<BudgetItem> overviewBudgetItems = Array.Empty<BudgetItem>();
+        private CurrentBudgetStatus? overviewBudget;
         private IReadOnlyList<SavingsGoal> overviewSavingsGoals = Array.Empty<SavingsGoal>();
         private ZInLoanOverview? overviewLoans;
 
@@ -246,24 +245,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 ? "Money out is higher than money in this month."
                 : "Money in is covering this month's outgoings.";
 
-        private Budget? CurrentOverviewBudget => overviewBudgets
-            .Where(budget => budget.PeriodStartDate.Date <= DateTime.Today &&
-                budget.PeriodEndDate.Date >= DateTime.Today)
-            .OrderByDescending(budget => budget.Month)
-            .FirstOrDefault();
+        private Budget? CurrentOverviewBudget => overviewBudget?.Budget;
 
         private int ActiveOverviewSavingsGoalCount => overviewSavingsGoals
             .Count(goal => string.Equals(goal.Status, "In progress", StringComparison.OrdinalIgnoreCase));
 
         private string OverviewBudgetStatus => CurrentOverviewBudget == null
             ? "No active budget"
-            : overviewBudgetItems.Any(item => !item.IsComponent && item.RemainingAmount < 0m)
+            : overviewBudget?.OffTrack == true
                 ? "Needs attention"
                 : "On track";
 
         private string OverviewBudgetStatusClass => CurrentOverviewBudget == null
             ? "neutral"
-            : overviewBudgetItems.Any(item => !item.IsComponent && item.RemainingAmount < 0m)
+            : overviewBudget?.OffTrack == true
                 ? "caution"
                 : "healthy";
 
@@ -854,21 +849,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private async Task LoadOverviewDataAsync()
         {
-            var budgetsTask = ZakaInsightsClient.GetAsync<IReadOnlyList<Budget>>("api/budgets");
+            var budgetTask = ZakaInsightsClient.GetAsync<CurrentBudgetStatus>("api/budgets/current");
             var savingsGoalsTask = ZakaInsightsClient.GetAsync<IReadOnlyList<SavingsGoal>>("api/savings/goals");
             var loansTask = ZakaInsightsClient.GetAsync<ZInLoanOverview>("api/loans");
 
-            await Task.WhenAll(budgetsTask, savingsGoalsTask, loansTask);
+            await Task.WhenAll(budgetTask, savingsGoalsTask, loansTask);
 
-            overviewBudgets = await budgetsTask;
+            overviewBudget = await budgetTask;
             overviewSavingsGoals = await savingsGoalsTask;
             overviewLoans = await loansTask;
 
-            var currentBudget = CurrentOverviewBudget;
-            overviewBudgetItems = currentBudget == null
-                ? Array.Empty<BudgetItem>()
-                : await ZakaInsightsClient.GetAsync<IReadOnlyList<BudgetItem>>(
-                    $"api/budgets/items?budgetMonth={currentBudget.Month:yyyy-MM-dd}");
         }
 
         private bool IsEditingDescription(InsightTransactionRow transaction) =>

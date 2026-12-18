@@ -56,9 +56,9 @@ test('Android Back consumes a local step only while its screen is focused', () =
 
 test('Split line Back closes its in-screen editor, and Budget form Back remains focus scoped', () => {
   const split = read('features/transactions/presentation/screens/SplitTransactionView.tsx');
-  assert.match(split, /if \(inFlight.current\) return;\s+if \(currentLine && !direct\) setEditing\(null\);\s+else navigation.goBack\(\)/);
+  assert.match(split, /if \(inFlight.current\) return;\s+if \(currentLine && !direct\) \{\s+addPending.current = false;\s+setAdding\(false\);\s+setEditing\(null\);\s+\}\s+else navigation.goBack\(\)/);
   assert.match(split, /useFocusedBack\(currentLine && !direct \? goBack : undefined\)/);
-  assert.match(split, /onCancel=\{goBack\}/);
+  assert.doesNotMatch(split, /onCancel=\{goBack\}/);
   assert.match(split, /event.preventDefault\(\)/);
   const budget = read('features/budgets/presentation/BudgetItemFormView.tsx');
   assert.match(budget, /useFocusedBack\(section !== 'item' \? goBack : undefined\)/);

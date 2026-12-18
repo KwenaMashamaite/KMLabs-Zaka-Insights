@@ -40,7 +40,7 @@
                     <BusyButton Variant="Variant.Outlined"
                                 Color="Color.Primary"
                                 Size="Size.Medium"
-                                Disabled="@isLoadingSalarySetup"
+                                Disabled="@(isLoadingSalarySetup || isLoadingBudgetPeriod)"
                                 IsBusy="@isLoadingSalarySetup"
                                 BusyText="Preparing..."
                                 OnClick="OpenSalaryDialog">
@@ -72,6 +72,10 @@
             {
                 <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
                     @actionErrorMessage
+                    @if (!isLoadingBudgetPeriod && SelectedSalary == null && selectedSalaryKey != null)
+                    {
+                        <MudButton Variant="Variant.Text" OnClick="() => OnBudgetMonthChanged(selectedSalaryKey)">Retry</MudButton>
+                    }
                 </MudAlert>
             }
 
@@ -1167,6 +1171,7 @@
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Primary"
                                Size="Size.Medium"
+                               Disabled="@isLoadingBudgetFormOptions"
                                OnClick="OpenCreateBudgetRuleDialog">
                         Add rule
                     </MudButton>
@@ -1176,7 +1181,7 @@
                         {
                             <span>
                                 @rule.Label
-                                <button type="button" @onclick="() => EditRule(rule.RuleIndexes)" aria-label="Edit rule">
+                                <button type="button" disabled="@isLoadingBudgetFormOptions" @onclick="() => EditRule(rule.RuleIndexes)" aria-label="Edit rule">
                                     <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
                                 </button>
                                 <button type="button" @onclick="() => RemoveRule(rule.RuleIndexes)" aria-label="Remove rule">

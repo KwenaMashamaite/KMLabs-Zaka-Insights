@@ -41,14 +41,20 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
   const styles = createTransactionStyles(colors);
   const viewModel = useTransactionLedgerViewModel(client, filter);
   const sheet = useTransactionActionSheet();
+  const { finishAction } = sheet;
   const [sortOpen, setSortOpen] = useState(false);
   const handleChange = useCallback((transaction: TransactionRecord, kind: TransactionChangeKind) => {
+    finishAction();
     viewModel.updateTransaction(transaction);
     if (kind === 'category') {
       void viewModel.refresh();
     }
-  }, [viewModel.refresh, viewModel.updateTransaction]);
-  useTransactionChangeListener(routeKey, handleChange, viewModel.refresh);
+  }, [finishAction, viewModel.refresh, viewModel.updateTransaction]);
+  const refreshAfterWrite = useCallback(() => {
+    finishAction();
+    void viewModel.refresh();
+  }, [finishAction, viewModel.refresh]);
+  useTransactionChangeListener(routeKey, handleChange, refreshAfterWrite);
   const refreshControl = useLoadRefreshControl(viewModel.state.activity, () => void viewModel.refresh());
   const byDate = viewModel.filter.sort.sortBy === 1;
   const sections = useMemo(() => byDate ? groupLedgerByDate(viewModel.visibleTransactions) :
@@ -139,10 +145,9 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
       {sortOpen ? <TransactionSortSheet sort={viewModel.filter.sort} singleAccount={singleAccount}
         onClose={() => setSortOpen(false)} onConfirm={(sort) => { viewModel.setSort(sort); setSortOpen(false); }} /> : null}
       {sheet.transaction ? (
-        <TransactionActionSheet key={ledgerRowKey(sheet.transaction)} client={client} transaction={sheet.transaction}
+        <TransactionActionSheet key={ledgerRowKey(sheet.transaction)} client={client} transaction={sheet.transaction} visible={sheet.visible}
           onClose={() => sheet.close()}
-          onNavigate={(route, transaction, split) => {
-            sheet.close(false);
+          onNavigate={(route, transaction, split) => sheet.launch(() => {
             if (route === 'Split') {
               navigation.navigate(route, { transaction, originRouteKey: routeKey, split });
             } else if (route === 'EditName' || route === 'EditDescription' || route === 'ChangeCategory') {
@@ -150,7 +155,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
             } else {
               navigation.navigate(route, { transaction });
             }
-          }}
+          })}
           onUpdated={(updated) => {
             if (updated) {
               viewModel.updateTransaction(updated);

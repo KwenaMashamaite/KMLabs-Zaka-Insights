@@ -1,6 +1,6 @@
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Keyboard, StyleSheet, Text, View } from 'react-native';
 import { useFocusedBack } from '../../../shared/navigation/useFocusedBack';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -16,6 +16,7 @@ import { TextField } from '../../../shared/components/TextField';
 import { Toggle } from '../../../shared/components/Toggle';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
+import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
@@ -27,6 +28,7 @@ import { formatCurrency, formatDayMonth, formatLongMonth } from '../viewmodels/b
 import { applyComponentTreatment, ComponentTreatment } from '../viewmodels/budgetItemFormRules';
 import { resolveBudgetIcon } from '../viewmodels/budgetIconCatalog';
 import { useBudgetItemFormViewModel } from '../viewmodels/useBudgetItemFormViewModel';
+import { canonicalBudgetMonth } from '../viewmodels/budgetPeriodRules';
 import { getBudgetKey } from '../viewmodels/useBudgetsOverviewViewModel';
 import { BudgetStackParamList } from './BudgetNavigation';
 import { BudgetChoiceSheet } from './components/BudgetChoiceSheet';
@@ -39,7 +41,7 @@ interface BudgetItemFormViewProps {
   budget: Budget;
   budgetItem?: BudgetItem;
   client: IBudgetsApiClient;
-  items: BudgetItem[];
+  items?: BudgetItem[];
   navigation: NativeStackNavigationProp<BudgetStackParamList, 'BudgetItemForm'>;
 }
 
@@ -52,7 +54,6 @@ const componentLabels = { include: 'Include in this item', exclude: 'Exclude fro
 
 export function BudgetItemFormView({ budget, budgetItem, client, items, navigation }: BudgetItemFormViewProps) {
   const { colors } = useAppTheme();
-  const model = useBudgetItemFormViewModel(client, budget, items, budgetItem);
   const [section, setSection] = useState<FormSection>('item');
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [ruleIndex, setRuleIndex] = useState<number | null>(null);
@@ -60,9 +61,15 @@ export function BudgetItemFormView({ budget, budgetItem, client, items, navigati
   const [classificationDraft, setClassificationDraft] = useState<ClassificationDraft | null>(null);
   const [componentDraft, setComponentDraft] = useState<ComponentDraft | null>(null);
   const [saved, setSaved] = useState<BudgetItem | null>(null);
-  const { isSaving, options } = model;
-  const refresh = () => { void options.refresh(); };
-  const refreshControl = useLoadRefreshControl(options.activity, refresh);
+  const month = canonicalBudgetMonth(budget.month);
+  const loadComponents = useCallback((signal: AbortSignal) => client.getBudgetItems(budget.id, month, signal), [client, budget.id, month]);
+  const components = useLoadBoundary(`budget-component-options:${budget.id}:${month}`, loadComponents,
+    !items && !budget.isFinalized && (section === 'components' || !!budgetItem?.components.length));
+  const model = useBudgetItemFormViewModel(client, budget, items ?? components.data ?? [], budgetItem,
+    overlay === 'rule' || overlay === 'category' ? overlay : undefined, !!(items ?? components.data));
+  const { isSaving } = model;
+  const refreshComponents = () => { void components.refresh(); };
+  const refreshControl = useLoadRefreshControl(components.activity, refreshComponents);
   usePreventRemove(isSaving, () => {});
   useEffect(() => {
     if (saved && !isSaving) navigation.popTo('Overview', { savedItemId: saved.id, savedItemName: saved.name, itemBudgetKey: getBudgetKey(budget) });
@@ -111,7 +118,7 @@ export function BudgetItemFormView({ budget, budgetItem, client, items, navigati
     <Screen header={<ScreenHeader title={title} description={description} eyebrow="Budgets"
       subtitle={section === 'item' ? formatLongMonth(budget.month) : model.name || 'Budget item'}
       onBack={isSaving ? undefined : goBack} />}
-      refreshControl={refreshControl}
+      refreshControl={section === 'components' && !items ? refreshControl : undefined}
       footer={model.readOnly ? undefined : (
         <View style={styles.actions}>
           <ActionButton label="Cancel" variant="secondary" disabled={isSaving} onPress={goBack} />
@@ -127,8 +134,7 @@ export function BudgetItemFormView({ budget, budgetItem, client, items, navigati
         </View>
       )}>
       {model.readOnly ? <FeedbackNotice title="Budget item is read-only" message="System-managed items and finalized budgets can’t be edited." tone="info" /> : (
-        <LoadBoundary state={options} loadingLabel="Loading matching options" failureTitle="Couldn’t load matching options"
-          empty={false} emptyTitle="" emptyMessage="" onRetry={refresh}>
+        <>
           {section === 'item' ? (
             <View style={styles.stack}>
               <TextField label="Budget item name" placeholder="Enter a name" value={model.name} onChangeText={model.setName} editable={!isSaving} />
@@ -182,25 +188,35 @@ export function BudgetItemFormView({ budget, budgetItem, client, items, navigati
               ))}
             </View>
           ) : (
-            <View style={styles.stack}>
-              {model.availableComponents.length ? model.availableComponents.map((component) => (
-                <SheetAction key={component.id} leading={<BudgetItemIcon icon={component.icon} size={36} />} label={component.name}
-                  hint={`${formatCurrency(component.amount)} · ${{ include: 'Included', exclude: 'Excluded', neither: 'Not selected' }[currentTreatment(component.id)]}`}
-                  onPress={() => { setComponentId(component.id); setOverlay('component'); }} />
-              )) : <FeedbackNotice title="No other budget items" message="There are no eligible components for this budget item." tone="info" variant="panel" />}
-              <Panel>
-                <Text style={[typography.body, { color: colors.text }]}>Parent slice: {formatCurrency(model.resolvedAmount)}</Text>
-                <Text style={[typography.body, { color: colors.text }]}>Included total: {formatCurrency(model.selectedComponentTotal)}</Text>
-              </Panel>
-              {tooMuch ? <FeedbackNotice title="Included items exceed the parent slice" message="Remove a component or increase the parent amount." /> : null}
-            </View>
+            <LoadBoundary state={items ? { ...components, data: items } : components} loadingLabel="Loading budget components"
+              failureTitle="Couldn’t load budget components" empty={false} emptyTitle="" emptyMessage="" onRetry={refreshComponents}>
+              <View style={styles.stack}>
+                {model.availableComponents.length ? model.availableComponents.map((component) => (
+                  <SheetAction key={component.id} leading={<BudgetItemIcon icon={component.icon} size={36} />} label={component.name}
+                    hint={`${formatCurrency(component.amount)} · ${{ include: 'Included', exclude: 'Excluded', neither: 'Not selected' }[currentTreatment(component.id)]}`}
+                    onPress={() => { setComponentId(component.id); setOverlay('component'); }} />
+                )) : <FeedbackNotice title="No other budget items" message="There are no eligible components for this budget item." tone="info" variant="panel" />}
+                <Panel>
+                  <Text style={[typography.body, { color: colors.text }]}>Parent slice: {formatCurrency(model.resolvedAmount)}</Text>
+                  <Text style={[typography.body, { color: colors.text }]}>Included total: {formatCurrency(model.selectedComponentTotal)}</Text>
+                </Panel>
+                {tooMuch ? <FeedbackNotice title="Included items exceed the parent slice" message="Remove a component or increase the parent amount." /> : null}
+              </View>
+            </LoadBoundary>
           )}
-        </LoadBoundary>
+        </>
       )}
       {overlay === 'icon' ? <BudgetIconPicker selected={model.icon} onSelect={model.setIcon} onClose={close} /> : null}
-      {overlay === 'category' ? <BudgetChoiceSheet title="Choose category" searchable options={[0, ...model.categories.map(({ id }) => id)]}
-        labelFor={(id) => id === 0 ? 'None' : model.categories.find((entry) => entry.id === id)?.name ?? String(id)}
-        selected={model.categoryId ?? 0} onSelect={(id) => model.setCategoryId(id || null)} onClose={close} /> : null}
+      {overlay === 'category' ? model.categoriesState.data ? (
+        <BudgetChoiceSheet title="Choose category" searchable options={[0, ...model.categories.map(({ id }) => id)]}
+          labelFor={(id) => id === 0 ? 'None' : model.categories.find((entry) => entry.id === id)?.name ?? String(id)}
+          selected={model.categoryId ?? 0} onSelect={(id) => model.setCategoryId(id || null)} onClose={close} />
+      ) : (
+        <BottomSheet visible title="Choose category" onClose={close}>
+          <LoadBoundary state={model.categoriesState} loadingLabel="Loading transaction categories" failureTitle="Couldn’t load transaction categories"
+            empty={false} emptyTitle="" emptyMessage="" onRetry={() => { void model.categoriesState.refresh(); }}>{null}</LoadBoundary>
+        </BottomSheet>
+      ) : null}
       {overlay === 'from' || overlay === 'to' ? <BudgetItemDatePicker value={overlay === 'from' ? model.fromDate : model.toDate}
         start={budget.periodStartDate} end={budget.periodEndDate} onClose={close} onSelect={overlay === 'from' ? model.setFromDate : model.setToDate} /> : null}
       {overlay === 'component' && selectedComponent ? <BudgetChoiceSheet title="Component treatment" options={selectedComponent.parentBudgetItemId && selectedComponent.parentBudgetItemId !== budgetItem?.id

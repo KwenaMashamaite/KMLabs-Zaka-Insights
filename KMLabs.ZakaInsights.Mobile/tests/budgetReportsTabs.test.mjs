@@ -113,7 +113,7 @@ test('selecting an older Period opens the matching budget by both ID and month a
   });
   const render = (active) => {
     hooks.reset();
-    return useBudgetReportHistory({ client: {}, budgets: { getBudgets: async () => [{ id: 7, month: '2026-04-01' }, exact] }, enabled: true, active, onOpen: finish }).content;
+    return useBudgetReportHistory({ client: {}, budgets: { getBudgetPeriod: async (id, month) => id === exact.id && month === exact.month ? exact : null }, enabled: true, active, onOpen: finish }).content;
   };
   const tab = (tree) => find(tree, (node) => node.type === 'PanelTabs');
   const original = render(true);

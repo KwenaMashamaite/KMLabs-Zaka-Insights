@@ -39,7 +39,6 @@ export class InsightsOverviewClient {
   public async load(signal: AbortSignal, previous?: InsightsSnapshot, requested?: TransactionFilterState): Promise<InsightsSnapshot> {
     const today = new Date();
     const month = monthKey(today);
-    const todayKey = month + '-' + String(today.getDate()).padStart(2, '0');
     const scope = requested ?? createTransactionFilter(month);
     const inScope = previous && sameInsightScope(previous.scope, scope);
     const unavailable: Source[] = [];
@@ -62,12 +61,8 @@ export class InsightsOverviewClient {
       read('accounts', () => this.transactions.getAccounts(signal)),
       read('loans', () => this.loans(signal)),
       read('budget', async () => {
-        const budgets = await this.budgets.getBudgets(signal);
-        const active = budgets.filter((item) => item.periodStartDate.slice(0, 10) <= todayKey && item.periodEndDate.slice(0, 10) >= todayKey)
-          .sort((a, b) => b.month.localeCompare(a.month))[0] ?? null;
-        if (!active) return { active, offTrack: false };
-        const items = await this.budgets.getBudgetItems(active.month.slice(0, 7) + '-01', undefined, signal);
-        return { active, offTrack: items.some((item) => item.budgetId === active.id && !item.isComponent && item.remainingAmount < 0) };
+        const { budget: active, offTrack } = await this.budgets.getCurrentBudget(signal);
+        return { active, offTrack };
       }),
       read('goals', () => this.savings.getGoals(signal)),
     ]);

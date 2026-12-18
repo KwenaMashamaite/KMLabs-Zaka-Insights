@@ -1,43 +1,41 @@
+import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { CartesianChart } from '../../../../shared/charts/CartesianChart';
-import { datePosition } from '../../../../shared/charts/chartScale';
+import { ChartLegend } from '../../../../shared/charts/ChartLegend';
 import { Panel } from '../../../../shared/components/Panel';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
-import { SalaryHistoryMetric, SalaryHistoryPoint } from '../../models/SalaryApiTypes';
-import { salaryHistoryMetrics } from '../../viewmodels/salaryHistorySeries';
-import { formatCurrency, formatSalaryMonth } from '../../viewmodels/salaryPayslipList';
+import type { SalaryHistoryMetric, SalaryHistoryPoint } from '../../models/SalaryApiTypes';
+import { salaryOverviewMetrics, salaryOverviewMonths } from '../../viewmodels/salaryHistoryOverview';
+import { SalaryHistoryPlot } from './SalaryHistoryPlot';
+import { SalaryMonthlyValues } from './SalaryMonthlyValues';
 
 interface SalaryHistoryChartProps {
   metric: SalaryHistoryMetric;
   points: SalaryHistoryPoint[];
   observed: SalaryHistoryPoint[];
-  latest?: SalaryHistoryPoint;
-  summaryLabel: string;
-  summaryValue: string;
 }
 
-export function SalaryHistoryChart({ metric, points, observed, latest, summaryLabel, summaryValue }: SalaryHistoryChartProps) {
+export function SalaryHistoryChart({ metric, points, observed }: SalaryHistoryChartProps) {
   const { colors } = useAppTheme();
-  const metrics: Array<Exclude<SalaryHistoryMetric, 'all'>> = metric === 'all' ? ['ctc', 'gross', 'nett', 'deductions'] : [metric];
-  const label = (name: SalaryHistoryMetric) => salaryHistoryMetrics.find(({ id }) => id === name)?.label ?? name;
-  const observedMonths = new Set(observed.map(({ month }) => month));
-  const palette = { ctc: colors.positive, gross: colors.informationText, nett: colors.text, deductions: colors.error };
+  const [expanded, setExpanded] = useState(false);
+  const palette = { ctc: colors.muted, gross: colors.feedback.success.border, nett: colors.informationText, deductions: colors.feedback.error.border };
+  const series = salaryOverviewMetrics(metric).map((entry) => ({ ...entry, color: palette[entry.id] }));
+  const months = salaryOverviewMonths(points, observed);
+  const latestMonth = observed.at(-1)?.month;
+  const title = metric === 'all' ? 'Salary over time' : `${series[0].label} over time`;
 
   return (
     <Panel style={styles.stack}>
-      <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{summaryLabel}</Text>
-      <Text style={[typography.body, { color: colors.muted }]}>{summaryValue}</Text>
-      <CartesianChart points={points.map((point) => ({ key: point.month,
-        label: formatSalaryMonth(point.month), position: datePosition(point.month, 'month'),
-        values: metrics.map((name) => observedMonths.has(point.month) ? point[name] : undefined) }))}
-        series={metrics.map((name) => ({ label: label(name), color: palette[name] }))}
-        unitLabel="Amount (ZAR) · Gaps are months without imported payslips" formatValue={formatCurrency} valueLabel="monthly values" />
-      {latest ? <Text style={[typography.body, { color: colors.text }]}>
-        Latest nett pay · {formatSalaryMonth(latest.month)} · {formatCurrency(latest.nett)}
-      </Text> : null}
+      <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{title}</Text>
+      <SalaryHistoryPlot months={months} series={series} />
+      <ChartLegend entries={series} />
+      {months.some(({ actual }) => !actual) ? (
+        <Text style={[typography.caption, { color: colors.muted }]}>Gaps show months without a payslip.</Text>
+      ) : null}
+      <SalaryMonthlyValues months={months} series={series} latestMonth={latestMonth} expanded={expanded}
+        onToggle={() => setExpanded(!expanded)} />
     </Panel>
   );
 }
 
-const styles = StyleSheet.create({ stack: { gap: spacing.sm } });
+const styles = StyleSheet.create({ stack: { gap: spacing.md } });

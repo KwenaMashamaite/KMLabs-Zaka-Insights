@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import ts from 'typescript';
 import { LoadController } from '../src/shared/feedback/LoadController.ts';
-import { describeOverrideHistory, formatOverrideHistoryDate, loadOverrideHistory, overrideHistoryKey } from '../src/features/transactions/viewmodels/transactionOverrideHistory.ts';
+import { describeOverrideHistory, formatOverrideHistoryDate, formatOverrideHistoryTime, groupOverrideHistory, loadOverrideHistory, overrideHistoryKey } from '../src/features/transactions/viewmodels/transactionOverrideHistory.ts';
 
 const source = await readFile(new URL('../src/features/transactions/services/TransactionsApiClient.ts', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, {
@@ -76,4 +76,69 @@ test('a failed refresh retains the current record and rows and retry uses the sa
   assert.deepEqual(calls.map(([provider, id]) => [provider, id]), [['Bank A/1', 41], ['Bank A/1', 41], ['Bank A/1', 41]]);
   assert.equal(new Set(calls.map((call) => call[2])).size, 3);
   controller.deactivate();
+});
+
+test('groups timeline entries by local day without reordering tied events or dropping invalid dates', () => {
+  const groups = groupOverrideHistory([...rows, { ...rows[2], id: 3, changedAtUtc: 'invalid' }]);
+  assert.deepEqual(groups.map(({ entries }) => entries.map(({ id }) => id)), [[9, 8], [4], [3]]);
+  assert.match(groups[0].day, /2026/);
+  assert.match(groups[1].day, /2025/);
+  assert.equal(groups[2].day, 'Date unavailable');
+  assert.match(formatOverrideHistoryTime(rows[0].changedAtUtc), /^\d{2}:\d{2}$/);
+  assert.equal(formatOverrideHistoryTime('invalid'), 'Time unavailable');
+});
+
+const screenSource = await readFile(new URL('../src/features/transactions/presentation/screens/OverrideHistoryView.tsx', import.meta.url), 'utf8');
+const screenJs = ts.transpileModule(screenSource, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+}).outputText;
+const jsx = (type, props) => ({ type, props });
+const ui = (name) => ({ [name]: name });
+function renderHistory(data, onBack) {
+  const module = { exports: {} };
+  const mocks = {
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
+    'react-native': { Text: 'Text', View: 'View', StyleSheet: { create: (styles) => styles, hairlineWidth: 1 } },
+    'kmlabs.components.reactnative': ui('InformationHelp'),
+    '../../../../shared/components/ControlIcon': ui('ControlIcon'),
+    '../../../../shared/components/Panel': ui('Panel'),
+    '../../../../shared/components/Screen': ui('Screen'),
+    '../../../../shared/components/ScreenHeader': ui('ScreenHeader'),
+    '../../../../shared/feedback/LoadBoundary': ui('LoadBoundary'),
+    '../../../../shared/feedback/useLoadRefreshControl': { useLoadRefreshControl: () => 'RefreshControl' },
+    '../../../../theme/AppThemeProvider': { useAppTheme: () => ({ colors: {} }) },
+    '../../../../theme/layoutTokens': { radius: { pill: 999 }, spacing: { xs: 4, sm: 8, md: 12 }, typography: {} },
+    '../../viewmodels/transactionOverrideHistory': { describeOverrideHistory, formatOverrideHistoryDate, formatOverrideHistoryTime, groupOverrideHistory },
+    '../../viewmodels/useOverrideHistoryViewModel': { useOverrideHistoryViewModel: () => ({ data, refresh: () => {} }) },
+    '../components/TransactionSummaryCard': ui('TransactionSummaryCard'),
+  };
+  new Function('require', 'module', 'exports', screenJs)((name) => {
+    assert.ok(name in mocks, name);
+    return mocks[name];
+  }, module, module.exports);
+  return module.exports.OverrideHistoryView({ client: {}, navigation: { goBack: onBack }, transaction: record });
+}
+
+function* walkHistory(node) {
+  if (Array.isArray(node)) {
+    for (const child of node) yield* walkHistory(child);
+  } else if (node && typeof node === 'object') {
+    yield node;
+    yield* walkHistory(node.props?.children);
+  }
+}
+
+test('history presents the compact summary and dated timeline with Back and no Close footer', () => {
+  let backs = 0;
+  const screen = renderHistory(rows, () => { backs++; });
+  assert.equal(screen.props.footer, undefined);
+  screen.props.header.props.onBack();
+  assert.equal(backs, 1);
+  const nodes = [...walkHistory(screen)];
+  assert.ok(nodes.some((node) => node.type === 'TransactionSummaryCard' && !node.props.expanded && node.props.transaction === record));
+  assert.ok(nodes.some((node) => node.type === 'InformationHelp' && node.props.subject === 'override history'));
+  assert.equal(nodes.filter((node) => node.type === 'Panel').length, 2);
+  assert.deepEqual(nodes.filter((node) => node.type === 'ControlIcon').map(({ props }) => props.name), ['edit', 'undo', 'edit']);
+  assert.ok(nodes.some((node) => node.props.accessibilityLabel === 'Previous value: Household. New value: Groceries.'));
+  assert.equal([...walkHistory(renderHistory([], () => {}))].find((node) => node.type === 'LoadBoundary').props.empty, true);
 });

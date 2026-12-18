@@ -23,6 +23,7 @@ const artwork = {
   settings: require('../../../assets/about/settings.webp'),
   preferences: require('../../../assets/about/settings.webp'),
   category: require('../../../assets/about/tag.webp'),
+  transfer: require('../../../assets/about/transfer.webp'),
   search: require('../../../assets/about/search.webp'),
   filter: require('../../../assets/feature-icons/filter.webp'),
   sort: require('../../../assets/feature-icons/sort.webp'),

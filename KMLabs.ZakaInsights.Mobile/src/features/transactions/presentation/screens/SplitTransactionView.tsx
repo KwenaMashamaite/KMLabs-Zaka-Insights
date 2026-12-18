@@ -1,10 +1,9 @@
-import { TransactionMatchPanel } from '../components/TransactionMatchPanel';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useRef, useState } from 'react';
+import { InformationHelp } from 'kmlabs.components.reactnative';
 import { useFocusedBack } from '../../../../shared/navigation/useFocusedBack';
 import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
-import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
 import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { Panel } from '../../../../shared/components/Panel';
@@ -13,15 +12,17 @@ import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
 import { LoadingSkeleton } from '../../../../shared/feedback/LoadingSkeleton';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { spacing, typography } from '../../../../theme/layoutTokens';
+import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import type { TransactionSplit } from '../../models/TransactionSplit';
 import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
-import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
-import { ledgerAccountSuffix, ledgerAmount, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
-import { splitAmountCents, SplitDraftLine } from '../../viewmodels/transactionSplitDraft';
+import { formatMoney } from '../../viewmodels/transactionFormatting';
+import { ledgerAmount } from '../../viewmodels/transactionLedgerPresentation';
+import { newSplitLine, splitAmountCents, type SplitDraftLine } from '../../viewmodels/transactionSplitDraft';
 import { useSplitTransactionViewModel } from '../../viewmodels/useSplitTransactionViewModel';
+import { SplitAllocationStatus } from '../components/SplitAllocationStatus';
+import { TransactionSummaryCard } from '../components/TransactionSummaryCard';
 import { SplitLineEditor } from '../components/SplitLineEditor';
 import { useTransactionChanges } from '../TransactionChanges';
 
@@ -33,30 +34,32 @@ interface SplitTransactionViewProps {
   split?: TransactionSplit;
 }
 
+const blankLine = { ...newSplitLine('new'), amount: '' };
+const splitHelp = {
+  title: 'About split lines',
+  introduction: 'Use at least two lines. The amounts must add up to the original transaction amount.',
+  blocks: [{ type: 'paragraph', text: 'The original bank record stays visible. Budgets, reports and insights use the split lines.' }],
+} as const;
+
 export function SplitTransactionView({ client, navigation, transaction, originRouteKey, split }: SplitTransactionViewProps) {
   const { colors } = useAppTheme();
   const viewModel = useSplitTransactionViewModel(client, transaction, split);
   const { refreshOrigin } = useTransactionChanges();
   const [editing, setEditing] = useState<string | null>(transaction.parentTransactionId != null ? 'saved-' + transaction.id : null);
+  const [adding, setAdding] = useState(false);
+  const addPending = useRef(false);
   const [direct, setDirect] = useState(transaction.parentTransactionId != null);
   const [confirmRevert, setConfirmRevert] = useState(false);
   const inFlight = useRef(false);
   const parent = viewModel.parent;
   const record = parent ?? transaction;
   const name = record.nameOverride || record.descriptionOverride || record.description;
-  const account = ledgerAccountSuffix(record.accountNumber);
-  const meta = [formatDate(record.date), record.provider, account].filter(Boolean).join(' · ');
   const amount = ledgerAmount(record);
   const signedAmount = amount.amount == null ? '—'
     : (amount.direction === 'in' ? '+' : amount.direction === 'out' ? '−' : '') + formatMoney(amount.amount);
-  const currentLine = viewModel.children.find((line) => line.key === editing);
+  const currentLine = adding ? blankLine : viewModel.children.find((line) => line.key === editing);
   const busy = viewModel.isSaving || viewModel.isRefreshing;
   const title = direct ? 'Edit split line' : record.isSplitParent ? 'Manage split' : 'Split transaction';
-  const balance = viewModel.balance;
-  const balanceText = balance.remainingCents === 0 ? 'Balanced'
-    : balance.remainingCents > 0 ? formatMoney(balance.remainingCents / 100) + ' left to allocate'
-      : formatMoney(-balance.remainingCents / 100) + ' over the original amount';
-
   useEffect(() => navigation.addListener('beforeRemove', (event) => {
     if (inFlight.current) {
       event.preventDefault();
@@ -65,7 +68,11 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
 
   function goBack() {
     if (inFlight.current) return;
-    if (currentLine && !direct) setEditing(null);
+    if (currentLine && !direct) {
+      addPending.current = false;
+      setAdding(false);
+      setEditing(null);
+    }
     else navigation.goBack();
   }
   useFocusedBack(currentLine && !direct ? goBack : undefined);
@@ -97,11 +104,17 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
 
   if (parent && currentLine) {
     return <SplitLineEditor key={currentLine.key} parent={parent} parentAmount={viewModel.parentAmount} line={currentLine} lines={viewModel.children}
-      direct={direct} options={viewModel.categoryOptions} busy={busy} failure={viewModel.writeFailure}
+      mode={adding ? 'add' : direct ? 'direct' : 'edit'} options={viewModel.categoryOptions} busy={busy} failure={viewModel.writeFailure}
       lineFits={viewModel.changedLineFits} onOpenFullSplit={stageLine}
-      onCancel={goBack}
+      onBack={goBack}
       onConfirm={(line) => {
-        if (direct) {
+        if (adding) {
+          if (addPending.current && viewModel.addChild(line)) {
+            addPending.current = false;
+            viewModel.clearWriteFailure();
+            setAdding(false);
+          }
+        } else if (direct) {
           void finish(() => viewModel.saveLine(line));
         } else {
           stageLine(line);
@@ -113,37 +126,19 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
     <Screen
       refreshControl={!viewModel.draftChanged ? <RefreshControl refreshing={viewModel.isRefreshing}
         onRefresh={() => void viewModel.refresh()} /> : undefined}
-      header={<ScreenHeader eyebrow="Transactions" title={title} description={direct ? 'Adjust how this part of the transaction is recorded.' : record.isSplitParent ? 'Review or change how this transaction is divided.' : 'Divide one transaction into parts without changing its total.'} onBack={goBack} />}
+      header={<ScreenHeader eyebrow="Transactions" title={title} description={direct ? 'Adjust how this part of the transaction is recorded.' : record.isSplitParent ? 'Review or change how this transaction is divided.' : 'Divide a transaction without changing its total.'} onBack={goBack} />}
       footer={parent ? (
         <View style={styles.footer}>
-          <View style={styles.balance} accessibilityLiveRegion="polite">
-            <View style={styles.summaryRow}>
-              <Text style={[typography.caption, { color: colors.muted }]}>Allocated / original</Text>
-              <Text style={[styles.total, { color: colors.text }]}>
-                {formatMoney(balance.allocatedCents / 100)} / {formatMoney(viewModel.parentAmount)}
-              </Text>
-            </View>
-            <Text style={[typography.compactLabel, { color: balance.remainingCents === 0 ? colors.positive
-              : balance.remainingCents < 0 ? colors.error : colors.informationText }]}>{balanceText}</Text>
-          </View>
+          <SplitAllocationStatus balance={viewModel.balance} />
           {parent.isSplitParent ? <ActionButton label="Revert split" variant="danger" disabled={busy}
             onPress={() => { viewModel.clearWriteFailure(); setConfirmRevert(true); }} /> : null}
-          <ConfirmationActions confirmLabel="Save split" busy={busy} confirmDisabled={!viewModel.canSave}
-            onCancel={goBack} onConfirm={() => void finish(viewModel.save)} />
+          <ActionButton label="Save split" busy={busy} disabled={!viewModel.canSave || busy}
+            onPress={() => { if (viewModel.canSave && !busy) void finish(viewModel.save); }} />
         </View>
-      ) : <ActionButton label="Cancel" variant="secondary" onPress={goBack} />}
+      ) : undefined}
     >
       <View style={styles.content}>
-        <TransactionMatchPanel transaction={record} style={styles.summary}>
-          <View style={styles.summaryRow}>
-            <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
-            <Text style={[typography.contentHeading, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
-          </View>
-          <Text style={[typography.caption, { color: colors.muted }]}>{meta}</Text>
-        </TransactionMatchPanel>
-        <Text style={[typography.body, { color: colors.muted }]}>
-          The original bank record stays visible. Budgets, reports and insights use the split lines while this split is active.
-        </Text>
+        <TransactionSummaryCard transaction={record} descriptionLabel="Original description" />
         {viewModel.isLoading ? <LoadingSkeleton label="Loading split lines" rows={2} /> : null}
         {viewModel.loadError || viewModel.loadFailure ? (
           <FeedbackNotice title="Couldn’t load the split" message={viewModel.loadError ?? (viewModel.loadFailure ? loadFailureCopy(viewModel.loadFailure, false) : undefined)}
@@ -151,32 +146,55 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
         ) : null}
         {parent ? (
           <>
-            {viewModel.children.map((line, index) => {
-              const cents = splitAmountCents(line.amount);
-              return (
-                <View key={line.key} style={styles.line}>
-                  <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Line {index + 1}</Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Edit split line ${index + 1}: ${line.description || 'no description'}`}
-                    disabled={busy} accessibilityState={{ disabled: busy }}
-                    onPress={() => { viewModel.clearWriteFailure(); setEditing(line.key); }}>
-                    <Panel style={styles.linePanel}>
-                      <ControlIcon name="edit" color={colors.muted} size={18} />
+            <View style={styles.sectionHeading}>
+              <View style={styles.sectionTitle}>
+                <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Split lines</Text>
+                <InformationHelp subject="split lines" document={splitHelp} />
+              </View>
+              <ActionButton label="Add line" icon="plus" variant="secondary" disabled={busy}
+                onPress={() => {
+                  if (busy || inFlight.current) return;
+                  viewModel.clearWriteFailure();
+                  addPending.current = true;
+                  setAdding(true);
+                }} />
+            </View>
+            <Panel style={styles.lineGroup}>
+              {viewModel.children.map((line, index) => {
+                const cents = splitAmountCents(line.amount);
+                return (
+                  <View key={line.key}>
+                    {index > 0 ? <View style={[styles.divider, { backgroundColor: colors.softBorder }]} /> : null}
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Edit split line ${index + 1}: ${line.description || 'no description'}`}
+                      disabled={busy} accessibilityState={{ disabled: busy }} style={styles.linePanel}
+                      onPress={() => { viewModel.clearWriteFailure(); setEditing(line.key); }}>
+                      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+                        style={[styles.lineIcon, { backgroundColor: colors.surfaceRaised }]}>
+                        <ControlIcon name="category" color={colors.muted} size={24} />
+                      </View>
                       <View style={styles.lineCopy}>
-                        <Text style={[typography.body, { color: colors.text }]}>{line.description || 'Enter a description'}</Text>
+                        <Text style={[typography.contentHeading, { color: colors.text }]}>{line.description || 'Enter a description'}</Text>
                         <Text style={[typography.caption, { color: colors.muted }]}>{line.category || 'Choose category'}</Text>
                       </View>
                       <Text style={[styles.total, { color: cents != null && cents > 0 ? colors.text : colors.muted }]}>
                         {cents != null && cents > 0 ? formatMoney(cents / 100) : 'Amount required'}
                       </Text>
-                    </Panel>
-                  </Pressable>
-                  {viewModel.children.length > 2 ? (
-                    <ActionButton label={`Remove line ${index + 1}`} variant="text" disabled={busy} onPress={() => viewModel.removeChild(line.key)} />
-                  ) : null}
-                </View>
-              );
-            })}
-            <ActionButton label="Add line" variant="secondary" disabled={busy} onPress={viewModel.addChild} />
+                      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                        <ControlIcon name="chevron-right" color={colors.muted} size={16} />
+                      </View>
+                    </Pressable>
+                    {viewModel.children.length > 2 ? (
+                      <View style={styles.remove}>
+                        <ActionButton label={`Remove line ${index + 1}`} variant="text" disabled={busy} onPress={() => viewModel.removeChild(line.key)} />
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </Panel>
+            <Text style={[typography.body, { color: colors.muted }]}>
+              The original bank record stays visible. Budgets, reports and insights use the split lines.
+            </Text>
             {viewModel.splitConflict ? <FeedbackNotice title="This transaction already has a split"
               message="Return to the ledger and reopen the transaction to see its saved split lines."
               actionLabel="Back to ledger" onAction={() => { refreshOrigin(originRouteKey); goBack(); }} /> : null}
@@ -202,13 +220,14 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
 
 const styles = StyleSheet.create({
   content: { gap: spacing.md },
-  summary: { gap: spacing.xs },
-  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
-  name: { ...typography.contentHeading, flexGrow: 1, flexShrink: 1 },
-  total: { ...typography.caption, fontWeight: '800', flexShrink: 1 },
-  line: { gap: spacing.xs },
-  linePanel: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  lineCopy: { flexGrow: 1, flexShrink: 1, minWidth: 92, gap: spacing.xs },
-  footer: { gap: spacing.xs },
-  balance: { gap: spacing.xs },
+  sectionHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  sectionTitle: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  lineGroup: { paddingVertical: 0 },
+  divider: { height: StyleSheet.hairlineWidth },
+  linePanel: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md, minHeight: 52 },
+  lineIcon: { width: 36, height: 36, borderRadius: radius.sm, justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
+  lineCopy: { flex: 1, minWidth: 0, gap: spacing.xs },
+  total: { ...typography.compactLabel, flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  remove: { alignItems: 'flex-end' },
+  footer: { gap: spacing.sm },
 });

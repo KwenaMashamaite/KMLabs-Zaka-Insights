@@ -1,3 +1,4 @@
+import type { BudgetPeriodOption } from '../models/BudgetPeriodOption';
 import type { Budget } from '../models/Budget';
 
 export function budgetMonthValue(year: number, month: number): string {
@@ -8,12 +9,12 @@ export function canonicalBudgetMonth(value: string): string {
   return value.slice(0, 7) + '-01';
 }
 
-export function periodsOverlap(budgets: Budget[], from: string, until: string, exceptId?: number): boolean {
+export function periodsOverlap(budgets: BudgetPeriodOption[], from: string, until: string, exceptId?: number): boolean {
   return budgets.some((budget) => budget.id !== exceptId &&
     canonicalBudgetMonth(budget.fromMonth) <= until && canonicalBudgetMonth(budget.toMonth) >= from);
 }
 
-export function nextUncoveredBudgetMonth(budgets: Budget[], today = new Date()): string {
+export function nextUncoveredBudgetMonth(budgets: BudgetPeriodOption[], today = new Date()): string {
   let year = today.getFullYear();
   let month = today.getMonth() + 2;
   if (month === 13) { year += 1; month = 1; }
@@ -31,7 +32,7 @@ export function isBudgetPeriodReadOnly(budget: Budget): boolean {
 }
 
 export function validateBudgetPeriod(
-  amount: string, payDay: string, fromMonth: string, untilMonth: string, budgets: Budget[], existing?: Budget,
+  amount: string, payDay: string, fromMonth: string, untilMonth: string, budgets: BudgetPeriodOption[], existing?: Budget,
 ) {
   const validMonth = (value: string) => /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])-01$/.test(value);
   const monthsValid = validMonth(fromMonth) && validMonth(untilMonth);

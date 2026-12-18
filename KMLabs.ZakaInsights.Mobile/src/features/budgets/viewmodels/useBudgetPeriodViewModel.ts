@@ -1,3 +1,4 @@
+import type { BudgetPeriodOption } from '../models/BudgetPeriodOption';
 import { errorMessageOf } from '../../../shared/errors/errors';
 import { useCallback, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
@@ -5,7 +6,7 @@ import { Budget } from '../models/Budget';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
 import { canonicalBudgetMonth, isBudgetPeriodReadOnly, nextUncoveredBudgetMonth, validateBudgetPeriod } from './budgetPeriodRules';
 
-export function useBudgetPeriodViewModel(client: IBudgetsApiClient, existingBudgets: Budget[], initialBudget?: Budget) {
+export function useBudgetPeriodViewModel(client: IBudgetsApiClient, existingBudgets: BudgetPeriodOption[], initialBudget?: Budget) {
   const [amountDraft, setAmount] = useState<string | null>(initialBudget ? String(initialBudget.amount) : null);
   const [payDay, setPayDay] = useState(initialBudget ? String(initialBudget.payDay) : '');
   const [fromMonth, setFrom] = useState(() => initialBudget ? canonicalBudgetMonth(initialBudget.fromMonth) : nextUncoveredBudgetMonth(existingBudgets));

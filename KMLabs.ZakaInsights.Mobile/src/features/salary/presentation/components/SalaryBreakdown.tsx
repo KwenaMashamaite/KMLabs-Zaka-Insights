@@ -1,10 +1,11 @@
 import { StyleSheet, Text, View } from 'react-native';
+import type { AppArtworkName } from '../../../../shared/components/AppArtwork';
 import { Panel } from '../../../../shared/components/Panel';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
-import { PaySlip, SalaryBreakdownBasis } from '../../models/SalaryApiTypes';
-import { payslipBreakdown } from '../../viewmodels/salaryPayslipDetails';
-import { formatCurrency } from '../../viewmodels/salaryPayslipList';
+import type { PaySlip, SalaryBreakdownBasis } from '../../models/SalaryApiTypes';
+import { presentPayslipBreakdown } from '../../viewmodels/salaryPayslipDetails';
+import { SalaryLineItemRow } from './SalaryLineItemRow';
 
 interface SalaryBreakdownProps {
   basis: SalaryBreakdownBasis;
@@ -13,27 +14,32 @@ interface SalaryBreakdownProps {
 
 export function SalaryBreakdown({ basis, paySlip }: SalaryBreakdownProps) {
   const { colors } = useAppTheme();
-  const { total, entries } = payslipBreakdown(paySlip, basis);
-  const parts = entries.reduce((sum, item) => sum + item.amount, 0);
-  const palette = [colors.positive, colors.informationText];
+  const { entries, mismatched } = presentPayslipBreakdown(paySlip, basis);
+  const marker = (primary: boolean) => primary ? colors.informationText
+    : basis === 'ctc' ? colors.feedback.success.border : colors.feedback.error.border;
+  const artwork = (primary: boolean): AppArtworkName => primary ? 'wallet' : basis === 'ctc' ? 'accounts' : 'receipt';
+  const basisLabel = basis === 'ctc' ? 'CTC' : 'gross pay';
 
   return (
     <Panel style={styles.stack}>
-      <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{basis === 'ctc' ? 'CTC total' : 'Gross total'}</Text>
-      <Text style={[typography.sectionTitle, { color: colors.text }]}>{formatCurrency(total)}</Text>
-      {parts > 0 ? (
+      {entries.length > 0 ? (
         <>
           <View style={styles.bar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {entries.map((item, index) => <View key={item.name} style={{ flex: item.amount / parts, backgroundColor: palette[index] }} />)}
+            {entries.map((item) => <View key={item.name} style={{ flex: item.barShare, backgroundColor: marker(item.primary) }} />)}
           </View>
-          {entries.map((item, index) => (
-            <View key={item.name} style={styles.row}>
-              <View style={[styles.dot, { backgroundColor: palette[index] }]} />
-              <Text style={[typography.body, styles.copy, { color: colors.text }]}>{item.name}</Text>
-              <Text style={[typography.body, { color: colors.text }]}>{formatCurrency(item.amount)}</Text>
-            </View>
-          ))}
-          {Math.abs(parts - total) >= 0.01 ? <Text style={[typography.caption, { color: colors.muted }]}>The listed portions differ from the imported total.</Text> : null}
+          <View>
+            {entries.map((item, index) => (
+              <SalaryLineItemRow key={item.name} label={item.name} amount={item.amount} artwork={artwork(item.primary)}
+                description={item.totalShare === null ? null : `${item.totalShare.toLocaleString('en-ZA', {
+                  style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1,
+                })} of ${basisLabel}`} marker={marker(item.primary)} divided={index > 0} />
+            ))}
+          </View>
+          {mismatched ? (
+            <Text style={[typography.caption, { color: colors.muted }]}>
+              The bar compares the amounts shown. They don’t add up to the payslip total.
+            </Text>
+          ) : null}
         </>
       ) : <Text style={[typography.body, { color: colors.muted }]}>No breakdown amounts are available for this basis.</Text>}
     </Panel>
@@ -41,9 +47,6 @@ export function SalaryBreakdown({ basis, paySlip }: SalaryBreakdownProps) {
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: spacing.sm },
-  bar: { flexDirection: 'row', height: 18, borderRadius: radius.round, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  dot: { width: 8, height: 8, borderRadius: radius.round },
-  copy: { flex: 1 },
+  stack: { gap: spacing.md },
+  bar: { flexDirection: 'row', gap: 2, height: 16, borderRadius: radius.round, overflow: 'hidden' },
 });

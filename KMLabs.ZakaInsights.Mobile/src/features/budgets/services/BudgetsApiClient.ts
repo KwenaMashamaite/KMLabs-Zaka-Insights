@@ -2,6 +2,8 @@ import { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError, AppError, errorFromHttpStatus, safeServerMessage, toAppError } from '../../../shared/http/ApiHttpError';
 import { ApiHttpResponse } from '../../../shared/http/models/ApiHttpResponse';
 import { Budget } from '../models/Budget';
+import type { BudgetPeriodOption } from '../models/BudgetPeriodOption';
+import type { CurrentBudget } from '../models/CurrentBudget';
 import { BudgetApiResponse } from '../models/BudgetApiResponse';
 import { BudgetItem } from '../models/BudgetItem';
 import { BudgetPeriodProposal } from '../models/BudgetPeriodProposal';
@@ -27,21 +29,41 @@ export class BudgetsApiError extends Error {
 export class BudgetsApiClient implements IBudgetsApiClient {
   public constructor(private readonly httpClient: ApiHttpClient) {}
 
-  public async getBudgets(signal: AbortSignal): Promise<Budget[]> {
-    return this.requireData(await this.request<Budget[]>('/api/budgets', 'GET', undefined, signal), 'Budgets were not returned by the API.');
+  public async getBudgetPeriods(signal: AbortSignal): Promise<BudgetPeriodOption[]> {
+    return this.requireData(await this.request<BudgetPeriodOption[]>('/api/budgets/periods', 'GET', undefined, signal), 'Budget periods were not returned by the API.');
   }
 
-  public async getBudgetItems(budgetMonth: string | undefined, name: string | undefined, signal: AbortSignal): Promise<BudgetItem[]> {
-    const query = new URLSearchParams();
-    if (budgetMonth) {
-      query.set('budgetMonth', budgetMonth);
-    }
-    if (name) {
-      query.set('name', name);
-    }
+  public async getBudgetPeriod(id: number, month: string, signal: AbortSignal): Promise<Budget | null> {
+    return this.getScopedRecord<Budget>(`/api/budgets/periods/${id}?budgetMonth=${encodeURIComponent(month)}`, signal);
+  }
 
-    const path = `/api/budgets/items${query.toString() ? `?${query.toString()}` : ''}`;
-    return this.requireData(await this.request<BudgetItem[]>(path, 'GET', undefined, signal), 'Budget items were not returned by the API.');
+  public async getBudgetItems(periodId: number, month: string, signal: AbortSignal): Promise<BudgetItem[]> {
+    return this.requireData(await this.request<BudgetItem[]>(`/api/budgets/items?${this.scope(periodId, month)}`, 'GET', undefined, signal), 'Budget items were not returned by the API.');
+  }
+
+  public async getBudgetItem(id: number, periodId: number, month: string, signal: AbortSignal): Promise<BudgetItem | null> {
+    return this.getScopedRecord<BudgetItem>(`/api/budgets/items/${id}?${this.scope(periodId, month)}`, signal);
+  }
+
+  public async getBudgetItemHistory(id: number, periodId: number, month: string, signal: AbortSignal): Promise<BudgetItem[]> {
+    return this.requireData(await this.request<BudgetItem[]>(`/api/budgets/items/${id}/history?${this.scope(periodId, month)}`, 'GET', undefined, signal), 'Budget history was not returned by the API.');
+  }
+
+  public async getCurrentBudget(signal: AbortSignal): Promise<CurrentBudget> {
+    return this.requireData(await this.request<CurrentBudget>('/api/budgets/current', 'GET', undefined, signal), 'The current budget was not returned by the API.');
+  }
+
+  private scope(periodId: number, month: string): string {
+    return new URLSearchParams({ budgetId: String(periodId), budgetMonth: month }).toString();
+  }
+
+  private async getScopedRecord<T>(path: string, signal: AbortSignal): Promise<T | null> {
+    try {
+      return this.requireData(await this.request<T>(path, 'GET', undefined, signal), 'The budget record was not returned by the API.');
+    } catch (error) {
+      if ((error instanceof BudgetsApiError || error instanceof ApiHttpError || error instanceof AppError) && error.statusCode === 404) return null;
+      throw error;
+    }
   }
 
   public async getBudgetPeriodProposal(budgetMonth: string, signal: AbortSignal): Promise<BudgetPeriodProposal> {

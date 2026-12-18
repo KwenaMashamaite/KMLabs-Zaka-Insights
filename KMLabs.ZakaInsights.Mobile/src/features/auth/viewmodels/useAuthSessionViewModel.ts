@@ -57,7 +57,9 @@ const revokeSession = (refreshToken?: string) => refreshToken
   ? withAuthNetworkDeadline((signal) => authApiClient.logout(refreshToken, signal), SECURE_OPERATION_TIMEOUT_MS).catch(() => undefined)
   : Promise.resolve();
 
-export function useAuthSessionViewModel(): AuthSessionViewModel {
+export function useAuthSessionViewModel(
+  onSessionEnded: (reason: SessionEndReason, accountId: string) => void,
+): AuthSessionViewModel {
   const { seconds, ready: policyReady } = useInactivityTimeout();
   const schedule = useRef(() => undefined as void);
   const selectedTimeout = useRef(seconds);
@@ -81,6 +83,7 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
     canStartRenewal: () => AppState.currentState !== 'background' && AppState.currentState !== 'inactive',
     onDeadlineChanged: () => schedule.current(),
     onExpired: (reason, active, pendingRotation) => {
+      onSessionEnded(reason, active.profile.id);
       operations.cancel();
       resumeFlight.current = undefined;
       setResumeBusy(false);

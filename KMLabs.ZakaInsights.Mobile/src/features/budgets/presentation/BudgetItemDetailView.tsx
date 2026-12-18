@@ -48,19 +48,21 @@ interface BudgetItemDetailViewProps {
 
 export function BudgetItemDetailView({ budget, budgetItem, client, navigation, returnTab }: BudgetItemDetailViewProps) {
   const { colors } = useAppTheme();
-  const model = useBudgetItemDetailsViewModel(client, budget, budgetItem);
   const [actionsVisible, setActionsVisible] = useState(false);
   const [deleteVisible, setDeleteVisible] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [panel, setPanel] = useState<BudgetItemPanel>('overview');
+  const model = useBudgetItemDetailsViewModel(client, budget, budgetItem, panel === 'overview');
   const [historyMode, setHistoryMode] = useState<BudgetHistoryMode>('periods');
   const [dailyMode, setDailyMode] = useState<DailySpendMode>('bars');
   const [breakdownMode, setBreakdownMode] = useState<BudgetChartType>('bar');
   const item = model.data?.item ?? budgetItem;
   const period = model.data?.budget ?? budget;
   const { isDeleting } = model;
-  const refresh = () => { void model.state.refresh(); };
-  const refreshControl = useLoadRefreshControl(model.state.activity, refresh);
+  const refresh = model.refresh;
+  const refreshControl = useLoadRefreshControl(
+    model.state.activity === 'idle' && panel === 'overview' ? model.transactions.activity : model.state.activity, refresh,
+  );
   const budgetStyles = createBudgetStyles(colors);
   usePreventRemove(isDeleting, () => {});
   const goBack = useRecordBack(navigation, returnTab, isDeleting);
@@ -69,8 +71,8 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation, r
   }, [isDeleting, item.name, navigation, period, removed]);
 
   const panels: { value: BudgetItemPanel; label: string }[] = [{ value: 'overview', label: 'Overview' }];
-  if (model.data && !item.isSystemGenerated) panels.push({ value: 'rules', label: 'Rules & relationships' });
-  if (model.data && item.isRecurring) panels.push({ value: 'history', label: 'Spending history' });
+  if (model.state.data !== null && !item.isSystemGenerated) panels.push({ value: 'rules', label: 'Rules & relationships' });
+  if (model.state.data !== null && item.isRecurring) panels.push({ value: 'history', label: 'Spending history' });
   const selectedPanel = panels.some(({ value }) => value === panel) ? panel : 'overview';
 
   function renderWorkspace(content: ReactNode, control = refreshControl) {
@@ -87,7 +89,7 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation, r
         <BudgetItemActionSheet visible={actionsVisible && model.editable} title={item.name}
           onCancel={() => setActionsVisible(false)} onEdit={() => {
             setActionsVisible(false);
-            if (model.data && model.editable) navigation.navigate('BudgetItemForm', { budget: period, budgetItem: item, items: model.data.items });
+            if (model.data && model.editable) navigation.navigate('BudgetItemForm', { budget: period, budgetItem: item });
           }} onDelete={() => { model.clearActionError(); setActionsVisible(false); setDeleteVisible(true); }} />
         <BudgetConfirmationSheet visible={deleteVisible && model.editable} title="Remove budget item" styles={budgetStyles}
           eyebrow={item.name} copy="The budget item and its rules are removed. Imported transactions are not removed."
@@ -99,12 +101,15 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation, r
   }
 
   if (selectedPanel === 'history') {
-    return <BudgetRecurringHistoryContent client={client} item={item} navigation={navigation}
+    return <BudgetRecurringHistoryContent client={client} budget={period} item={item} navigation={navigation}
       mode={historyMode} onModeChange={setHistoryMode} renderWorkspace={renderWorkspace} />;
   }
-  if (selectedPanel === 'rules' && model.data) {
-    return renderWorkspace(<BudgetItemRelationshipsContent budget={period} item={item}
-      items={model.data.items} navigation={navigation} />);
+  if (selectedPanel === 'rules') {
+    return renderWorkspace(<LoadBoundary state={model.state} loadingLabel="Loading rules and relationships"
+      failureTitle="Couldn’t load rules and relationships" empty={model.state.data === null}
+      emptyTitle="Budget item unavailable" emptyMessage="This item is no longer available for the selected period." onRetry={refresh}>
+      {model.data ? <BudgetItemRelationshipsContent budget={period} item={item} client={client} navigation={navigation} /> : null}
+    </LoadBoundary>);
   }
   const periodLabel = `${formatLongMonth(period.month)} · ${formatDayMonth(item.fromDate ?? period.periodStartDate)} – ${formatDayMonth(item.toDate ?? period.periodEndDate)}`;
   return renderWorkspace(<>
@@ -116,27 +121,30 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation, r
           <FeedbackNotice title="Managed by ZakaInsights" message="This item can’t be edited or removed." tone="info" compact />
         ) : null}
         <BudgetDetailTabs active={model.detailView} onChange={model.setDetailView} />
-        <LoadBoundary state={model.state} loadingLabel="Loading budget item transactions" failureTitle="Couldn’t load transactions"
+        <LoadBoundary state={model.state} loadingLabel="Loading budget item" failureTitle="Couldn’t load budget item"
           empty={model.state.data === null} emptyTitle="Budget item unavailable"
           emptyMessage="This item is no longer available for the selected period." onRetry={refresh} emptyActionLabel="Back to budgets" onEmptyAction={goBack}>
           {model.data ? (
-            model.detailView === 'transactions' ? (
-              <View style={styles.stack}>
-                <View style={styles.transactionHeading}>
-                  <Text accessibilityRole="header" style={[typography.contentHeading, styles.transactionHeadingTitle, { color: colors.text }]}>Budget transactions</Text>
-                  <Text accessibilityLabel={`${model.series.count} budget ${model.series.count === 1 ? 'transaction' : 'transactions'}`}
-                    style={[typography.compactLabel, { color: colors.muted }]}>{model.series.count}</Text>
+            <LoadBoundary state={model.transactions} loadingLabel="Loading budget item transactions" failureTitle="Couldn’t load transactions"
+              empty={false} emptyTitle="" emptyMessage="" onRetry={refresh}>
+              {model.detailView === 'transactions' ? (
+                <View style={styles.stack}>
+                  <View style={styles.transactionHeading}>
+                    <Text accessibilityRole="header" style={[typography.contentHeading, styles.transactionHeadingTitle, { color: colors.text }]}>Budget transactions</Text>
+                    <Text accessibilityLabel={`${model.series.count} budget ${model.series.count === 1 ? 'transaction' : 'transactions'}`}
+                      style={[typography.compactLabel, { color: colors.muted }]}>{model.series.count}</Text>
+                  </View>
+                  <BudgetTransactionList transactions={model.transactions.data ?? []} />
                 </View>
-                <BudgetTransactionList transactions={model.data.transactions} />
-              </View>
-            ) : model.detailView === 'daily' ? (
-              <BudgetDailySpendView mode={dailyMode} onModeChange={setDailyMode}
-                group={model.group} groups={model.series.breakdown.map(({ name }) => name)} onGroupChange={model.setGroup}
-                points={model.composition.points} count={model.composition.count} total={model.composition.total} />
-            ) : (
-              <BudgetItemBreakdownView chartType={breakdownMode} onChartTypeChange={setBreakdownMode}
-                entries={model.series.breakdown} total={model.series.total} />
-            )
+              ) : model.detailView === 'daily' ? (
+                <BudgetDailySpendView mode={dailyMode} onModeChange={setDailyMode}
+                  group={model.group} groups={model.series.breakdown.map(({ name }) => name)} onGroupChange={model.setGroup}
+                  points={model.composition.points} count={model.composition.count} total={model.composition.total} />
+              ) : (
+                <BudgetItemBreakdownView chartType={breakdownMode} onChartTypeChange={setBreakdownMode}
+                  entries={model.series.breakdown} total={model.series.total} />
+              )}
+            </LoadBoundary>
           ) : null}
         </LoadBoundary>
   </>);
