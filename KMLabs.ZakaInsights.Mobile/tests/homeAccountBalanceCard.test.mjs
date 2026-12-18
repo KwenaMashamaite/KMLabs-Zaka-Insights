@@ -23,7 +23,7 @@ function render(accounts, width = 410, fontScale = 1) {
     '../../../shared/components/ControlIcon': { ControlIcon: 'ControlIcon' },
     '../../../shared/components/Panel': { Panel: 'Panel' },
     '../../../theme/AppThemeProvider': { useAppTheme: () => ({ colors: { text: 'text', muted: 'muted' } }) },
-    '../../../theme/layoutTokens': { radius: {}, spacing: {}, typography: {} },
+    '../../../theme/layoutTokens': { radius: {}, spacing: { screen: 16 }, typography: {} },
     '../../accounts/viewmodels/accountPortfolio': { maskedPortfolioNumber: (value) => '•••• ' + value.slice(-4) },
     '../../transactions/viewmodels/transactionFormatting': { formatMoney: (n) => 'R ' + n },
     './homeEmptyPanels': { homeEmptyPanels: { balance: { title: 'No balance yet', description: 'Import a statement.' } } },
@@ -79,4 +79,11 @@ test('narrow or enlarged text stacks the hero without dropping balance and date 
   }
   assert.match(copy(render([])), /Latest reported balance No balance yet/);
   assert.equal(pick(render([]), 'Pager').length, 0);
+});
+
+test('only a card with a disclosure removes the unused bottom inset', () => {
+  const cardStyle = (accounts) => Object.assign({}, ...pick(render(accounts), 'Panel')[0].props.style.filter(Boolean));
+  assert.equal(cardStyle([account]).paddingBottom, 0);
+  assert.equal(cardStyle([account]).padding, 16);
+  assert.equal(cardStyle([]).paddingBottom, undefined);
 });

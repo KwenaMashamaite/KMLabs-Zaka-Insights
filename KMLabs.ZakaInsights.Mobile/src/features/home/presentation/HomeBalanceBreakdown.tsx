@@ -1,6 +1,6 @@
-import { InformationHelp } from 'kmlabs.components.reactnative';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { AppArtwork, type AppArtworkName } from '../../../shared/components/AppArtwork';
 import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
 import { bankProviderPresentation } from '../../../shared/components/bankProviderPresentation';
@@ -19,10 +19,18 @@ const presentation = {
 } satisfies Record<HomeBalanceGroup['kind'], { title: string; artwork: AppArtworkName; tone: FeedbackTone }>;
 
 const title = 'Account balance breakdown';
-const explanation = {
-  title,
-  introduction: 'Totals use the latest reported balance for each account, not live balances.',
-} as const;
+function BalanceBreakdownMark() {
+  return (
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.mark}>
+      <Svg width={24} height={24} viewBox="0 0 24 24" accessible={false}>
+        <Path d="M4 15 A8.5 8.5 0 0 1 10.5 3.65" stroke="#83BFA9" strokeWidth={4.5} fill="none" />
+        <Path d="M12 3.5 A8.5 8.5 0 0 1 19.3 7.6" stroke="#E9A282" strokeWidth={4.5} fill="none" />
+        <Path d="M20 8.9 A8.5 8.5 0 0 1 18.5 17.5" stroke="#EBC886" strokeWidth={4.5} fill="none" />
+        <Path d="M17.4 18.55 A8.5 8.5 0 0 1 4.7 16.3" stroke="#E49A79" strokeWidth={4.5} fill="none" />
+      </Svg>
+    </View>
+  );
+}
 
 function BalanceBreakdownGroup({ group }: { group: HomeBalanceGroup }) {
   const { colors } = useAppTheme();
@@ -75,19 +83,14 @@ export function HomeBalanceBreakdown({ balance }: { balance: HomeBalance }) {
   };
   return (
     <View style={[styles.breakdown, { borderTopColor: colors.softBorder }]}>
-      <View style={styles.disclosure}>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={toggle}
-          style={({ pressed }) => [styles.titleButton, pressed && styles.pressed]}>
-          <Text style={[typography.contentHeading, { color: colors.text }]}>{title}</Text>
-        </Pressable>
-        <InformationHelp document={explanation} subject="account balance breakdown" />
-        <Pressable accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-          onPress={toggle} style={({ pressed }) => [styles.chevron, pressed && styles.pressed]}>
-          <View style={expanded ? styles.reverseChevron : undefined}>
-            <ControlIcon name="chevron-down" color={colors.muted} size={16} />
-          </View>
-        </Pressable>
-      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ expanded }} onPress={toggle}
+        style={({ pressed }) => [styles.disclosure, pressed && styles.pressed]}>
+        <BalanceBreakdownMark />
+        <Text style={[typography.contentHeading, styles.disclosureLabel, { color: colors.text }]}>{title}</Text>
+        <View style={expanded ? styles.reverseChevron : undefined} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <ControlIcon name="chevron-down" color={colors.muted} size={16} />
+        </View>
+      </Pressable>
       {expanded ? (
         <View style={styles.content}>
           {balance.groups.map((group) => <BalanceBreakdownGroup key={group.kind} group={group} />)}
@@ -115,12 +118,12 @@ export function HomeBalanceBreakdown({ balance }: { balance: HomeBalance }) {
 
 const styles = StyleSheet.create({
   breakdown: { borderTopWidth: StyleSheet.hairlineWidth },
-  disclosure: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  titleButton: { minHeight: 44, flex: 1, minWidth: 0, justifyContent: 'center' },
-  chevron: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  disclosure: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 50, paddingVertical: spacing.sm },
+  disclosureLabel: { flex: 1, minWidth: 0 },
+  mark: { flexShrink: 0 },
   pressed: { opacity: 0.75 },
   reverseChevron: { transform: [{ rotate: '180deg' }] },
-  content: { gap: spacing.sm },
+  content: { gap: spacing.sm, paddingBottom: spacing.sm },
   group: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, padding: spacing.md,
     borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.xl },
   stacked: { flexDirection: 'column' },
