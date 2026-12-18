@@ -1,3 +1,4 @@
+import type { UploadFeatureState } from '../models/uploadRetention';
 import { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError, AppError, errorFromHttpStatus, safeServerMessage, toAppError } from '../../../shared/http/ApiHttpError';
 import { ApiHttpResponse } from '../../../shared/http/models/ApiHttpResponse';
@@ -19,6 +20,15 @@ export class UploadsApiError extends Error {
 
 export class UploadsApiClient implements IUploadsApiClient {
   public constructor(private readonly httpClient: ApiHttpClient) {}
+
+  public async getUploadFeatureStates(signal: AbortSignal): Promise<UploadFeatureState[]> {
+    const data = this.requireData(
+      await this.request<UploadFeatureState[]>('/api/features', 'GET', undefined, signal),
+      'The import settings were not returned by the API.',
+    );
+    if (!Array.isArray(data)) throw new UploadsApiError('The import settings returned by the API are invalid.', 200);
+    return data;
+  }
 
   public async getDocumentPasswordStatus(signal: AbortSignal): Promise<DocumentPasswordStatus> {
     return this.requireData(await this.request<DocumentPasswordStatus>('/api/settings/document-password', 'GET', undefined, signal), 'The document password status was not returned by the API.');

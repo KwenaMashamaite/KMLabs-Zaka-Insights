@@ -4,6 +4,8 @@ using MudBlazor;
 using KMLabs.ZakaInsights.Web.Features.Documents.Models;
 using KMLabs.ZakaInsights.Web.Features.Documents.Services;
 using KMLabs.ZakaInsights.DTOs.Financial;
+using KMLabs.ZakaInsights.DTOs.Features;
+using KMLabs.ZakaInsights.Web.Features.FeatureManagement.Services;
 using KMLabs.ZakaInsights.DTOs.Settings;
 using KMLabs.ZakaInsights.Domain.Providers;
 using KMLabs.ZakaInsights.Web.Clients;
@@ -18,6 +20,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         [Inject]
         private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
 
+        [Inject]
+        private IClientFeatureService ClientFeatures { get; set; } = default!;
+
+        private readonly HashSet<UploadMode> transientModes = [];
+        private bool showPasswordDialog;
         private IReadOnlyList<IBrowserFile> selectedFiles = [];
         private string selectedStatementProviderId = FinancialProviders.CapitecKey;
         private string selectedTransactionProviderId = FinancialProviders.DiscoveryKey;
@@ -146,15 +153,25 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             _ => "Uploading documents..."
         };
 
+        private bool OriginalNotSaved => transientModes.Contains(activeUploadMode);
+
+        private bool IsPasswordBlocked => !OriginalNotSaved && (isLoadingPasswordStatus || isPasswordRequired);
+
         private bool IsUploadDisabled =>
             isUploading ||
-            isLoadingPasswordStatus ||
-            isPasswordRequired ||
+            IsPasswordBlocked ||
             selectedFiles.Count == 0;
 
         /// <inheritdoc />
         protected override async Task OnInitializedAsync()
         {
+            await LoadRetentionOptionsAsync();
+            if (transientModes.Count == 4)
+            {
+                isLoadingPasswordStatus = false;
+                return;
+            }
+
             try
             {
                 var status = await ZakaInsightsClient.GetAsync<DocumentPasswordStatus>(
@@ -171,14 +188,41 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             }
         }
 
+        private async Task LoadRetentionOptionsAsync()
+        {
+            try
+            {
+                foreach (var (mode, flag) in new (UploadMode, string)[]
+                {
+                    (UploadMode.Statements, FeatureNames.PersistBankStatementDocuments),
+                    (UploadMode.Transactions, FeatureNames.PersistTransactionImportDocuments),
+                    (UploadMode.PaySlips, FeatureNames.PersistPaySlipDocuments),
+                    (UploadMode.Benefits, FeatureNames.PersistBenefitStatementDocuments)
+                })
+                {
+                    if (await ClientFeatures.GetStateAsync(flag) is false)
+                    {
+                        transientModes.Add(mode);
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // Older or unavailable API responses keep the existing password flow.
+            }
+        }
+
+        private void OpenPasswordDialog() => showPasswordDialog = true;
+
         private void OnPasswordSet()
         {
+            showPasswordDialog = false;
             isPasswordRequired = false;
         }
 
         private async Task SetUploadModeAsync(UploadMode mode)
         {
-            if (activeUploadMode == mode)
+            if (isUploading || activeUploadMode == mode)
             {
                 return;
             }
@@ -277,7 +321,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
 
         private async Task UploadAsync()
         {
-            if (isPasswordRequired)
+            if (isUploading || isLoadingPasswordStatus && !OriginalNotSaved)
+            {
+                return;
+            }
+
+            if (IsPasswordBlocked)
             {
                 ShowStatus("Set a document password before uploading documents.", Severity.Error);
                 return;

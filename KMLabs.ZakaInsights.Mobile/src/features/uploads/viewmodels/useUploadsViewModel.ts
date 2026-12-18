@@ -6,6 +6,7 @@ import { DocumentPasswordStatus, UploadFile, UploadMode } from '../models/Upload
 import { defaultProviderId, supportsUploadProvider, uploadProviders, uploadTypeDetails } from '../models/uploadOptions';
 import { UploadOutcome } from '../models/UploadOutcome';
 import { mergeUploadOutcomes, queueAfterUpload, runUploadBatch } from '../services/uploadBatch';
+import { uploadRetentionState } from '../models/uploadRetention';
 import { documentPasswordGate } from './documentPasswordRules';
 import { addPickedUploadFiles, maxUploadFiles, queueFileType } from '../models/uploadQueue';
 import { IUploadsApiClient } from '../services/IUploadsApiClient';
@@ -22,6 +23,7 @@ export interface UploadsViewModel {
   progress: UploadOutcome[];
   passwordGate: ReturnType<typeof documentPasswordGate>;
   canUpload: boolean;
+  originalNotSaved: boolean;
   isUploading: boolean;
   isPicking: boolean;
   error: string | null;
@@ -50,7 +52,14 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
 
   const loadPasswordStatus = useCallback((signal: AbortSignal) => client.getDocumentPasswordStatus(signal), [client]);
   const passwordStatus = useLoadBoundary('uploads-password-status', loadPasswordStatus);
-  const passwordGate = documentPasswordGate(passwordStatus);
+  const loadFeatures = useCallback((signal: AbortSignal) => client.getUploadFeatureStates(signal), [client]);
+  const featureStatus = useLoadBoundary('uploads-retention-features', loadFeatures);
+  const retentionEnabled = uploadRetentionState(mode, featureStatus.data);
+  const originalNotSaved = retentionEnabled === false;
+  const refreshUploadSettings = useCallback(async () => {
+    await Promise.all([featureStatus.refresh(), passwordStatus.refresh()]);
+  }, [featureStatus.refresh, passwordStatus.refresh]);
+  const passwordGate = documentPasswordGate(passwordStatus, retentionEnabled);
   const canUpload = passwordGate === 'ready' &&
     !request.isLoading && !isPicking && files.length > 0 && files.length <= maxUploadFiles &&
     files.every((file) => queueFileType(mode, file) !== null) && supportsUploadProvider(mode, providerId);
@@ -150,7 +159,8 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
     mode,
     providerId,
     passwordStatus,
-    refreshPasswordStatus: passwordStatus.refresh,
+    refreshPasswordStatus: refreshUploadSettings,
+    originalNotSaved,
     canUpload,
     providers,
     files,
@@ -168,5 +178,5 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
     clearFiles,
     upload,
     markPasswordConfigured: () => { void passwordStatus.refresh(); },
-  }), [canUpload, passwordStatus, fileResults, progress, files, passwordGate, isPicking, mode, pickFiles, providerId, providers, removeFile, request.error, request.isLoading, selectionError, setMode, setProvider, statusMessage, upload, clearFiles]);
+  }), [canUpload, originalNotSaved, refreshUploadSettings, passwordStatus, fileResults, progress, files, passwordGate, isPicking, mode, pickFiles, providerId, providers, removeFile, request.error, request.isLoading, selectionError, setMode, setProvider, statusMessage, upload, clearFiles]);
 }

@@ -1,18 +1,18 @@
 namespace KMLabs.ZakaInsights.Application.Interfaces
 {
     /// <summary>
-    /// Imports and retains password-protected source documents after verifying that protection is configured.
+    /// Imports source documents and retains a protected copy when enabled for that document type.
     /// </summary>
     public interface IDocumentRetentionService
     {
         /// <summary>
-        /// Imports and retains a Capitec statement document.
+        /// Imports and optionally retains a Capitec statement document.
         /// </summary>
         /// <param name="content">The statement content.</param>
         /// <param name="fileName">The file name.</param>
         /// <param name="contentType">The file content type.</param>
         /// <param name="ct">A token used to cancel the operation.</param>
-        /// <returns>A task that completes when the statement has been imported and retained.</returns>
+        /// <returns>A task that completes when the statement has been imported and any enabled retention completed.</returns>
         Task ImportCapitecStatementAsync(
             Stream content,
             string fileName,
@@ -20,13 +20,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         /// <summary>
-        /// Imports and retains a Discovery Bank statement document.
+        /// Imports and optionally retains a Discovery Bank statement document.
         /// </summary>
         /// <param name="content">The statement content.</param>
         /// <param name="fileName">The file name.</param>
         /// <param name="contentType">The file content type.</param>
         /// <param name="ct">A token used to cancel the operation.</param>
-        /// <returns>A task that completes when the statement has been imported and retained.</returns>
+        /// <returns>A task that completes when the statement has been imported and any enabled retention completed.</returns>
         Task ImportDiscoveryStatementAsync(
             Stream content,
             string fileName,
@@ -34,13 +34,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         /// <summary>
-        /// Imports and retains a Discovery Bank transaction extract.
+        /// Imports and optionally retains a Discovery Bank transaction extract.
         /// </summary>
         /// <param name="content">The transaction extract content.</param>
         /// <param name="fileName">The file name.</param>
         /// <param name="contentType">The file content type.</param>
         /// <param name="ct">A token used to cancel the operation.</param>
-        /// <returns>A task that completes when the transaction extract has been imported and retained.</returns>
+        /// <returns>A task that completes when the transaction extract has been imported and any enabled retention completed.</returns>
         Task ImportDiscoveryTransactionsAsync(
             Stream content,
             string fileName,
@@ -48,14 +48,14 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         /// <summary>
-        /// Imports and retains a payslip document.
+        /// Imports and optionally retains a payslip document.
         /// </summary>
         /// <param name="content">The payslip content.</param>
         /// <param name="provider">The payslip provider.</param>
         /// <param name="fileName">The file name.</param>
         /// <param name="contentType">The file content type.</param>
         /// <param name="ct">A token used to cancel the operation.</param>
-        /// <returns>A task that completes when the payslip has been imported and retained.</returns>
+        /// <returns>A task that completes when the payslip has been imported and any enabled retention completed.</returns>
         Task ImportPaySlipAsync(
             Stream content,
             string provider,
@@ -64,7 +64,7 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         /// <summary>
-        /// Imports and retains an employer-provided benefit statement.
+        /// Imports and optionally retains an employer-provided benefit statement.
         /// </summary>
         /// <param name="content">The benefit statement content.</param>
         /// <param name="benefit">The selected benefit category.</param>
@@ -72,7 +72,7 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <param name="fileName">The file name.</param>
         /// <param name="contentType">The file content type.</param>
         /// <param name="ct">A token used to cancel the operation.</param>
-        /// <returns>A task that completes when the statement has been imported and retained.</returns>
+        /// <returns>A task that completes when the statement has been imported and any enabled retention completed.</returns>
         Task ImportBenefitAsync(
             Stream content,
             string benefit,

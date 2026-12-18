@@ -119,6 +119,23 @@ public sealed class DocumentServiceTests
     }
 
     [Test]
+    public async Task ProtectGeneratedAsync_WithoutStorageDirectory_ReturnsProtectedBytesWithoutCreatingArchive()
+    {
+        Directory.Delete(_rootPath);
+        await using var content = new MemoryStream([1, 2, 3]);
+
+        var file = await _service.ProtectGeneratedAsync(content, "budget.pdf", "application/pdf");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(file.Content, Is.EqualTo(new byte[] { 1, 2, 3, 99 }));
+            Assert.That(file.FileName, Is.EqualTo("budget.pdf"));
+            Assert.That(Directory.Exists(_rootPath), Is.False);
+        });
+        Assert.That(await _db.Documents.CountAsync(), Is.Zero);
+    }
+
+    [Test]
     public async Task SaveAsync_ProtectsContentAndPersistsNormalizedMetadata()
     {
         await using var content = new MemoryStream([1, 2, 3]);

@@ -49,7 +49,7 @@ export function UploadsView({ session }: UploadsViewProps) {
   const refresh = useLoadRefreshControl(viewModel.passwordStatus.activity, () => { void viewModel.refreshPasswordStatus(); });
   const selectedProvider = viewModel.providers.find((provider) => provider.id === viewModel.providerId) ?? viewModel.providers[0];
   const hasResults = viewModel.fileResults.length > 0;
-  const showWorkspace = viewModel.passwordStatus.data?.isSet === true;
+  const showWorkspace = viewModel.originalNotSaved || viewModel.passwordStatus.data?.isSet === true;
   const busy = viewModel.isUploading || viewModel.isPicking;
   const count = viewModel.files.length;
   const buttonText = viewModel.isUploading ? 'Importing files…' : count > 0 ? `Import ${count} ${count === 1 ? 'file' : 'files'}` : 'Import files';
@@ -109,6 +109,9 @@ export function UploadsView({ session }: UploadsViewProps) {
       footer={<ActionButton busy={viewModel.isUploading} disabled={busy || !viewModel.canUpload} label={buttonText} onPress={async () => { if (await viewModel.upload()) setResultsVisible(true); }} />}
     >
       <View style={layout.stack}>
+        <UploadTabs active={viewModel.mode} onChange={(mode) => changeDestination({ kind: 'mode', mode })} disabled={busy} />
+        {viewModel.originalNotSaved ? <FeedbackNotice title="Original files aren’t saved"
+          message="Your imported records will still be available." variant="panel" tone="info" /> : null}
         {viewModel.passwordGate === 'checking' && !showWorkspace ? <LoadingSkeleton label="Checking document security" /> : null}
         {viewModel.passwordGate === 'unavailable' ? <FeedbackNotice title="Couldn’t check document security"
           message="Try again before importing documents." variant="panel" actionLabel="Try again"
@@ -117,7 +120,6 @@ export function UploadsView({ session }: UploadsViewProps) {
           message="A separate password protects the documents you upload." variant="panel" tone="info"
           actionLabel="Set password" onAction={() => setShowPassword(true)} /> : null}
         {showWorkspace ? <>
-          <UploadTabs active={viewModel.mode} onChange={(mode) => changeDestination({ kind: 'mode', mode })} disabled={busy} />
           <SelectField
             label={viewModel.mode === 'benefits' ? 'Petrol-card provider' : uploadTypeDetails[viewModel.mode].providerLabel}
             disabled={busy}
@@ -147,7 +149,7 @@ export function UploadsView({ session }: UploadsViewProps) {
       onCancel={() => setQueueChange(null)} onConfirm={confirmQueueChange}>
       <Text style={{ color: colors.muted }}>Your original files stay on your device.</Text>
     </ConfirmationSheet>
-    {showPassword ? <DocumentPasswordDialog client={client} required visible onCancel={() => setShowPassword(false)} onSaved={() => {
+    {showPassword && !viewModel.originalNotSaved ? <DocumentPasswordDialog client={client} required visible onCancel={() => setShowPassword(false)} onSaved={() => {
       setShowPassword(false);
       viewModel.markPasswordConfigured();
     }} /> : null}

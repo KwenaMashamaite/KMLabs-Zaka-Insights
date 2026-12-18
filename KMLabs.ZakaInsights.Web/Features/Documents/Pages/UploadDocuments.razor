@@ -82,6 +82,20 @@
                     }
                 </MudSelect>
 
+                @if (OriginalNotSaved)
+                {
+                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                        Your imported records will be kept, but the original file won’t be saved.
+                    </MudAlert>
+                }
+                else if (isPasswordRequired)
+                {
+                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                        Set a document password to save your original files.
+                    </MudAlert>
+                    <MudButton Variant="Variant.Outlined" OnClick="OpenPasswordDialog">Set document password</MudButton>
+                }
+
                 <MudFileUpload T="IReadOnlyList<IBrowserFile>"
                                @ref="uploadControl"
                                Files="selectedFiles"
@@ -91,7 +105,7 @@
                                MaximumFileCount="20"
                                AppendMultipleFiles="true"
                                Hidden="true"
-                               Disabled="@(isUploading || isLoadingPasswordStatus || isPasswordRequired)"
+                               Disabled="@(isUploading || IsPasswordBlocked)"
                                Class="drop-zone-upload">
                     <CustomContent Context="uploadPicker">
                         <MudPaper Class="drop-zone"
@@ -171,7 +185,8 @@
     </div>
 </section>
 
-@if (isPasswordRequired)
+@if (showPasswordDialog && !OriginalNotSaved && isPasswordRequired)
 {
-    <DocumentPasswordDialog Required="true" OnSaved="OnPasswordSet" />
+    <DocumentPasswordDialog Required="true" AllowRequiredDismissal="true"
+                            OnSaved="OnPasswordSet" OnCancel="() => showPasswordDialog = false" />
 }

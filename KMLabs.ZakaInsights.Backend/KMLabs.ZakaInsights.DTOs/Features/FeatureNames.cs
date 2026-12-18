@@ -29,6 +29,21 @@ namespace KMLabs.ZakaInsights.DTOs.Features
         /// <summary>Gets the feature name for scheduled payslip upload reminders.</summary>
         public const string PaySlipUploadReminderJob = nameof(PaySlipUploadReminderJob);
 
+        /// <summary>Gets the feature name for retaining uploaded payslip files.</summary>
+        public const string PersistPaySlipDocuments = nameof(PersistPaySlipDocuments);
+
+        /// <summary>Gets the feature name for retaining uploaded bank statement files.</summary>
+        public const string PersistBankStatementDocuments = nameof(PersistBankStatementDocuments);
+
+        /// <summary>Gets the feature name for retaining transaction import files.</summary>
+        public const string PersistTransactionImportDocuments = nameof(PersistTransactionImportDocuments);
+
+        /// <summary>Gets the feature name for retaining uploaded benefit statement files.</summary>
+        public const string PersistBenefitStatementDocuments = nameof(PersistBenefitStatementDocuments);
+
+        /// <summary>Gets the feature name for retaining generated budget report files.</summary>
+        public const string PersistBudgetReportDocuments = nameof(PersistBudgetReportDocuments);
+
         /// <summary>Gets every feature that must have an explicit configured state.</summary>
         public static IReadOnlyCollection<string> All { get; } =
             Array.AsReadOnly(
@@ -40,11 +55,18 @@ namespace KMLabs.ZakaInsights.DTOs.Features
                 BudgetBackgroundQueueProcessing,
                 BudgetCreationJob,
                 BudgetDocumentDeliveryJob,
-                PaySlipUploadReminderJob
+                PaySlipUploadReminderJob,
+                PersistPaySlipDocuments,
+                PersistBankStatementDocuments,
+                PersistTransactionImportDocuments,
+                PersistBenefitStatementDocuments,
+                PersistBudgetReportDocuments
             ]);
 
         /// <summary>Gets all feature names that may be exposed to authenticated clients.</summary>
         public static IReadOnlyCollection<string> ClientVisible { get; } =
-            Array.AsReadOnly([AdvancedBudgetReports, OnDemandDocumentEmails]);
+            Array.AsReadOnly([AdvancedBudgetReports, OnDemandDocumentEmails,
+                PersistPaySlipDocuments, PersistBankStatementDocuments,
+                PersistTransactionImportDocuments, PersistBenefitStatementDocuments]);
     }
 }

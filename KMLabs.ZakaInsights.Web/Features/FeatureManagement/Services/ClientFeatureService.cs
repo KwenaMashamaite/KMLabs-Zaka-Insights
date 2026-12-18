@@ -24,8 +24,14 @@ namespace KMLabs.ZakaInsights.Web.Features.FeatureManagement.Services
         /// <inheritdoc />
         public async Task<bool> IsEnabledAsync(string featureName, CancellationToken ct = default)
         {
+            return await GetStateAsync(featureName, ct) == true;
+        }
+
+        /// <inheritdoc />
+        public async Task<bool?> GetStateAsync(string featureName, CancellationToken ct = default)
+        {
             var states = await GetFeatureStatesAsync(ct);
-            return states.TryGetValue(featureName, out var enabled) && enabled;
+            return states.TryGetValue(featureName, out var enabled) ? enabled : null;
         }
 
         /// <summary>

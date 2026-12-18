@@ -4,6 +4,7 @@ using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Documents.Enums;
 using KMLabs.ZakaInsights.DataAccess.Salary.Context;
+using KMLabs.ZakaInsights.DTOs.Features;
 using Microsoft.EntityFrameworkCore;
 
 namespace KMLabs.ZakaInsights.Application.Services
@@ -26,6 +27,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly DiscoveryBankDbContext _discoveryDb;
         private readonly SalaryDbContext _salaryDb;
         private readonly ICurrentUserContext _currentUser;
+        private readonly IFeatureAvailabilityService _featureAvailability;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="DocumentRetentionService"/> class.
@@ -40,6 +42,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="discoveryDb">The Discovery data context.</param>
         /// <param name="salaryDb">The salary data context.</param>
         /// <param name="currentUser">The current user context.</param>
+        /// <param name="featureAvailability">The server settings for retaining source files.</param>
         public DocumentRetentionService(
             ICapitecBankService capitecBankService,
             IDiscoveryBankService discoveryBankService,
@@ -50,7 +53,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             CapitecBankDbContext capitecDb,
             DiscoveryBankDbContext discoveryDb,
             SalaryDbContext salaryDb,
-            ICurrentUserContext currentUser)
+            ICurrentUserContext currentUser,
+            IFeatureAvailabilityService featureAvailability)
         {
             _capitecBankService = capitecBankService;
             _discoveryBankService = discoveryBankService;
@@ -62,6 +66,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _discoveryDb = discoveryDb;
             _salaryDb = salaryDb;
             _currentUser = currentUser;
+            _featureAvailability = featureAvailability;
         }
 
         /// <inheritdoc />
@@ -71,6 +76,13 @@ namespace KMLabs.ZakaInsights.Application.Services
             string? contentType,
             CancellationToken ct = default)
         {
+            if (!await _featureAvailability.IsEnabledAsync(FeatureNames.PersistBankStatementDocuments, ct))
+            {
+                await using var processingContent = await CopyToMemoryStreamAsync(content, ct);
+                await _capitecBankService.ImportStatementAsync(processingContent, ct);
+                return;
+            }
+
             await EnsureDocumentPasswordIsSetAsync(ct);
             var existingStatementIds = await _capitecDb.Statements
                 .Where(statement => statement.Account.UserId == _currentUser.UserId)
@@ -111,6 +123,13 @@ namespace KMLabs.ZakaInsights.Application.Services
             string? contentType,
             CancellationToken ct = default)
         {
+            if (!await _featureAvailability.IsEnabledAsync(FeatureNames.PersistBankStatementDocuments, ct))
+            {
+                await using var processingContent = await CopyToMemoryStreamAsync(content, ct);
+                await _discoveryBankService.ImportStatementAsync(processingContent, ct);
+                return;
+            }
+
             await EnsureDocumentPasswordIsSetAsync(ct);
             var existingStatementIds = await _discoveryDb.Statements
                 .Where(statement => statement.Account.UserId == _currentUser.UserId)
@@ -151,6 +170,13 @@ namespace KMLabs.ZakaInsights.Application.Services
             string? contentType,
             CancellationToken ct = default)
         {
+            if (!await _featureAvailability.IsEnabledAsync(FeatureNames.PersistTransactionImportDocuments, ct))
+            {
+                await using var processingContent = await CopyToMemoryStreamAsync(content, ct);
+                await _discoveryBankService.ImportTransactionsCsvAsync(processingContent, fileName, ct);
+                return;
+            }
+
             await EnsureDocumentPasswordIsSetAsync(ct);
             var existingTransactionIds = await _discoveryDb.Transactions
                 .Where(transaction => transaction.Statement.Account.UserId == _currentUser.UserId)
@@ -196,6 +222,13 @@ namespace KMLabs.ZakaInsights.Application.Services
             string? contentType,
             CancellationToken ct = default)
         {
+            if (!await _featureAvailability.IsEnabledAsync(FeatureNames.PersistPaySlipDocuments, ct))
+            {
+                await using var processingContent = await CopyToMemoryStreamAsync(content, ct);
+                await _salaryService.ImportPaySlipAsync(processingContent, provider, ct);
+                return;
+            }
+
             await EnsureDocumentPasswordIsSetAsync(ct);
             await using var retainedContent = await CopyToMemoryStreamAsync(content, ct);
 
@@ -230,6 +263,13 @@ namespace KMLabs.ZakaInsights.Application.Services
             string? contentType,
             CancellationToken ct = default)
         {
+            if (!await _featureAvailability.IsEnabledAsync(FeatureNames.PersistBenefitStatementDocuments, ct))
+            {
+                await using var processingContent = await CopyToMemoryStreamAsync(content, ct);
+                await _benefitsService.ImportAsync(processingContent, benefit, provider, ct);
+                return;
+            }
+
             await EnsureDocumentPasswordIsSetAsync(ct);
             await using var retainedContent = await CopyToMemoryStreamAsync(content, ct);
 
@@ -260,9 +300,17 @@ namespace KMLabs.ZakaInsights.Application.Services
         private static async Task<MemoryStream> CopyToMemoryStreamAsync(Stream content, CancellationToken ct)
         {
             var memory = new MemoryStream();
-            await content.CopyToAsync(memory, ct);
-            memory.Position = 0;
-            return memory;
+            try
+            {
+                await content.CopyToAsync(memory, ct);
+                memory.Position = 0;
+                return memory;
+            }
+            catch
+            {
+                await memory.DisposeAsync();
+                throw;
+            }
         }
 
         private async Task EnsureDocumentPasswordIsSetAsync(CancellationToken ct)

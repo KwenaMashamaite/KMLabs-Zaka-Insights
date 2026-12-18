@@ -859,6 +859,12 @@ internal sealed class FeaturesControllerIntegrationTests : AuthenticatedIntegrat
         Factory.FeatureAvailabilityService
             .IsEnabledAsync(FeatureNames.OnDemandDocumentEmails, Arg.Any<CancellationToken>())
             .Returns(!enabled);
+        Factory.FeatureAvailabilityService
+            .IsEnabledAsync(FeatureNames.PersistPaySlipDocuments, Arg.Any<CancellationToken>())
+            .Returns(enabled);
+        Factory.FeatureAvailabilityService
+            .IsEnabledAsync(FeatureNames.PersistBankStatementDocuments, Arg.Any<CancellationToken>())
+            .Returns(!enabled);
         using var request = AuthorizedRequest(HttpMethod.Get, "/api/features");
 
         var response = await Client.SendAsync(request);
@@ -870,7 +876,11 @@ internal sealed class FeaturesControllerIntegrationTests : AuthenticatedIntegrat
             Is.EqualTo(new[]
             {
                 new FeatureState(FeatureNames.AdvancedBudgetReports, enabled),
-                new FeatureState(FeatureNames.OnDemandDocumentEmails, !enabled)
+                new FeatureState(FeatureNames.OnDemandDocumentEmails, !enabled),
+                new FeatureState(FeatureNames.PersistPaySlipDocuments, enabled),
+                new FeatureState(FeatureNames.PersistBankStatementDocuments, !enabled),
+                new FeatureState(FeatureNames.PersistTransactionImportDocuments, false),
+                new FeatureState(FeatureNames.PersistBenefitStatementDocuments, false)
             }));
         await Factory.FeatureAvailabilityService.Received(1).IsEnabledAsync(
             FeatureNames.AdvancedBudgetReports,
