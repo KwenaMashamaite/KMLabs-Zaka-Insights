@@ -3,9 +3,12 @@ import { TransactionMatchPanel } from './TransactionMatchPanel';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
+import { BankProviderIcon } from '../../../../shared/components/BankProviderIcon';
+import { bankProviderPresentation } from '../../../../shared/components/bankProviderPresentation';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
 import { SheetConfirmationAction } from '../../../../shared/components/ConfirmationActions';
+import { Panel } from '../../../../shared/components/Panel';
 import { SheetAction } from '../../../../shared/components/SheetAction';
 import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
@@ -116,6 +119,34 @@ export function TransactionActionSheet({ client, transaction, visible = true, on
       </ConfirmationSheet>
     );
   }
+  const actions = page === 'actions' ? availableTransactionActions(selected) : [];
+  const recordActions = actions.filter((action) => action === 'history' || action === 'details');
+  const managementActions = actions.filter((action) => action !== 'history' && action !== 'details');
+  const importedDescription = selected.originalDescription || selected.description;
+  const accountSuffix = ledgerAccountSuffix(selected.accountNumber);
+  const dateAndAccount = [formatDate(selected.date), accountSuffix].filter(Boolean).join(' · ');
+
+  function renderActionGroup(heading: string, group: TransactionAction[]) {
+    if (!group.length) return null;
+
+    return (
+      <View style={layout.section}>
+        <Text accessibilityRole="header" style={[typography.compactLabel, { color: colors.muted }]}>{heading}</Text>
+        <Panel style={layout.groupCard}>
+          {group.map((action, index) => (
+            <View key={action}>
+              {index > 0 ? <View style={[layout.divider, { backgroundColor: colors.softBorder }]} /> : null}
+              <SheetAction {...actionLabels[action]} style={layout.actionRow}
+                label={action === 'split' && selected.isSplitParent ? 'Manage split'
+                  : action === 'name' && selected.nameOverride ? 'Edit transaction name' : actionLabels[action].label}
+                onPress={() => handleAction(action)} />
+            </View>
+          ))}
+        </Panel>
+      </View>
+    );
+  }
+
   const title = page === 'lines' ? 'Split lines'
     : page === 'revertDescription' ? 'Revert description?'
     : 'Transaction actions';
@@ -130,21 +161,51 @@ export function TransactionActionSheet({ client, transaction, visible = true, on
       ) : page !== 'actions' ? <ActionButton label="Back to actions" variant="secondary" onPress={backToActions} /> : undefined}
     >
       {page === 'actions' ? (
-        <>
+        <View style={layout.stack}>
           <TransactionMatchPanel transaction={selected} style={layout.summary}>
             <View style={layout.summaryRow}>
-              <Text style={[layout.name, { color: colors.text }]}>{name}</Text>
+              <View style={layout.identity}>
+                <BankProviderIcon provider={selected.provider} />
+                <View style={layout.providerCopy}>
+                  <Text style={[typography.contentHeading, { color: colors.text }]}>{bankProviderPresentation(selected.provider).label}</Text>
+                  <Text style={[typography.caption, { color: colors.muted }]}>{dateAndAccount}</Text>
+                </View>
+              </View>
               <Text style={[layout.amount, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
             </View>
-            <Text style={[typography.caption, { color: colors.muted }]}>{formatDate(selected.date)} · {selected.provider} · {ledgerAccountSuffix(selected.accountNumber)}</Text>
-            {selected.fee != null ? <Text style={[typography.caption, { color: colors.muted }]}>Fee {formatMoney(selected.fee)}</Text> : null}
-            {selected.balance != null && selected.accountNumber ? <Text style={[typography.caption, { color: colors.muted }]}>Balance {formatMoney(selected.balance)}</Text> : null}
+            <View style={[layout.divider, { backgroundColor: colors.softBorder }]} />
+            <View style={layout.description}>
+              <Text style={[typography.caption, { color: colors.muted }]}>Imported description</Text>
+              <Text style={[typography.contentHeading, { color: colors.text }]}>{importedDescription}</Text>
+            </View>
+            {name !== importedDescription ? (
+              <View style={layout.description}>
+                <Text style={[typography.caption, { color: colors.muted }]}>{selected.nameOverride ? 'Transaction name' : 'Edited description'}</Text>
+                <Text style={[typography.body, { color: colors.text }]}>{name}</Text>
+              </View>
+            ) : null}
+            {selected.fee != null || (selected.balance != null && selected.accountNumber) ? (
+              <>
+                <View style={[layout.divider, { backgroundColor: colors.softBorder }]} />
+                {selected.fee != null ? (
+                  <View style={layout.financialRow}>
+                    <Text style={[typography.caption, { color: colors.muted }]}>Fee</Text>
+                    <Text style={[layout.amount, { color: colors.text }]}>{formatMoney(selected.fee)}</Text>
+                  </View>
+                ) : null}
+                {selected.balance != null && selected.accountNumber ? (
+                  <View style={layout.financialRow}>
+                    <Text style={[typography.caption, { color: colors.muted }]}>Balance</Text>
+                    <Text style={[layout.amount, { color: colors.text }]}>{formatMoney(selected.balance)}</Text>
+                  </View>
+                ) : null}
+              </>
+            ) : null}
           </TransactionMatchPanel>
-          {availableTransactionActions(selected).map((action) => (
-            <SheetAction key={action} {...actionLabels[action]} label={action === 'split' && selected.isSplitParent ? 'Manage split' : action === 'name' && selected.nameOverride ? 'Edit transaction name' : actionLabels[action].label} onPress={() => handleAction(action)} />
-          ))}
+          {renderActionGroup('Manage transaction', managementActions)}
+          {renderActionGroup('Activity and details', recordActions)}
           {selected !== transaction ? <ActionButton label="Back to split parent" variant="secondary" onPress={() => setSelected(transaction)} /> : null}
-        </>
+        </View>
       ) : page === 'lines' ? (
         <>
           {request.isLoading ? <Text style={[typography.body, { color: colors.muted }]}>Loading split lines…</Text> : null}
@@ -182,8 +243,16 @@ const actionLabels = {
 } as const;
 
 const layout = StyleSheet.create({
-  summary: { marginBottom: spacing.md, gap: spacing.xs },
-  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing.sm },
-  name: { ...typography.contentHeading, flexGrow: 1, flexShrink: 1 },
-  amount: { ...typography.contentHeading },
+  stack: { gap: spacing.md },
+  section: { gap: spacing.sm },
+  summary: { gap: spacing.sm },
+  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  identity: { flexDirection: 'row', alignItems: 'center', flexGrow: 1, flexShrink: 1, flexBasis: 150, gap: spacing.sm },
+  providerCopy: { flex: 1, minWidth: 0, gap: spacing.xs },
+  amount: { ...typography.contentHeading, marginLeft: 'auto', maxWidth: '100%', textAlign: 'right', fontVariant: ['tabular-nums'] },
+  description: { gap: spacing.xs },
+  divider: { height: StyleSheet.hairlineWidth },
+  financialRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  groupCard: { paddingHorizontal: spacing.sm, paddingVertical: 0 },
+  actionRow: { marginBottom: 0, borderWidth: 0, backgroundColor: 'transparent' },
 });
