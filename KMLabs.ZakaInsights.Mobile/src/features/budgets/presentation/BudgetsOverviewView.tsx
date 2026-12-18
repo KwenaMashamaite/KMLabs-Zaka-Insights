@@ -23,6 +23,7 @@ import { BudgetStackParamList } from './BudgetNavigation';
 import { createBudgetStyles } from './budgetStyles';
 import { BudgetAllocationCard } from './components/BudgetAllocationCard';
 import { BudgetBreakdownView } from './components/BudgetBreakdownView';
+import { BudgetHealthView } from './components/BudgetHealthView';
 import { BudgetConfirmationSheet } from './components/BudgetConfirmationSheet';
 import { BudgetPeriodCard } from './components/BudgetPeriodCard';
 import { BudgetPeriodSheet } from './components/BudgetPeriodSheet';
@@ -69,7 +70,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
         onRetry={refresh} emptyActionLabel="Create budget period" onEmptyAction={addPeriod}>
         {budget ? (
           <View style={styles.stack}>
-            <BudgetPeriodCard budget={budget} disabled={state.activity !== 'idle' || model.isFinalizing}
+            <BudgetPeriodCard budget={budget} inline={model.workspaceView === 'health'} disabled={state.activity !== 'idle' || model.isFinalizing}
               expanded={periodSheetVisible} onChoose={() => setPeriodSheetVisible(true)}
               onCreate={model.workspaceView === 'budgets' ? addPeriod : undefined}
               onEdit={model.workspaceView === 'budgets' && !isBudgetPeriodReadOnly(budget)
@@ -89,7 +90,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
                   if (item) navigation.navigate('BudgetItemDetail', { budget, budgetItem: item });
                 }} />
             ) : null}
-            {model.workspaceView === 'breakdown' ? (
+            {model.workspaceView === 'health' ? <BudgetHealthView key={getBudgetKey(budget)} items={items} /> : model.workspaceView === 'breakdown' ? (
               <BudgetBreakdownView budget={budget} items={items} mode={spendView} chartType={chartType}
                 onModeChange={setSpendView} onChartTypeChange={setChartType} onShowItems={() => model.setWorkspaceView('budgets')} />
             ) : (

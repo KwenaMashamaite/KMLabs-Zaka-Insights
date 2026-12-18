@@ -1,5 +1,5 @@
 import { ScrollableTabs, UnderlineTabs } from 'kmlabs.components.reactnative';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { AppArtwork } from './AppArtwork';
 import { primaryPanelArtwork } from './primaryPanelArtwork';
@@ -8,7 +8,7 @@ import { panelTabsVariant } from './panelTabsVariant';
 interface PanelTabsProps<T extends string> {
   label: string;
   level?: 'primary' | 'nested';
-  options: readonly { label: string; value: T; disabled?: boolean }[];
+  options: readonly { label: string; value: T; disabled?: boolean; renderIcon?: (color: string, size: number) => ReactNode }[];
   value: T;
   onChange: (value: T) => void;
 }
@@ -17,11 +17,17 @@ interface PanelTabsProps<T extends string> {
 export function PanelTabs<T extends string>({ label, level = 'primary', options, value, onChange }: PanelTabsProps<T>) {
   const { fontScale } = useWindowDimensions();
   const [width, setWidth] = useState(0);
-  const adorned = options.map((option) => ({ ...option, icon: level === 'primary' ? primaryPanelArtwork(label, option.value) : undefined }));
-  const variant = panelTabsVariant(level, width, fontScale, adorned);
-  const rendered = adorned.map(({ icon, ...option }) => icon
-    ? { ...option, renderIcon: (_color: string, size: number) => <AppArtwork name={icon} size={size} /> }
-    : option);
+  const adorned = options.map(({ renderIcon, ...option }) => ({
+    ...option, icon: level === 'primary' ? primaryPanelArtwork(label, option.value) : undefined,
+    customIcon: level === 'primary' ? renderIcon : undefined,
+  }));
+  const variant = panelTabsVariant(level, width, fontScale, adorned.map(({ label, icon, customIcon }) => ({
+    label, icon: customIcon ? 'custom' : icon,
+  })));
+  const rendered = adorned.map(({ icon, customIcon, ...option }) => customIcon
+    ? { ...option, renderIcon: customIcon }
+    : icon ? { ...option, renderIcon: (_color: string, size: number) => <AppArtwork name={icon} size={size} /> }
+      : option);
 
   return (
     <View accessibilityLabel={label} accessibilityRole={variant === 'fixed' ? undefined : 'tablist'}
