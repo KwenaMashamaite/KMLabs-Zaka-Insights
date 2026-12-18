@@ -1,26 +1,25 @@
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
-import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
-import { useAppTheme } from '../../../theme/AppThemeProvider';
-import { spacing, typography } from '../../../theme/layoutTokens';
+import { spacing } from '../../../theme/layoutTokens';
 import { PaySlip, SalaryLineItemView } from '../models/SalaryApiTypes';
 import { ISalaryApiClient } from '../services/ISalaryApiClient';
-import { hasPayslipDocument, payslipBonus, payslipLines } from '../viewmodels/salaryPayslipDetails';
-import { formatCurrency, formatSalaryMonth } from '../viewmodels/salaryPayslipList';
+import { hasPayslipDocument, payslipLines } from '../viewmodels/salaryPayslipDetails';
+import { formatSalaryMonth } from '../viewmodels/salaryPayslipList';
 import { useSalaryPayslipDetailsViewModel } from '../viewmodels/useSalaryPayslipDetailsViewModel';
 import { SalaryStackParamList } from './SalaryNavigation';
 import { SalaryActionSheet } from './components/SalaryActionSheet';
 import { SalaryBreakdown } from './components/SalaryBreakdown';
 import { SalaryLineItemTable } from './components/SalaryLineItemTable';
+import { SalaryPayslipSummary } from './components/SalaryPayslipSummary';
 
 interface SalaryPayslipDetailsViewProps {
   client: ISalaryApiClient;
@@ -35,7 +34,6 @@ const options: Array<{ value: SalaryLineItemView; label: string }> = [
 ];
 
 export function SalaryPayslipDetailsView({ client, navigation, paySlip, onDeleted }: SalaryPayslipDetailsViewProps) {
-  const { colors } = useAppTheme();
   const model = useSalaryPayslipDetailsViewModel(client, paySlip);
   const [sheet, setSheet] = useState<'actions' | 'delete' | null>(null);
   const [deleted, setDeleted] = useState(false);
@@ -45,28 +43,21 @@ export function SalaryPayslipDetailsView({ client, navigation, paySlip, onDelete
   const refreshControl = useLoadRefreshControl(model.state.activity, refresh);
   const close = () => { setSheet(null); model.clearError(); };
   const title = formatSalaryMonth(paySlip.salaryMonth);
-  const bonus = record ? payslipBonus(record) : 0;
 
   usePreventRemove(isDeleting, () => {});
   useEffect(() => { if (deleted && !isDeleting) navigation.goBack(); }, [deleted, isDeleting, navigation]);
 
   return (
-    <Screen refreshControl={isDeleting ? undefined : refreshControl} header={<ScreenHeader title={title} description="Review earnings, deductions and take-home pay." subtitle={`${paySlip.provider} payslip`}
+    <Screen refreshControl={isDeleting ? undefined : refreshControl} header={<ScreenHeader title={title} description="Review earnings, deductions and take-home pay."
       eyebrow="Salary" onBack={isDeleting ? undefined : navigation.goBack}
-      action={record ? <ActionButton label="Actions" variant="secondary" disabled={isDeleting}
+      action={record ? <ActionButton label="Actions" variant="secondary" trailingIcon="chevron-down" disabled={isDeleting}
         onPress={() => { model.clearError(); setSheet('actions'); }} /> : undefined} />}>
       <LoadBoundary state={model.state} loadingLabel="Loading payslip" failureTitle="Couldn’t load the payslip"
         empty={record === null} emptyTitle="Payslip unavailable" emptyMessage="This payslip is no longer available for the selected provider and month."
         onRetry={refresh}>
         {record ? (
           <View style={styles.stack}>
-            <View style={styles.grid}>
-              <Summary label="Cost to company" value={record.costToCompany} />
-              {bonus !== 0 ? <Summary label="Bonus" value={bonus} /> : null}
-              <Summary label="Gross pay" value={record.grossPay} />
-              <Summary label="Total deductions" value={record.totalDeductions} />
-              <Summary label="Nett pay" value={record.nettPay} />
-            </View>
+            <SalaryPayslipSummary paySlip={record} />
             <PanelTabs level="nested" label="Payslip line items" value={model.activeLineItemView} options={options} onChange={model.setLineItemView} />
             {model.activeLineItemView === 'breakdown' ? (
               <>
@@ -90,18 +81,6 @@ export function SalaryPayslipDetailsView({ client, navigation, paySlip, onDelete
   );
 }
 
-function Summary({ label, value }: { label: string; value: number }) {
-  const { colors } = useAppTheme();
-  return (
-    <Panel style={styles.summary}>
-      <Text style={[typography.caption, { color: colors.muted }]}>{label}</Text>
-      <Text style={[typography.contentHeading, { color: colors.text }]}>{formatCurrency(value)}</Text>
-    </Panel>
-  );
-}
-
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  summary: { flexBasis: 132, flexGrow: 1, gap: spacing.xs },
 });
