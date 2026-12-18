@@ -1,85 +1,78 @@
-import { useCallback, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { CartesianChart } from '../../../shared/charts/CartesianChart';
-import { datePosition } from '../../../shared/charts/chartScale';
+import { AppArtwork } from '../../../shared/components/AppArtwork';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
-import { SelectField } from '../../../shared/components/SelectField';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
-import { ISalaryApiClient } from '../services/ISalaryApiClient';
-import { annualSalaryRows, AnnualSalaryMetric } from '../viewmodels/salaryPayslipDetails';
+import type { ISalaryApiClient } from '../services/ISalaryApiClient';
+import { annualMetricFilterLabel, presentAnnualSalary, type AnnualSalaryFilters } from '../viewmodels/salaryAnnualPresentation';
+import { annualSalaryRows } from '../viewmodels/salaryPayslipDetails';
 import { formatCurrency, payslipProviders } from '../viewmodels/salaryPayslipList';
-import { SalaryChoiceSheet } from './components/SalaryChoiceSheet';
-import { SalaryProviderSheet } from './components/SalaryProviderSheet';
-import { createSalaryStyles } from './salaryStyles';
+import { SalaryAnnualComparison } from './components/SalaryAnnualComparison';
+import { SalaryAnnualFiltersSheet } from './components/SalaryAnnualFiltersSheet';
+import { SalaryHistoryOverviewFilters } from './components/SalaryHistoryOverviewHeader';
 
-const labels: Record<AnnualSalaryMetric, string> = { ctc: 'CTC', bonus: 'Bonus', gross: 'Gross', deductions: 'Deductions', nett: 'Nett' };
-const allMetrics: AnnualSalaryMetric[] = ['ctc', 'bonus', 'gross', 'deductions', 'nett'];
-
-export function SalaryAnnualView({ client, provider, onProviderChange, onBack, workspaceTabs }: {
-  client: ISalaryApiClient; provider: string; onProviderChange: (provider: string) => void; onBack?: () => void;
+interface SalaryAnnualViewProps {
+  client: ISalaryApiClient;
+  filters: AnnualSalaryFilters;
+  onFiltersChange: (filters: AnnualSalaryFilters) => void;
+  onBack?: () => void;
   workspaceTabs: ReactNode;
-}) {
+}
+
+export function SalaryAnnualView({ client, filters, onFiltersChange, onBack, workspaceTabs }: SalaryAnnualViewProps) {
   const { colors } = useAppTheme();
-  const [sheet, setSheet] = useState<'provider' | 'metric' | null>(null);
-  const [metric, setMetric] = useState('all');
+  const [filtersVisible, setFiltersVisible] = useState(false);
   const load = useCallback((signal: AbortSignal) => client.getPaySlips(signal), [client]);
   const state = useLoadBoundary('salary-annual', load);
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
-  const rows = annualSalaryRows(state.data ?? [], provider);
-  const metrics = allMetrics.filter((name) => name !== 'bonus' || rows.some((row) => row.bonus !== 0));
-  const active = metrics.find((name) => name === metric);
-  const visible = active ? [active] : metrics;
-  const palette = { ctc: colors.positive, gross: colors.text, bonus: colors.informationText, nett: colors.muted, deductions: colors.error };
+  const paySlips = state.data ?? [];
+  const rows = annualSalaryRows(paySlips, filters.provider);
+  const { period, latest, headline, amount, metrics } = presentAnnualSalary(rows, filters.metric);
+  const openFilters = () => setFiltersVisible(true);
 
   return (
-    <Screen header={<ScreenHeader title="Annual salary" eyebrow="Salary history" description="Compare the imported pay totals for each calendar year." onBack={onBack} />}
-      refreshControl={refreshControl}>
+    <Screen header={<ScreenHeader title="Annual salary" eyebrow="Salary history"
+      description="Compare your pay by calendar year." onBack={onBack} />} refreshControl={refreshControl}>
       <View style={styles.stack}>
         {workspaceTabs}
-        <SelectField label="Provider" value={provider === 'All' ? 'All providers' : provider} expanded={sheet === 'provider'}
-          onPress={() => setSheet('provider')} />
-        <SelectField label="Metric" value={active ? labels[active] : 'All metrics'} expanded={sheet === 'metric'}
-          onPress={() => setSheet('metric')} />
+        <SalaryHistoryOverviewFilters period={period} provider={filters.provider === 'All' ? 'All providers' : filters.provider}
+          metric={annualMetricFilterLabel(filters.metric)} onOpen={openFilters} />
         <LoadBoundary state={state} empty={rows.length === 0} loadingLabel="Loading annual salary" failureTitle="Couldn’t load annual salary"
-          emptyTitle="No annual salary data" emptyMessage="Choose another provider or import payslips to see annual totals." onRetry={refresh}>
-          <View style={styles.stack}>
-            <Panel style={styles.stack}>
-              <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>All years</Text>
-              <Text style={[typography.body, { color: colors.muted }]}>Totals include only imported months.</Text>
-              <CartesianChart points={rows.map((row) => ({ key: row.year, label: row.year,
-                detailLabel: row.year + ' · ' + row.months + ' of 12 months imported', position: datePosition(row.year, 'year'),
-                values: visible.map((name) => row[name]) }))}
-                series={visible.map((name) => ({ label: labels[name], color: palette[name] }))}
-                unitLabel="Amount (ZAR)" formatValue={formatCurrency} valueLabel="annual values" />
+          emptyTitle="No annual salary data" emptyMessage="Choose another provider or import payslips to see annual totals."
+          emptyActionLabel="Choose filters" onEmptyAction={openFilters} onRetry={refresh}>
+          {latest && amount !== undefined ? (
+            <Panel style={styles.summary}>
+              <View style={styles.copy}>
+                <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.informationText }]}>
+                  {latest.year} {headline}
+                </Text>
+                <Text style={[typography.display, styles.amount, { color: colors.text }]}>{formatCurrency(amount)}</Text>
+                <Text style={[typography.body, { color: colors.muted }]}>{latest.months} of 12 months covered</Text>
+              </View>
+              <AppArtwork name="wallet" size={50} />
             </Panel>
-            {rows.map((row) => <Panel key={row.year} style={styles.stack}>
-              <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{row.year} · {row.months} of 12 months imported</Text>
-              {visible.map((name) => <View key={name} style={styles.axis}>
-                <Text style={[typography.body, { color: colors.muted }]}>{labels[name]}</Text>
-                <Text style={[typography.body, { color: colors.text }]}>{formatCurrency(row[name])}</Text>
-              </View>)}
-            </Panel>)}
-          </View>
+          ) : null}
+          <SalaryAnnualComparison rows={rows} metrics={metrics} />
         </LoadBoundary>
       </View>
-      {sheet === 'provider' ? <SalaryProviderSheet label="Choose provider" providers={payslipProviders(state.data ?? [])}
-        selectedProvider={provider} onSelect={onProviderChange} onClose={() => setSheet(null)} /> : null}
-      <SalaryChoiceSheet title="Choose annual metric" visible={sheet === 'metric'} options={['all', ...metrics]} selected={active ?? 'all'}
-        styles={createSalaryStyles(colors)} labelFor={(name) => name === 'all' ? 'All metrics' : labels[name as AnnualSalaryMetric]}
-        onSelect={setMetric} onClose={() => setSheet(null)} />
+      {filtersVisible ? (
+        <SalaryAnnualFiltersSheet filters={filters} providers={payslipProviders(paySlips)}
+          onApply={onFiltersChange} onClose={() => setFiltersVisible(false)} />
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
-  axis: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm },
+  summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  copy: { flexGrow: 1, flexShrink: 1, flexBasis: '67%', minWidth: 0, gap: spacing.xs },
+  amount: { fontVariant: ['tabular-nums'] },
 });
