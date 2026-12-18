@@ -9,6 +9,7 @@ export interface EditTransactionDescriptionViewModel {
   description: string;
   applyToMatching: boolean;
   isLoading: boolean;
+  canSave: boolean;
   validationError: string | null;
   failure: LoadFailure | null;
   setDescription: (value: string) => void;
@@ -23,9 +24,12 @@ export function useEditTransactionDescriptionViewModel(client: ITransactionsApiC
   const [failure, setFailure] = useState<LoadFailure | null>(null);
   const saving = useRef(false);
   const request = useTransactionRequestState();
+  const currentDescription = (transaction.descriptionOverride || transaction.description).trim();
+  const trimmed = description.trim();
+  const canSave = !request.isLoading && Boolean(trimmed && (trimmed !== currentDescription || applyToMatching));
 
   const save = useCallback(async () => {
-    if (saving.current) {
+    if (saving.current || !canSave) {
       return undefined;
     }
 
@@ -52,12 +56,13 @@ export function useEditTransactionDescriptionViewModel(client: ITransactionsApiC
     } finally {
       saving.current = false;
     }
-  }, [applyToMatching, client, description, request.run, transaction]);
+  }, [applyToMatching, canSave, client, description, request.run, transaction]);
 
   return {
     description,
     applyToMatching,
     isLoading: request.isLoading,
+    canSave,
     validationError,
     failure,
     setDescription: (value: string) => { setValidationError(null); setFailure(null); setDescription(value); },
