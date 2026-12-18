@@ -6,6 +6,7 @@ import { usePreventRemove } from '@react-navigation/native';
 import { SheetConfirmationAction } from '../../../shared/components/ConfirmationActions';
 import { TextField } from '../../../shared/components/TextField';
 import { parseCompanyLimit } from '../viewmodels/petrolCompanyLimit';
+import { PetrolStatementHistory } from './PetrolStatementHistory';
 import { PetrolVehiclePanel } from './PetrolVehiclePanel';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { PetrolUsagePanel } from './PetrolUsagePanel';
@@ -14,17 +15,14 @@ import { StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
-import { SheetAction } from '../../../shared/components/SheetAction';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
-import { formatCurrency } from '../../salary/viewmodels/salaryPayslipList';
 import type { PetrolStatementIdentity } from '../models/PetrolStatementIdentity';
 import type { BenefitsApiClient } from '../services/BenefitsApiClient';
-import { benefitProviderName, benefitStatementMonth } from '../viewmodels/petrolCardStatements';
 import { exactPetrolStatement, sortedPetrolTransactions } from '../viewmodels/petrolStatementDetail';
 import type { PetrolSort } from '../viewmodels/petrolStatementDetail';
 
@@ -81,26 +79,15 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
   }
   const transactions = sortedPetrolTransactions(statement?.transactions ?? [], sort);
   const selected = transactions.find((item) => item.id === selectedId);
-  const scope = tab === 'usage' ? undefined : benefitProviderName(identity.provider) + (statement ? ' · ' + benefitStatementMonth(statement.statementMonth) : '');
 
   return (
-    <Screen header={<ScreenHeader eyebrow="Benefits" title="Petrol card" description="Review fuel usage, card activity and your company limit." subtitle={tab === 'transactions' || tab === 'vehicle' ? undefined : scope} onBack={limitBusy ? undefined : onBack} />} refreshControl={limitBusy ? undefined : refreshControl}>
+    <Screen header={<ScreenHeader eyebrow="Benefits" title="Petrol card" description="Review fuel usage, card activity and your company limit." onBack={limitBusy ? undefined : onBack} />} refreshControl={limitBusy ? undefined : refreshControl}>
       <LoadBoundary state={state} loadingLabel="Loading petrol-card statement" failureTitle="Couldn’t load this statement" empty={!statement}
         emptyTitle="Petrol-card statement unavailable" emptyMessage="Return to Benefits to select another imported statement." onRetry={refresh}>
         {statement && card ? <View style={styles.stack}>
           <PanelTabs<'transactions' | 'usage' | 'statements' | 'vehicle'> label="Petrol card views" value={tab} onChange={setTab}
             options={[{ value: 'transactions', label: 'Transactions' }, { value: 'vehicle', label: 'Vehicle' }, { value: 'usage', label: 'Usage' }, { value: 'statements', label: 'Statements' }]} />
-          {tab === 'vehicle' ? <PetrolVehiclePanel statement={statement} /> : tab === 'usage' ? <PetrolUsagePanel statement={statement} card={card} cards={state.data?.cards ?? [card]} /> : tab === 'statements' ? <>
-            <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Statement history</Text>
-            {[...card.statements].sort((a, b) => b.statementMonth.localeCompare(a.statementMonth)).map((item) => {
-              const title = benefitStatementMonth(item.statementMonth);
-              const caption = formatCurrency(item.totalAmount);
-              return Number.isSafeInteger(item.documentId) && item.documentId! > 0
-                ? <SheetAction key={item.id} label={title} hint={caption + ' · Open retained PDF'} icon="receipt"
-                  onPress={() => onPdf({ provider: identity.provider, cardId: identity.cardId, statementId: item.id })} />
-                : <FeedbackNotice key={item.id} title={title} message={caption + ' · Retained PDF unavailable'} tone="info" />;
-            })}
-          </> : <>
+          {tab === 'vehicle' ? <PetrolVehiclePanel statement={statement} /> : tab === 'usage' ? <PetrolUsagePanel statement={statement} card={card} cards={state.data?.cards ?? [card]} /> : tab === 'statements' ? <PetrolStatementHistory card={card} onPdf={onPdf} /> : <>
             <PetrolStatementSummary card={card} statement={statement} onEditLimit={() => {
               setLimitFailed(undefined);
               setLimitSaved(false);

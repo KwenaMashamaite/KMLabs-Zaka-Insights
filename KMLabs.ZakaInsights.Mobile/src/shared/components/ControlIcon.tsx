@@ -1,5 +1,6 @@
 import { Icon, type IconName } from 'kmlabs.components.reactnative';
 import { View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { AppArtwork, type AppArtworkName } from './AppArtwork';
 
 const aliases = {
@@ -22,6 +23,7 @@ const aliases = {
   "mail": "mail",
   "lock": "lock",
   "upload": "upload",
+  "download": "arrowUp",
   "budgets": "budgets",
   "chevron-right": "chevronRight",
   "wallet": "wallet",
@@ -49,6 +51,9 @@ const illustrations: Partial<Record<ControlIconName, AppArtworkName>> = {
 };
 
 export function ControlIcon({ name, color, size = 20 }: { name: ControlIconName; color: string; size?: number }) {
+  if (name === 'download') return <Svg accessible={false} importantForAccessibility="no" width={size} height={size} viewBox="0 0 24 24">
+    <Path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>;
   const illustration = illustrations[name];
   if (illustration) return <AppArtwork name={illustration} size={size} />;
   return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
