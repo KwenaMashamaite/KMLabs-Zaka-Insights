@@ -55,19 +55,22 @@ export function GroupingCategoryDetailView({ client, navigation, categoryId, mon
   const [removing, setRemoving] = useState(false);
   const removingRef = useRef(false);
   const actionSheet = useTransactionActionSheet();
+  const { finishAction } = actionSheet;
   const { refresh, updateData } = state;
   const reload = useCallback(() => { void refresh(); }, [refresh]);
   const refreshControl = useLoadRefreshControl(state.activity, reload);
   const groups = useMemo(() => summarizeCategoryBreakdown(data?.transactions ?? []).items, [data?.transactions]);
   const closeModal = () => { if (!removingRef.current) { setModal(undefined); setRemoveError(undefined); } };
   const openGroup = (id: number) => { navigation.push('GroupingCategory', { categoryId: id, month }); };
+  const refreshAfterWrite = useCallback(() => { finishAction(); reload(); }, [finishAction, reload]);
   useTransactionChangeListener(routeKey, (transaction, kind) => {
+    finishAction();
     if (kind === 'description') {
       updateData((current) => ({ ...current, transactions: replaceTransaction(current.transactions, transaction) }));
     } else {
       reload();
     }
-  }, reload);
+  }, refreshAfterWrite);
 
   async function remove() {
     if (removingRef.current) return;
@@ -180,9 +183,8 @@ export function GroupingCategoryDetailView({ client, navigation, categoryId, mon
         </ConfirmationSheet>
       ) : null}
       {actionSheet.transaction ? (
-        <TransactionActionSheet key={ledgerRowKey(actionSheet.transaction)} client={client} transaction={actionSheet.transaction}
-          onClose={() => actionSheet.close()} onNavigate={(route, transaction, split) => {
-            actionSheet.close(false);
+        <TransactionActionSheet key={ledgerRowKey(actionSheet.transaction)} client={client} transaction={actionSheet.transaction} visible={actionSheet.visible}
+          onClose={() => actionSheet.close()} onNavigate={(route, transaction, split) => actionSheet.launch(() => {
             if (route === 'Split') {
               navigation.navigate(route, { transaction, originRouteKey: routeKey, split });
             } else if (route === 'EditName' || route === 'EditDescription' || route === 'ChangeCategory') {
@@ -190,7 +192,7 @@ export function GroupingCategoryDetailView({ client, navigation, categoryId, mon
             } else {
               navigation.navigate(route, { transaction });
             }
-          }} onUpdated={() => reload()} />
+          })} onUpdated={() => reload()} />
       ) : null}
     </Screen>
   );

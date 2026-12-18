@@ -24,6 +24,7 @@ import type { TransactionChangeKind } from '../TransactionChanges';
 
 interface TransactionActionSheetProps {
   client: ITransactionsApiClient;
+  visible?: boolean;
   transaction: TransactionRecord;
   onClose: () => void;
   onNavigate: (route: TransactionActionRoute, transaction: TransactionRecord, split?: TransactionSplit) => void;
@@ -32,7 +33,7 @@ interface TransactionActionSheetProps {
 
 type SheetPage = 'actions' | 'lines' | 'revertDescription' | 'revertCategory';
 
-export function TransactionActionSheet({ client, transaction, onClose, onNavigate, onUpdated }: TransactionActionSheetProps) {
+export function TransactionActionSheet({ client, transaction, visible = true, onClose, onNavigate, onUpdated }: TransactionActionSheetProps) {
   const { colors } = useAppTheme();
   const [selected, setSelected] = useState(transaction);
   const [page, setPage] = useState<SheetPage>('actions');
@@ -94,6 +95,8 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
   };
 
   const backToActions = () => setPage('actions');
+
+  if (!visible) return null;
 
   if (page === 'revertCategory') {
     const cancel = () => {
