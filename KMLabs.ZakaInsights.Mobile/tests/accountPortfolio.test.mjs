@@ -35,8 +35,11 @@ test('portfolio uses one tappable account row with official bank artwork and ret
   assert.match(view, /<Panel key=\{JSON\.stringify\(\[account.provider, account.accountNumber\]\)\}[\s\S]+onPress=\{\(\) => onAccount\(\{ provider: account.provider, accountNumber: account.accountNumber \}\)\}/);
   assert.match(view, /<BankProviderIcon provider=\{account.provider\}/);
   assert.match(view, /<ControlIcon name="chevron-right"/);
-  assert.match(view, /stackBalances && styles\.contentStacked/);
+  assert.match(view, /stackBalances && styles\.balanceStacked/);
+  assert.match(view, /balance < 0 \? colors\.error/);
+  assert.doesNotMatch(view, /Available balance/);
   assert.doesNotMatch(view, /label="View account"/i);
-  assert.match(view, /label="Combined credit utilisation"/);
+  assert.match(view, /<AccountsCreditSummaryCard[\s\S]*?onOpen=\{onCombinedCredit\}/);
+  assert.match(await read('AccountsCreditSummaryCard.tsx'), /Combined credit utilisation/);
   assert.match(await read('AccountDetailView.tsx'), /Credit utilisation/);
 });
