@@ -1,35 +1,67 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { Panel } from '../../../../shared/components/Panel';
-import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { useReducedMotion } from '../../../../shared/motion/useReducedMotion';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { spacing, typography } from '../../../../theme/layoutTokens';
-import { UploadOutcome } from '../../models/UploadOutcome';
+import { radius, spacing, typography } from '../../../../theme/layoutTokens';
+import type { UploadOutcome, UploadOutcomeState } from '../../models/UploadOutcome';
+
+const stateLabels: Record<UploadOutcomeState, string> = {
+  queued: 'Queued',
+  working: 'Waiting for confirmation',
+  imported: 'Imported',
+  failed: 'Not imported',
+  uncertain: 'Not confirmed',
+  'not-started': 'Not sent',
+};
 
 export function UploadProgress({ outcomes }: { outcomes: UploadOutcome[] }) {
   const { colors } = useAppTheme();
   const reducedMotion = useReducedMotion();
-  const finished = outcomes.filter((row) => row.state === 'imported' || row.state === 'failed').length;
+  const finished = outcomes.filter(({ state }) => state !== 'queued' && state !== 'working').length;
+  const total = outcomes.length;
+  const percent = total ? finished / total * 100 : 0;
 
   return (
-    <View style={styles.stack}>
-      <FeedbackNotice title="Import in progress" message="Keep this screen open until the server responds." tone="info" busy />
-      <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[typography.contentHeading, { color: colors.text }]}>
-        Processing files · {finished} of {outcomes.length} answered
-      </Text>
-      {outcomes.map((outcome) => (
-        <Panel key={outcome.key} style={styles.row}>
-          {outcome.state === 'working' && !reducedMotion ? <ActivityIndicator color={colors.text} accessibilityLabel="Import in progress" />
-            : <ControlIcon name={outcome.state === 'imported' ? 'check' : outcome.state === 'failed' ? 'alert' : 'receipt'} color={colors.muted} />}
-          <View style={styles.copy}>
-            <Text style={[typography.bodyLarge, { color: colors.text }]}>{outcome.fileName}</Text>
-            <Text style={[typography.caption, { color: colors.muted }]}>{outcome.message}</Text>
+    <Panel style={styles.panel}>
+      <View style={styles.summary}>
+        <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Importing files</Text>
+        <Text accessibilityLiveRegion="polite" style={[typography.caption, { color: colors.muted }]}>
+          {finished} of {total} finished
+        </Text>
+        <View accessibilityRole="progressbar" accessibilityLabel="Files finished"
+          accessibilityValue={{ min: 0, max: Math.max(1, total), now: finished }}
+          style={[styles.track, { backgroundColor: colors.offset }]}>
+          <View style={[styles.fill, { width: `${percent}%`, backgroundColor: colors.informationText }]} />
+        </View>
+      </View>
+      {outcomes.map(({ key, fileName, state }) => {
+        const color = state === 'imported' ? colors.feedback.success.foreground : state === 'failed' ? colors.error
+          : state === 'uncertain' ? colors.feedback.warning.foreground : colors.muted;
+        return (
+          <View key={key} style={[styles.row, { borderTopColor: colors.softBorder }]}>
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.icon}>
+              {state === 'working' && !reducedMotion ? <ActivityIndicator color={colors.informationText} size="small" />
+                : <ControlIcon name={state === 'imported' ? 'check' : state === 'failed' || state === 'uncertain' ? 'alert' : 'receipt'}
+                  color={color} size={18} />}
+            </View>
+            <View style={styles.copy}>
+              <Text style={[typography.compactLabel, { color: colors.text }]}>{fileName}</Text>
+              <Text style={[typography.caption, { color }]}>{stateLabels[state]}</Text>
+            </View>
           </View>
-        </Panel>
-      ))}
-    </View>
+        );
+      })}
+    </Panel>
   );
 }
 
-const styles = StyleSheet.create({ stack: { gap: spacing.md }, row: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' }, copy: { flex: 1 } });
+const styles = StyleSheet.create({
+  panel: { padding: spacing.md, gap: spacing.sm },
+  summary: { gap: spacing.xs, paddingBottom: spacing.xs },
+  track: { height: 6, borderRadius: radius.sm, overflow: 'hidden', marginTop: spacing.xs },
+  fill: { height: '100%', borderRadius: radius.sm },
+  row: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm },
+  copy: { flex: 1, minWidth: 0, gap: spacing.xs },
+  icon: { width: 22, flexShrink: 0, alignItems: 'center' },
+});
