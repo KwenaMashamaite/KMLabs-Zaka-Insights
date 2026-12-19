@@ -1,5 +1,6 @@
 import type { GroupingCategoryRuleInput } from '../models/GroupingCategoryRule';
 import type { SaveGroupingCategoryRequest } from '../models/SaveGroupingCategoryRequest';
+import type { TransactionCategoryRuleOptions } from '../models/TransactionCategoryRuleOptions';
 import type { TransactionCategory } from '../models/TransactionApiTypes';
 
 export function groupingDraft(category?: TransactionCategory, parentCategoryId?: number): SaveGroupingCategoryRequest {
@@ -27,12 +28,31 @@ export function ruleSummary(rule: GroupingCategoryRuleInput): string {
 
 export function validateGroupingRule(rule: GroupingCategoryRuleInput): string | undefined {
   if (!key(rule.provider)) return 'Choose a provider.';
-  if (!key(rule.category) && !key(rule.descriptionValue)) return 'Choose a category, enter a description condition, or both.';
+  if (!key(rule.category) && !key(rule.descriptionValue)) return 'Choose a category, choose a transaction description, or both.';
   if (key(rule.descriptionValue) && ![1, 2, 3].includes(rule.descriptionMatchType ?? 0)) return 'Choose how to match the description.';
   if ((rule.category?.trim().length ?? 0) > 40) return 'The provider category cannot exceed 40 characters.';
   if ((rule.descriptionValue?.trim().length ?? 0) > 240) return 'The description condition cannot exceed 240 characters.';
   if ((rule.name?.trim().length ?? 0) > 120) return 'The rule name cannot exceed 120 characters.';
   return undefined;
+}
+
+export function groupingDescriptionOptions(options: readonly TransactionCategoryRuleOptions[], rule: GroupingCategoryRuleInput): string[] {
+  const provider = options.find((option) => key(option.provider) === key(rule.provider));
+  // Never substitute provider-wide descriptions when a category is selected.
+  const descriptions = key(rule.category)
+    ? provider?.descriptionsByTransactionType?.find((item) => key(item.category) === key(rule.category))?.descriptions
+    : provider?.descriptions;
+  const available = new Set((descriptions ?? []).map((value) => value.trim()).filter((value) => value.length > 0 && value.length <= 240));
+  if (rule.descriptionValue) available.add(rule.descriptionValue);
+  return [...available];
+}
+
+export function changeGroupingRuleScope(rule: GroupingCategoryRuleInput, scope: Partial<Pick<GroupingCategoryRuleInput, 'provider' | 'category'>>) {
+  const next = { ...rule, ...scope };
+  if (key(next.provider) !== key(rule.provider)) {
+    return { ...next, category: null, descriptionValue: null, descriptionMatchType: null };
+  }
+  return key(next.category) === key(rule.category) ? next : { ...next, descriptionValue: null, descriptionMatchType: null };
 }
 
 export function eligibleGroupingParents(categories: readonly TransactionCategory[], editingId?: number) {

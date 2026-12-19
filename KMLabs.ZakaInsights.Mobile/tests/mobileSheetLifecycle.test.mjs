@@ -79,7 +79,7 @@ test('a busy sheet stays mounted and blocks all native dismissal sources', () =>
 
 test('multi-stage category and transaction sheets give each stage its own frame', () => {
   assert.match(source('features/transactions/presentation/components/GroupingCategoryEditor.tsx'),
-    /<BottomSheet key=\{choice \? 'choice' : rule \? 'rule' : 'form'\}/);
+    /<BottomSheet key=\{choice \? 'choice-' \+ choice\.title : rule \? 'rule' : 'category'\}/);
   assert.match(source('features/transactions/presentation/components/TransactionActionSheet.tsx'),
     /<BottomSheet key=\{page\}/);
 });
