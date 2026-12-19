@@ -6,8 +6,8 @@ import { loadDerivedCategoryPeriod, summarizeDerivedCategories } from './derived
 
 type CategoryPeriod = Awaited<ReturnType<typeof loadDerivedCategoryPeriod>>;
 
-export function useDerivedCategoriesViewModel(client: ITransactionsApiClient) {
-  const [selectedMonth, selectMonth] = useWorkspacePosition<string | undefined>('categoryMonth', undefined);
+export function useDerivedCategoriesViewModel(client: ITransactionsApiClient, initialMonth?: string) {
+  const [selectedMonth, selectMonth] = useWorkspacePosition<string | undefined>('categoryMonth', initialMonth);
   const [knownMonths, setKnownMonths] = useState<string[]>([]);
   const load = useCallback(async (signal: AbortSignal, previous: CategoryPeriod | undefined) => {
     const result = await loadDerivedCategoryPeriod(client, selectedMonth, previous?.month, signal);
