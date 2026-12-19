@@ -144,7 +144,7 @@ export function TransactionActionSheet({ client, transaction, visible = true, on
     : 'Transaction actions';
 
   return (
-    <BottomSheet visible title={title} dismissible={!isBusy}
+    <BottomSheet key={page} visible title={title} dismissible={!isBusy}
       onClose={() => { if (page === 'lines') { backToActions(); } else { onClose(); } }}
       subtitle={page === 'revertDescription' ? name + ' · ' + selected.provider + '\nRestore the original bank description.'
         : undefined}

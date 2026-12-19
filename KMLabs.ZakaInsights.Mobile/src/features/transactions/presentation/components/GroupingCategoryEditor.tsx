@@ -135,7 +135,7 @@ export function GroupingCategoryEditor({ client, categories, category, parentId,
   const confirm = choice ? () => { choice.confirm(choice.selected); close(); } : rule ? applyRule : () => void save();
 
   return (
-    <BottomSheet visible dismissible={!busy} title={choice?.title ?? (rule ? 'Matching rule' : formTitle)}
+    <BottomSheet key={choice ? 'choice' : rule ? 'rule' : 'form'} visible dismissible={!busy} title={choice?.title ?? (rule ? 'Matching rule' : formTitle)}
       subtitle={choice ? undefined : rule ? 'Choose when a transaction belongs to this group.' : 'Grouping category'}
       onClose={close} footer={<SheetConfirmationAction busy={busy} confirmLabel={choice ? 'Apply' : rule ? 'Use rule' : 'Save category'}
         confirmDisabled={Boolean(choice && !choice.multiple && choice.selected.length === 0)} onConfirm={confirm} />}>
