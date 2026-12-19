@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ControlIcon, ControlIconName } from '../../../../shared/components/ControlIcon';
+import { TransactionCategoryArtwork } from './TransactionCategoryBadge';
 import { Panel } from '../../../../shared/components/Panel';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
@@ -62,18 +63,18 @@ export const groupingIcons: { value: string; label: string; glyph: ControlIconNa
   { value: 'charity', label: 'Giving', glyph: 'category' },
 ];
 
-export function GroupingCategoryRow({ label, description, icon = 'category', onPress }: {
-  label: string; description?: string; icon?: string; onPress?: () => void;
+export function GroupingCategoryRow({ label, description, icon = 'category', amount, onPress }: {
+  label: string; description?: string; icon?: string; amount?: string; onPress?: () => void;
 }) {
   const { colors } = useAppTheme();
-  const glyph = groupingIcons.find((item) => item.value === icon)?.glyph ?? 'category';
   const row = (
     <Panel style={styles.row}>
-      <ControlIcon name={glyph} color={colors.muted} />
+      <TransactionCategoryArtwork category={label} icon={icon} />
       <View style={styles.copy}>
         <Text style={[styles.title, { color: colors.text }]}>{label}</Text>
         {description ? <Text style={[typography.caption, { color: colors.muted }]}>{description}</Text> : null}
       </View>
+      {amount ? <Text style={[styles.amount, { color: colors.text }]}>{amount}</Text> : null}
       {onPress ? <ControlIcon name="chevron-right" color={colors.muted} size={16} /> : null}
     </Panel>
   );
@@ -82,7 +83,8 @@ export function GroupingCategoryRow({ label, description, icon = 'category', onP
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  copy: { flex: 1, gap: spacing.xs },
+  copy: { flex: 1, minWidth: 0, gap: spacing.xs },
+  amount: { ...typography.body, fontWeight: '800', maxWidth: '45%', textAlign: 'right', fontVariant: ['tabular-nums'] },
   title: { ...typography.body, fontWeight: '700' },
   pressed: { opacity: 0.78 },
 });

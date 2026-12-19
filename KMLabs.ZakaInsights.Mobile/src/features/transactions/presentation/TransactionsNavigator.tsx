@@ -52,7 +52,7 @@ export function TransactionsNavigator({ session }: TransactionsNavigatorProps) {
     <Stack.Screen name="EditDescription">{({ navigation, route }) => <EditTransactionDescriptionView client={client} navigation={navigation} transaction={route.params.transaction} originRouteKey={route.params.originRouteKey} />}</Stack.Screen>
     <Stack.Screen name="Split">{({ navigation, route }) => <SplitTransactionView client={client} navigation={navigation} transaction={route.params.transaction} split={route.params.split} originRouteKey={route.params.originRouteKey} />}</Stack.Screen>
     <Stack.Screen name="OverrideHistory">{({ navigation, route }) => <OverrideHistoryView client={client} navigation={navigation} transaction={route.params.transaction} />}</Stack.Screen>
-    <Stack.Screen name="DerivedCategories">{({ navigation }) => <DerivedCategoriesView client={client} navigation={navigation} />}</Stack.Screen>
+    <Stack.Screen name="DerivedCategories">{({ navigation, route }) => <DerivedCategoriesView client={client} navigation={navigation} initialMonth={route.params?.month} />}</Stack.Screen>
     <Stack.Screen name="CategoryBreakdown">{({ navigation, route }) => <CategoryBreakdownView category={route.params.category} client={client} month={route.params.month} navigation={navigation} routeKey={route.key} />}</Stack.Screen>
     <Stack.Screen name="TransferRules">{({ navigation, route }) => <TransferRulesView client={client} navigation={navigation}
       deletedRuleId={route.params?.deletedRuleId} deletedRuleName={route.params?.deletedRuleName} savedRule={route.params?.savedRule} />}</Stack.Screen>

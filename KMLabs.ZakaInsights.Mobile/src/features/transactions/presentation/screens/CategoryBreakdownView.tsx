@@ -4,7 +4,6 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
-import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
 import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
@@ -18,7 +17,8 @@ import { formatMoney, formatMonth } from '../../viewmodels/transactionFormatting
 import { useCategoryBreakdownViewModel } from '../../viewmodels/useCategoryBreakdownViewModel';
 import { useTransactionActionSheet } from '../../viewmodels/useTransactionActionSheet';
 import { TransactionChangeKind, useTransactionChangeListener } from '../TransactionChanges';
-import { DerivedCategoryBreakdownChart } from '../components/DerivedCategoryBreakdownChart';
+import { CategorySpendingBreakdown } from '../components/CategorySpendingBreakdown';
+import { TransactionCategoryArtwork } from '../components/TransactionCategoryBadge';
 import { LedgerTransactionRow } from '../components/LedgerTransactionRow';
 import { TransactionActionSheet } from '../components/TransactionActionSheet';
 
@@ -31,13 +31,12 @@ interface CategoryBreakdownViewProps {
 }
 
 const sections = [{ value: 'breakdown', label: 'Breakdown' }, { value: 'transactions', label: 'Transactions' }] as const;
-const charts = [{ value: 'bars', label: 'Bars' }, { value: 'pie', label: 'Pie chart' }] as const;
 const summaryLabels: Record<string, string> = { IN: 'Money in', OUT: 'Money out', FEES: 'Fees' };
 
 export function CategoryBreakdownView({ client, navigation, category, month, routeKey }: CategoryBreakdownViewProps) {
   const { colors } = useAppTheme();
   const viewModel = useCategoryBreakdownViewModel(client, category, month);
-  const { state, transactions, summaries, mode, items, chart, reload, updateTransaction } = viewModel;
+  const { state, transactions, summaries, mode, items, total, chart, reload, updateTransaction } = viewModel;
   const sheet = useTransactionActionSheet(transactions);
   const { finishAction } = sheet;
   const handleChange = useCallback((transaction: TransactionRecord, kind: TransactionChangeKind) => {
@@ -56,27 +55,33 @@ export function CategoryBreakdownView({ client, navigation, category, month, rou
   const refreshControl = useLoadRefreshControl(state.activity, reload);
 
   return (
-    <Screen header={<ScreenHeader eyebrow="Transactions" title={category} description="See the transactions behind this category total." subtitle={formatMonth(month) + ' · Derived category'}
+    <Screen backdrop="home" header={<ScreenHeader title={category} description="Review spending by merchant and card."
       onBack={() => navigation.goBack()} />} refreshControl={refreshControl}>
       <LoadBoundary state={state} loadingLabel="Loading category breakdown" failureTitle="Couldn’t load category"
         empty={transactions.length === 0} emptyTitle="No matching transactions"
         emptyMessage="Transactions assigned to this category for the selected month will appear here."
         onRetry={reload}>
         <View style={styles.stack}>
-          <View style={styles.summaries}>
-            {summaries.map((summary) => (
-              <Panel key={summary.name} style={styles.summary}>
-                <Text style={[typography.caption, { color: colors.muted }]}>{summaryLabels[summary.name] ?? summary.name}</Text>
-                <Text style={[styles.amount, { color: colors.text }]}>{formatMoney(summary.total)}</Text>
-              </Panel>
-            ))}
-          </View>
+          <Panel style={styles.summaryCard}>
+            <View style={styles.summaryHeader}>
+              <TransactionCategoryArtwork category={category} />
+              <Text style={[styles.month, { color: colors.text }]}>{formatMonth(month)}</Text>
+              <Text style={[typography.caption, { color: colors.informationText }]}>From statements</Text>
+            </View>
+            <View style={[styles.summaries, { borderColor: colors.softBorder }]}>
+              {summaries.map((summary, index) => (
+                <View key={summary.name} style={[styles.summary, index > 0 && { borderStartWidth: StyleSheet.hairlineWidth, borderColor: colors.softBorder }]}>
+                  <Text style={[typography.caption, styles.metric, { color: colors.muted }]}>{summaryLabels[summary.name] ?? summary.name}</Text>
+                  <Text style={[styles.amount, { color: summary.name === 'OUT' ? colors.informationText : colors.text }]}>
+                    {formatMoney(summary.name === 'IN' ? summary.total : Math.abs(summary.total))}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </Panel>
           <PanelTabs label="Category detail views" options={[...sections]} value={mode} onChange={viewModel.setMode} />
           {mode === 'breakdown' ? (
-            <>
-              <SegmentedTabs label="Breakdown chart" options={[...charts]} value={chart} onChange={viewModel.setChart} />
-              <DerivedCategoryBreakdownChart items={items} mode={chart} />
-            </>
+            <CategorySpendingBreakdown items={items} total={total} mode={chart} onModeChange={viewModel.setChart} />
           ) : (
             <>
               <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>
@@ -115,8 +120,12 @@ export function CategoryBreakdownView({ client, navigation, category, month, rou
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
-  summaries: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  summary: { flexGrow: 1, flexBasis: 85, gap: spacing.xs },
-  amount: { ...typography.body, fontWeight: '800' },
+  summaryCard: { gap: spacing.sm },
+  summaryHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  month: { ...typography.body, fontWeight: '700', flexGrow: 1, flexShrink: 1 },
+  summaries: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm },
+  summary: { flex: 1, minWidth: 0, paddingHorizontal: spacing.xs, alignItems: 'center', gap: spacing.xs },
+  metric: { textAlign: 'center' },
+  amount: { ...typography.body, fontWeight: '800', fontVariant: ['tabular-nums'], textAlign: 'center' },
   rows: { gap: spacing.sm },
 });

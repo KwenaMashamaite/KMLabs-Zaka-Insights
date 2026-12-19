@@ -41,7 +41,9 @@ export async function loadDerivedCategoryPeriod(
 ) {
   const accounts = await client.getAccounts(signal);
   const months = categoryStatementMonths(accounts);
-  const month = selectedMonth ?? previousMonth ?? months[0] ?? monthKey(new Date());
+  const selected = selectedMonth && months.includes(selectedMonth) ? selectedMonth : undefined;
+  const previous = previousMonth && (!months.length || months.includes(previousMonth)) ? previousMonth : undefined;
+  const month = selected ?? previous ?? months[0] ?? monthKey(new Date());
   return { month, months, transactions: await loadCategoryRecords(client, accounts, month, null, signal) };
 }
 
@@ -67,19 +69,35 @@ export function summarizeDerivedCategories(transactions: readonly TransactionRec
   return [...byCategory.values()].sort((left, right) => right.amount - left.amount || left.name.localeCompare(right.name));
 }
 
+export interface CategorySpendingItem {
+  key: string;
+  name: string;
+  cardLabel?: string;
+  amount: number;
+  percentage: number;
+}
+
 export function summarizeCategoryBreakdown(transactions: TransactionRecord[]) {
-  const groups = new Map<string, number>();
+  const groups = new Map<string, Omit<CategorySpendingItem, 'percentage'>>();
   let total = 0;
   for (const row of transactions) {
-    const name = row.nameOverride || row.descriptionOverride || row.description || 'Unnamed transaction';
-    const amount = absoluteRowAmount(row);
+    const amount = Math.abs(row.moneyOut ?? 0);
+    if (!Number.isFinite(amount) || amount === 0) continue;
+
+    const name = row.nameOverride?.trim() || row.descriptionOverride?.trim() || row.description?.trim() || 'Unnamed transaction';
+    const cardReference = row.cardReference?.trim().replace(/[^0-9]/g, '').slice(-4);
+    const cardLabel = cardReference?.length === 4 ? 'Card ' + cardReference : undefined;
+    // Scope reported card suffixes by account to avoid combining cards from different accounts.
+    const key = cardLabel ? JSON.stringify([name, row.provider, row.accountNumber, cardReference]) : JSON.stringify([name]);
+    const item = groups.get(key) ?? { key, name, cardLabel, amount: 0 };
+    item.amount += amount;
+    groups.set(key, item);
     total += amount;
-    groups.set(name, (groups.get(name) ?? 0) + amount);
   }
   return {
     summaries: deriveSummaries(transactions),
     total,
-    items: [...groups].map(([name, amount]) => ({ name, amount, percentage: total > 0 ? amount / total : 0 }))
-      .sort((left, right) => right.amount - left.amount || left.name.localeCompare(right.name)),
+    items: [...groups.values()].map((item) => ({ ...item, percentage: item.amount / total }))
+      .sort((left, right) => right.amount - left.amount || left.name.localeCompare(right.name) || left.key.localeCompare(right.key)),
   };
 }

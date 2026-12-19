@@ -24,7 +24,7 @@ const { findBudgetIcon } = compile(catalog, (path) => {
 for (const mode of ['light', 'dark']) {
   test(mode + ' category badge uses bundled category art or the generic tag without changing the label', () => {
     const colors = getAppColors(mode);
-    const { TransactionCategoryBadge: render } = compile(file('features/transactions/presentation/components/TransactionCategoryBadge.tsx'), (path) => {
+    const { TransactionCategoryBadge: render, TransactionCategoryArtwork } = compile(file('features/transactions/presentation/components/TransactionCategoryBadge.tsx'), (path) => {
       const modules = {
         'react/jsx-runtime': { jsx, jsxs: jsx },
         'react-native': { StyleSheet: { create: (styles) => styles }, View: 'View', Text: 'Text', Image: 'Image' },
@@ -35,15 +35,17 @@ for (const mode of ['light', 'dark']) {
       };
       return modules[path] ?? modules[path.split('/').at(-1)];
     });
+    assert.equal(TransactionCategoryArtwork({ category: 'Custom label', icon: 'clothes' }).props.source, 'clothing.webp');
     for (const [label, expected] of [
       ['Fees', 'bank-fees.webp'], ['Home Support', 'home.webp'], ['Cellphone', 'phone.webp'],
       ['E‑hailing', 'ride-hailing.webp'], ['Public Transport', 'public-transport.webp'],
-      ['Takeaways', 'takeaways.webp'], ['Transfer', 'transfer'], ['Debit Order', 'receipt'],
+      ['Takeaways', 'takeaways.webp'], ['Salary', 'income.webp'], ['Car Ownership', 'car-maintenance.webp'], ['Account Payment Received', 'receipt'], ['Transfer', 'transfer'], ['Debit Order', 'receipt'],
       ['My custom category', 'category'], ['Uncategorised', 'category'], ['', 'category'],
     ]) {
       const badge = render({ category: label });
       const [icon, text] = badge.props.children;
-      assert.equal(icon.props.source ?? icon.props.name, expected);
+      const artwork = TransactionCategoryArtwork(icon.props);
+      assert.equal(artwork.props.source ?? artwork.props.name, expected);
       assert.equal(text.props.children, label || 'Uncategorised');
       assert.equal(badge.props.style[1].backgroundColor, colors.informationSurface);
       assert.equal(text.props.style[1].color, colors.informationText);

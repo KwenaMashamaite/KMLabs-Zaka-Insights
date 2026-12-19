@@ -28,14 +28,26 @@ test('derived categories use effective categories and real records for the count
   assert.deepEqual(summarizeDerivedCategories([]), []);
 });
 
-test('chart and summary use the original amount basis and group the visible transaction names', () => {
-  const result = summarizeCategoryBreakdown(rows.slice(0, 3));
-  assert.deepEqual(result.summaries.map(({ name, total }) => [name, total]), [['IN', 20], ['OUT', -75], ['FEES', 2]]);
-  assert.equal(result.total, 95);
-  assert.deepEqual(result.items, [{ name: 'Food shop', amount: 75, percentage: 75 / 95 },
-    { name: 'Refund', amount: 20, percentage: 20 / 95 }]);
-  assert.deepEqual(summarizeCategoryBreakdown([{ description: 'No value' }]).items,
-    [{ name: 'No value', amount: 0, percentage: 0 }]);
+test('spending share groups the visible name and reported card, excluding credits and fees', () => {
+  const result = summarizeCategoryBreakdown([
+    { ...rows[0], cardReference: '***1234' },
+    { ...rows[0], cardReference: '1234', moneyOut: -10 },
+    { ...rows[0], cardReference: '***9876', moneyOut: -15 },
+    { ...rows[0], cardReference: '***1234', provider: 'Bank B', moneyOut: -5 },
+    rows[1], rows[2], rows[3],
+  ]);
+  assert.deepEqual(result.summaries.map(({ name, total }) => [name, total]), [['IN', 20], ['OUT', -105], ['FEES', 13]]);
+  assert.equal(result.total, 105);
+  assert.equal(new Set(result.items.map(({ key }) => key)).size, 4);
+  assert.deepEqual(result.items.map(({ name, cardLabel, amount, percentage }) => [name, cardLabel, amount, percentage]), [
+    ['Food shop', 'Card 1234', 60, 60 / 105],
+    ['Food shop', undefined, 25, 25 / 105],
+    ['Food shop', 'Card 9876', 15, 15 / 105],
+    ['Food shop', 'Card 1234', 5, 5 / 105],
+  ]);
+  const creditOnly = summarizeCategoryBreakdown([rows[2], rows[3], { description: 'No value' }]);
+  assert.equal(creditOnly.total, 0);
+  assert.deepEqual(creditOnly.items, []);
 });
 
 test('only imported months are offered and a refresh does not jump to a newer statement', async () => {
@@ -49,6 +61,8 @@ test('only imported months are offered and a refresh does not jump to a newer st
   const initial = await loadDerivedCategoryPeriod(client, undefined, undefined, signal);
   const prior = await loadDerivedCategoryPeriod(client, undefined, '2026-11', signal);
   const selected = await loadDerivedCategoryPeriod(client, '2026-10', '2026-11', signal);
+  const invalid = await loadDerivedCategoryPeriod(client, '2027-01', '2026-11', signal);
+  assert.equal(invalid.month, '2026-11');
   assert.deepEqual([initial.month, prior.month, selected.month], ['2026-12', '2026-11', '2026-10']);
   assert.deepEqual(calls[1].map(({ provider, filter }) => [provider, filter.accountNumbers, filter.category, filter.fromDate, filter.toDate]), [
     ['Bank A', ['0001'], null, '2026-11-01T00:00:00.000Z', '2026-11-30T23:59:59.999Z'],
