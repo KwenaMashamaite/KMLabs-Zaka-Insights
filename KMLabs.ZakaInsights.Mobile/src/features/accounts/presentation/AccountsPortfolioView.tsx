@@ -2,6 +2,7 @@ import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import type { AccountIdentity } from '../models/AccountIdentity';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppArtwork, type AppArtworkName } from '../../../shared/components/AppArtwork';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
 import { FilterChoiceSheet } from '../../../shared/components/FilterChoiceSheet';
@@ -9,7 +10,6 @@ import { FilterPage } from '../../../shared/components/FilterPage';
 import { SheetConfirmationAction } from '../../../shared/components/ConfirmationActions';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { Panel } from '../../../shared/components/Panel';
-import { ListActionRow } from '../../../shared/components/ListActionRow';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../shared/components/SearchField';
@@ -20,10 +20,15 @@ import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshCo
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
 import type { ITransactionsApiClient } from '../../transactions/services/ITransactionsApiClient';
-import { accountBalanceFields, filteredPortfolio, maskedPortfolioNumber, portfolioKindLabel, portfolioProviderLabel, sameAccount } from '../viewmodels/accountPortfolio';
+import { filteredPortfolio, maskedPortfolioNumber, portfolioKindLabel, portfolioProviderLabel, sameAccount } from '../viewmodels/accountPortfolio';
+import { isEligibleCreditAccount, latestCombinedCreditSnapshot, type CreditAccountIdentity } from '../viewmodels/creditUtilization';
+import type { CreditUtilizationClient } from '../services/CreditUtilizationClient';
+import { AccountsCreditSummaryCard } from './AccountsCreditSummaryCard';
+
 
 interface AccountsPortfolioViewProps {
   client: Pick<ITransactionsApiClient, 'getAccounts'>;
+  creditClient: Pick<CreditUtilizationClient, 'getCombined'>;
   onCombinedCredit: () => void;
   removedAccount?: AccountIdentity;
   onDismissRemoval: () => void;
@@ -39,10 +44,14 @@ interface PortfolioFilter {
 const clear: PortfolioFilter = { provider: null, kind: null };
 const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
 
-export function AccountsPortfolioView({ client, onBack, onAccount, onCombinedCredit, removedAccount, onDismissRemoval }: AccountsPortfolioViewProps) {
+const artwork: Record<string, AppArtworkName> = { Transactional: 'wallet', Savings: 'savings', Credit: 'creditCard' };
+
+export function AccountsPortfolioView({ client, creditClient, onBack, onAccount, onCombinedCredit, removedAccount, onDismissRemoval }: AccountsPortfolioViewProps) {
   const { colors } = useAppTheme();
   const { width, fontScale } = useWindowDimensions();
-  const stackBalances = width / Math.max(fontScale, 1) < 375;
+  const effectiveWidth = width / Math.max(fontScale, 1);
+  const stackToolbar = effectiveWidth < 315;
+  const stackBalances = effectiveWidth < 300;
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState(clear);
   const [draft, setDraft] = useState<PortfolioFilter>();
@@ -54,12 +63,26 @@ export function AccountsPortfolioView({ client, onBack, onAccount, onCombinedCre
     return rows;
   }, [client]);
   const state = useLoadBoundary('accounts-portfolio', load);
-  const refresh = () => { void state.refresh(); };
-  const refreshControl = useLoadRefreshControl(state.activity, refresh);
   useEffect(() => {
     if (removedAccount) state.updateData((rows) => rows.filter((account) => !sameAccount(account, removedAccount)));
   }, [removedAccount, state.updateData]);
   const rows = state.data ?? [];
+  const eligibleKey = JSON.stringify(rows.filter(isEligibleCreditAccount)
+    .map(({ provider, accountNumber, kind }) => ({ provider, accountNumber, kind }))
+    .sort((left, right) => left.provider.localeCompare(right.provider) || left.accountNumber.localeCompare(right.accountNumber)));
+  const hasCreditAccounts = eligibleKey !== '[]';
+  const loadCredit = useCallback(async (signal: AbortSignal) => {
+    const accounts: CreditAccountIdentity[] = JSON.parse(eligibleKey);
+    return latestCombinedCreditSnapshot(await creditClient.getCombined(accounts, signal)) ?? null;
+  }, [creditClient, eligibleKey]);
+  const credit = useLoadBoundary('accounts-credit:' + eligibleKey, loadCredit, hasCreditAccounts);
+  const refresh = () => {
+    void state.refresh();
+    if (hasCreditAccounts) void credit.refresh();
+  };
+  const refreshControl = useLoadRefreshControl(state.activity === 'refresh' || credit.activity === 'refresh'
+    ? 'refresh' : state.activity, refresh);
+
   const groups = filteredPortfolio(rows, filters.provider, filters.kind, search);
   const providers = [...new Map(rows.map(({ provider }) => [provider.toLowerCase(), provider])).values()]
     .sort((a, b) => portfolioProviderLabel(a).localeCompare(portfolioProviderLabel(b)));
@@ -91,53 +114,58 @@ export function AccountsPortfolioView({ client, onBack, onAccount, onCombinedCre
   }
 
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Accounts" description="Browse balances and credit across your imported accounts." onBack={onBack} />}
+    <Screen backdrop="home" header={<ScreenHeader title="Accounts" description={state.data ? 'Review balances and credit across ' + rows.length + (rows.length === 1 ? ' account.' : ' accounts.')
+        : 'Review balances and credit across your accounts.'} onBack={onBack} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
-        <ListActionRow>
-          <ActionButton label="Filters" variant="secondary" disabled={!state.data} onPress={() => setDraft(filters)} />
-          <ActionButton label="Combined credit utilisation" variant="secondary" onPress={onCombinedCredit} />
-        </ListActionRow>
+        <AccountsCreditSummaryCard snapshot={hasCreditAccounts ? credit.data ?? undefined : undefined}
+          loading={!state.data && !state.failure || hasCreditAccounts && credit.data === undefined && !credit.failure} onOpen={onCombinedCredit} />
         {removedAccount ? <FeedbackNotice title="Imported account deleted" message="Its associated imported data was removed." tone="success"
           actionLabel="Dismiss" onAction={onDismissRemoval} /> : null}
-        <SearchField placeholder="Search accounts" value={search} onChangeText={setSearch} />
-        <Text style={[typography.caption, { color: colors.muted }]}>{scope ? scope + ' · ' : ''}{state.data ? count + (count === 1 ? ' account' : ' accounts') : ''}</Text>
+        <View style={[styles.toolbar, stackToolbar && styles.toolbarStacked]}>
+          <View style={!stackToolbar && styles.search}>
+            <SearchField accessibilityLabel="Search accounts" placeholder="Search accounts" value={search} onChangeText={setSearch} />
+          </View>
+          <ActionButton icon="filter" label="Filters" variant="secondary" disabled={!state.data} onPress={() => setDraft(filters)} />
+        </View>
+        {scope || search.trim() ? <Text style={[typography.caption, { color: colors.muted }]}>
+          {scope ? scope + ' · ' : ''}{count + (count === 1 ? ' account' : ' accounts')}
+        </Text> : null}
         <LoadBoundary state={state} loadingLabel="Loading accounts" failureTitle="Accounts unavailable" empty={!groups.length}
           emptyTitle={rows.length ? 'No accounts match' : 'No imported accounts'}
           emptyMessage={rows.length ? 'Try a different search or clear the filters.' : 'Accounts will appear after their statements are imported.'}
           emptyActionLabel={rows.length ? 'Clear filters' : undefined} onEmptyAction={() => { setSearch(''); setFilters(clear); }} onRetry={refresh}>
           <View style={styles.stack}>
             {groups.map(({ label, accounts }) => <View key={label} style={styles.stack}>
-              <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{label}</Text>
+              <View style={styles.heading}>
+                <AppArtwork name={artwork[label] ?? 'accounts'} size={24} />
+                <Text accessibilityRole="header" style={[typography.contentHeading, styles.copy, { color: colors.text }]}>{label}</Text>
+              </View>
               {accounts.map((account) => {
-                const balances = accountBalanceFields(account);
+                const balance = account.currentBalance;
+                const hasBalance = typeof balance === 'number' && Number.isFinite(balance);
                 return (
-                  <Panel key={JSON.stringify([account.provider, account.accountNumber])} style={styles.row}
+                  <Panel key={JSON.stringify([account.provider, account.accountNumber])} style={styles.account}
                     onPress={() => onAccount({ provider: account.provider, accountNumber: account.accountNumber })}>
-                    <BankProviderIcon provider={account.provider} />
-                    <View style={[styles.content, stackBalances && styles.contentStacked]}>
+                    <View style={styles.identity}>
+                      <BankProviderIcon provider={account.provider} />
                       <View style={styles.copy}>
-                        <Text numberOfLines={stackBalances ? undefined : 2}
-                          style={[typography.contentHeading, { color: colors.text }]}>
+                        <Text numberOfLines={stackBalances ? undefined : 2} style={[typography.contentHeading, { color: colors.text }]}>
                           {account.name || account.accountType || label}
                         </Text>
                         <Text style={[typography.caption, { color: colors.muted }]}>
                           {portfolioProviderLabel(account.provider)} · {maskedPortfolioNumber(account.accountNumber)}
                         </Text>
-                        {account.accountType ? <Text style={[typography.caption, { color: colors.muted }]}>{account.accountType}</Text> : null}
                       </View>
-                      <View style={[styles.balances, stackBalances && styles.balancesStacked]}>
-                        {balances.length ? balances.map(({ label: field, value }) => (
-                          <View key={field}>
-                            <Text style={[typography.caption, { color: colors.muted }, !stackBalances && styles.alignEnd]}>{field}</Text>
-                            <Text style={[typography.compactLabel, { color: colors.text }, !stackBalances && styles.alignEnd]}>
-                              {money.format(value)}
-                            </Text>
-                          </View>
-                        )) : <Text style={[typography.caption, { color: colors.muted }, !stackBalances && styles.alignEnd]}>Balance unavailable</Text>}
-                      </View>
+                      <ControlIcon name="chevron-right" size={16} color={colors.muted} />
                     </View>
-                    <ControlIcon name="chevron-right" size={16} color={colors.muted} />
+                    <View style={[styles.balance, { borderTopColor: colors.softBorder }, stackBalances && styles.balanceStacked]}>
+                      <Text style={[typography.caption, styles.balanceLabel, { color: colors.muted }]}>Current balance</Text>
+                      <Text style={[hasBalance ? typography.contentHeading : typography.caption, styles.amount,
+                        { color: !hasBalance ? colors.muted : balance < 0 ? colors.error : colors.text }]}>
+                        {hasBalance ? money.format(balance) : 'Unavailable'}
+                      </Text>
+                    </View>
                   </Panel>
                 );
               })}
@@ -151,11 +179,16 @@ export function AccountsPortfolioView({ client, onBack, onAccount, onCombinedCre
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
-  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm },
-  content: { minWidth: 0, flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  contentStacked: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.sm },
-  copy: { minWidth: 0, flexShrink: 1, flexGrow: 1, gap: spacing.xs },
-  balances: { minWidth: 0, maxWidth: '48%', flexShrink: 1, gap: spacing.xs },
-  balancesStacked: { maxWidth: '100%' },
-  alignEnd: { textAlign: 'right' },
+  toolbar: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
+  toolbarStacked: { flexDirection: 'column' },
+  search: { flex: 1, minWidth: 0 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  account: { gap: spacing.sm, padding: spacing.md },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  copy: { flex: 1, minWidth: 0, gap: spacing.xs },
+  balance: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm,
+    flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
+  balanceStacked: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.xs },
+  balanceLabel: { flexShrink: 1 },
+  amount: { flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
 });

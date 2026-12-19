@@ -69,7 +69,8 @@ test('accounts filters open as a page; picker cancellation preserves the draft u
       if (!(i in slots)) slots[i] = initial;
       return [slots[i], (next) => { slots[i] = typeof next === 'function' ? next(slots[i]) : next; }];
     } },
-    useLoadBoundary: { useLoadBoundary: () => ({ data }) },
+    useLoadBoundary: { useLoadBoundary: (key) => key === 'accounts-portfolio' ? { data } : {} },
+    creditUtilization: { isEligibleCreditAccount: () => false },
     useLoadRefreshControl: { useLoadRefreshControl: () => undefined },
     accountPortfolio: { filteredPortfolio: (_, provider, kind) => { scopes.push([provider, kind]); return []; },
       portfolioKindLabel: (kind) => kind, portfolioProviderLabel: (provider) => provider },

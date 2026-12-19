@@ -89,7 +89,7 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
       <Stack.Screen name="LibraryPdf">{({ navigation, route }) => <LibraryPdfView client={documentClient} pdf={documentPdfClient} emailClient={budgetEmailClient}
         document={route.params.document} passwordClient={passwordClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Loans">{({ navigation }) => <LoansView client={loansClient} onUploads={() => navigation.navigate('Uploads')} />}</Stack.Screen>
-      <Stack.Screen name="Accounts">{({ navigation }) => <AccountsPortfolioView client={accountsClient} removedAccount={removedAccount} onDismissRemoval={() => setRemovedAccount(undefined)}
+      <Stack.Screen name="Accounts">{({ navigation }) => <AccountsPortfolioView client={accountsClient} creditClient={creditClient} removedAccount={removedAccount} onDismissRemoval={() => setRemovedAccount(undefined)}
         onCombinedCredit={() => navigation.navigate('CombinedCredit')} onAccount={(account) => navigation.navigate('AccountDetail', account)} />}</Stack.Screen>
       <Stack.Screen name="CombinedCredit">{({ navigation }) => <CombinedCreditView accounts={accountsClient} client={creditClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="AccountDetail">{({ navigation, route }) => <AccountDetailView client={accountsClient} writer={accountDetailsClient} identity={route.params}
