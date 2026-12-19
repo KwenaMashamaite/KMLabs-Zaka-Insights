@@ -105,13 +105,13 @@ export function TransactionLabelsView({ client, onBack }: { client: ITransaction
               description={`${[...label.providers].sort().join(', ')} · Read-only`} />)}
         </LoadBoundary>
       </View>
-      <BottomSheet visible={dialog?.kind === 'actions'} title={chosen?.name ?? 'Custom label'} onClose={close}>
+      {dialog?.kind === 'actions' ? <BottomSheet visible title={chosen?.name ?? 'Custom label'} onClose={close}>
         {chosen ? <>
           <SheetAction icon="edit" label="Rename label" onPress={() => { setDraft(chosen.name); setDialog({ kind: 'rename', label: chosen }); }} />
           <SheetAction icon="close" label="Delete custom label" onPress={() => setDialog({ kind: 'delete', label: chosen })} />
         </> : null}
-      </BottomSheet>
-      <BottomSheet visible={dialog?.kind === 'create' || dialog?.kind === 'rename'}
+      </BottomSheet> : dialog?.kind === 'create' || dialog?.kind === 'rename' ? (
+        <BottomSheet key={dialog.kind} visible
         title={editing ? 'Rename label' : 'New transaction label'} onClose={close} dismissible={!busy}
         footer={<SheetActionFooter>
           <ActionButton label="Save label" onPress={() => { void mutate(); }} busy={busy} disabled={!!validation} />
@@ -123,11 +123,11 @@ export function TransactionLabelsView({ client, onBack }: { client: ITransaction
           {error ? <FeedbackNotice title={error} compact /> : null}
         </View>
       </BottomSheet>
-      <ConfirmationSheet visible={dialog?.kind === 'delete'} title="Delete custom label?" subtitle={chosen?.name}
+      ) : dialog?.kind === 'delete' ? <ConfirmationSheet visible title="Delete custom label?" subtitle={chosen?.name}
         danger busy={busy} onCancel={close} confirmLabel="Delete label" onConfirm={() => { void mutate(); }}>
         <FeedbackNotice title="Only the label is removed" message="Transactions won’t be deleted. Labels in use can’t be removed." tone="warning" />
         {error ? <FeedbackNotice title={error} compact /> : null}
-      </ConfirmationSheet>
+      </ConfirmationSheet> : null}
     </Screen>
   );
 }
