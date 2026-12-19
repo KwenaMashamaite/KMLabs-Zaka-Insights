@@ -18,7 +18,7 @@ export function creditUsage(utilized: number, limit: number) {
   return Number.isFinite(utilized) && Number.isFinite(limit) && limit > 0 ? utilized / limit * 100 : undefined;
 }
 
-export function latestCombinedCreditSnapshot(value: import('../models/CreditUtilization').CreditUtilization) {
+export function latestCreditSnapshot(value: import('../models/CreditUtilization').CreditUtilization) {
   const latest = value.points.reduce<(typeof value.points)[number] | undefined>((current, point) => {
     const day = point.date.slice(0, 10);
     const date = new Date(day + 'T00:00:00Z');

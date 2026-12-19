@@ -118,7 +118,7 @@ test('charts preserve unreported months as gaps and render no bar for missing va
   const props = { rows, color: 'blue', formatValue: format, formatTick: format };
   assert.equal(find(render({ ...props, kind: 'bar' }), 'Rect').length, 3);
   const line = render({ ...props, kind: 'line' });
-  const items = line.props.children[1].props.children.props.children[0].props.children.at(-1);
+  const items = line.props.children[1].props.children.props.children[0].props.children.find((child) => Array.isArray(child) && child[0]?.props?.points);
   assert.equal(items.length, 3);
   assert.ok(items.every(({ props }) => props.points.length === 1));
   assert.equal(find(render({ ...props, rows: [{ date: '2026-01-01' }], kind: 'line' }), 'Svg').length, 0);

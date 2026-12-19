@@ -9,7 +9,7 @@ import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../theme/layoutTokens';
 import type { CreditUtilization } from '../models/CreditUtilization';
 import { creditDateLabel, peakCreditPeriod } from '../viewmodels/creditPeriods';
-import { creditUsage, latestCombinedCreditSnapshot } from '../viewmodels/creditUtilization';
+import { creditUsage, latestCreditSnapshot } from '../viewmodels/creditUtilization';
 import { CombinedCreditPlot } from './CombinedCreditPlot';
 
 const zar = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
@@ -23,7 +23,7 @@ export function CombinedCreditHistory({ value }: { value: CreditUtilization }) {
   const rows = [...value.points].filter((point) => datePosition(point.date, 'day') !== undefined)
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((point) => ({ date: point.date, usage: creditUsage(point.utilizedAmount, point.creditLimit), used: point.utilizedAmount }));
-  const latest = latestCombinedCreditSnapshot(value);
+  const latest = latestCreditSnapshot(value);
   const peak = peakCreditPeriod(value);
   const usageColor = themeMode === 'dark' ? '#b6acd6' : '#655486';
   const sectionStyle = [styles.section, { borderTopColor: colors.softBorder }];

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
 import { getAppColors } from '../src/theme/appTheme.ts';
-import { latestCombinedCreditSnapshot } from '../src/features/accounts/viewmodels/creditUtilization.ts';
+import { latestCreditSnapshot } from '../src/features/accounts/viewmodels/creditUtilization.ts';
 
 import { creditDateLabel } from '../src/features/accounts/viewmodels/creditPeriods.ts';
 
@@ -37,7 +37,7 @@ for (const mode of ['light', 'dark']) {
   test(`${mode}: credit landing summary presents real figures, caps the bar and opens combined details`, () => {
     const Card = load(mode);
     let opened = 0;
-    const snapshot = latestCombinedCreditSnapshot({ points: [{ date: '2026-05-01', utilizedAmount: 150, creditLimit: 120 }] });
+    const snapshot = latestCreditSnapshot({ points: [{ date: '2026-05-01', utilizedAmount: 150, creditLimit: 120 }] });
     const card = Card({ snapshot, loading: false, onOpen: () => opened++ });
     assert.equal(card.type, 'Panel');
     card.props.onPress();

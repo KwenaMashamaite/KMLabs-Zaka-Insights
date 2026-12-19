@@ -21,7 +21,7 @@ import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
 import type { ITransactionsApiClient } from '../../transactions/services/ITransactionsApiClient';
 import { filteredPortfolio, maskedPortfolioNumber, portfolioKindLabel, portfolioProviderLabel, sameAccount } from '../viewmodels/accountPortfolio';
-import { isEligibleCreditAccount, latestCombinedCreditSnapshot, type CreditAccountIdentity } from '../viewmodels/creditUtilization';
+import { isEligibleCreditAccount, latestCreditSnapshot, type CreditAccountIdentity } from '../viewmodels/creditUtilization';
 import type { CreditUtilizationClient } from '../services/CreditUtilizationClient';
 import { AccountsCreditSummaryCard } from './AccountsCreditSummaryCard';
 
@@ -73,7 +73,7 @@ export function AccountsPortfolioView({ client, creditClient, onBack, onAccount,
   const hasCreditAccounts = eligibleKey !== '[]';
   const loadCredit = useCallback(async (signal: AbortSignal) => {
     const accounts: CreditAccountIdentity[] = JSON.parse(eligibleKey);
-    return latestCombinedCreditSnapshot(await creditClient.getCombined(accounts, signal)) ?? null;
+    return latestCreditSnapshot(await creditClient.getCombined(accounts, signal)) ?? null;
   }, [creditClient, eligibleKey]);
   const credit = useLoadBoundary('accounts-credit:' + eligibleKey, loadCredit, hasCreditAccounts);
   const refresh = () => {

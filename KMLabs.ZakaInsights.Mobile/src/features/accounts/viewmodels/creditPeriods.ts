@@ -53,3 +53,27 @@ export function creditRangeLabel(range: CreditDateRange, exact = false): string 
   if (exact ? range.from === range.to : range.from.slice(0, 7) === range.to.slice(0, 7)) return formatCreditDate(full, end);
   return formatCreditDate(start.getUTCFullYear() === end.getUTCFullYear() ? short : full, start) + ' – ' + formatCreditDate(full, end);
 }
+
+/** Build newest-first, nonempty six-month windows using each month's latest reading. */
+export function accountCreditHistoryPages(value: CreditUtilization) {
+  const rows = creditMonthlyPoints(value, { from: '0001-01-01', to: '9999-12-31' }).points
+    .filter(({ date }) => {
+      const key = date.slice(0, 10);
+      const parsed = new Date(key + 'T00:00:00Z');
+      return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === key;
+    });
+  const monthNumber = (date: string) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));
+  const latest = rows.at(-1);
+  if (!latest) return [];
+  const latestMonth = monthNumber(latest.date);
+  const groups = new Map<number, typeof rows>();
+  for (const row of rows) {
+    const page = Math.floor((latestMonth - monthNumber(row.date)) / 6);
+    const points = groups.get(page) ?? [];
+    points.push(row);
+    groups.set(page, points);
+  }
+  return [...groups.entries()].sort(([a], [b]) => a - b).map(([, points]) => ({
+    points, from: points[0].date.slice(0, 10), to: points[points.length - 1].date.slice(0, 10),
+  }));
+}

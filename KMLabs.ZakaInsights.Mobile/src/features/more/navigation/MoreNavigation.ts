@@ -28,7 +28,7 @@ export type MoreStackParamList = {
   AccountDetail: AccountIdentity;
   AccountStatementHistory: AccountIdentity;
   AccountStatementPdf: { identity: AccountIdentity; month: string; documentId: number };
-  CreditUtilization: CreditAccountIdentity;
+  CreditUtilization: CreditAccountIdentity & { name?: string };
   Documents: undefined;
   LibraryPdf: { document: LibraryDocument };
   Profile: undefined;
