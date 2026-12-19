@@ -29,7 +29,7 @@ function harness(file, mode, modules = {}) {
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
     'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', ScrollView: 'ScrollView',
       useWindowDimensions: () => ({ fontScale: 1 }), StyleSheet: { create: (style) => style, hairlineWidth: 1 } },
-    react: { useState: (initial) => { const slot = index++; if (!(slot in slots)) slots[slot] = initial; return [slots[slot], (value) => { slots[slot] = value; }]; } },
+    react: { useState: (initial) => { const slot = index++; if (!(slot in slots)) slots[slot] = initial; return [slots[slot], (value) => { slots[slot] = typeof value === 'function' ? value(slots[slot]) : value; }]; } },
     AppThemeProvider: { useAppTheme: () => ({ colors: getAppColors(mode) }) },
     layoutTokens: { spacing: {}, radius: {}, typography: {} },
     salaryHistoryOverview: overview, salaryHistorySeries: series, salaryPayslipList: { formatCurrency },
@@ -87,23 +87,38 @@ test('monthly disclosure highlights the latest actual period and reports gaps wi
 });
 
 test('filter changes are staged, custom date selection returns to the draft, and Apply commits once', () => {
-  const render = harness('SalaryHistoryFiltersSheet', 'dark');
+  const render = harness('SalaryHistoryFiltersView', 'dark');
   const applied = [];
   let closed = 0;
   const props = { filters: defaultFilters, providers: ['All', 'Payroll Co'], start: '2026-01-01', end: '2027-02-28',
     onApply: (value) => applied.push(value), onClose: () => closed++ };
   const button = (tree, label) => find(tree, 'ActionButton').find((p) => p.label === label);
   const field = (tree, label) => find(tree, 'SelectField').find((p) => p.label === label);
-  const opt = (tree, label) => find(tree, 'SelectablePanel').find((p) => p.label === label);
+  const pick = (tree, label) => {
+    const picker = find(tree, 'FilterChoiceSheet')[0];
+    picker.onChange(picker.options.find((option) => option.label === label).value);
+    picker.onClose();
+  };
   const sheet = () => render(props);
   assert.equal(button(sheet(), 'Apply filters').disabled, true);
+  assert.equal(find(sheet(), 'FilterPage').length, 1);
+  assert.equal(find(sheet(), 'FilterChoiceSheet').length, 0);
   field(sheet(), 'Provider').onPress();
-  opt(sheet(), 'Payroll Co').onPress();
+  assert.equal(find(sheet(), 'FilterChoiceSheet').length, 1);
+  assert.equal(find(sheet(), 'SelectablePanel').length, 0);
+  find(sheet(), 'FilterChoiceSheet')[0].onClose();
+  assert.equal(field(sheet(), 'Provider').value, 'All providers');
+  field(sheet(), 'Provider').onPress();
+  pick(sheet(), 'Payroll Co');
   assert.equal(applied.length, 0);
   field(sheet(), 'Period').onPress();
-  opt(sheet(), 'Custom date range').onPress();
+  pick(sheet(), 'Custom date range');
   field(sheet(), 'From').onPress();
-  find(sheet(), 'CalendarDatePicker')[0].onSelect('2026-12-01');
+  const calendar = find(sheet(), 'CalendarDatePicker')[0];
+  assert.equal(find(sheet(), 'FilterChoiceSheet').length, 0);
+  calendar.onSelect('2026-12-01');
+  calendar.onClose();
+  assert.equal(find(sheet(), 'CalendarDatePicker').length, 0);
   assert.ok(field(sheet(), 'To'));
   button(sheet(), 'Apply filters').onPress();
   assert.equal(closed, 1);
@@ -111,19 +126,19 @@ test('filter changes are staged, custom date selection returns to the draft, and
   assert.deepEqual(applied[0], { ...defaultFilters, provider: 'Payroll Co', period: 'custom', from: '2026-12-01' });
 });
 
-test('increase uses the same draft filter with Reset inside the sheet and only Apply in its footer', () => {
-  const render = harness('SalaryHistoryFiltersSheet', 'dark');
+test('increase uses the same draft filter with Reset on the page and only Apply in its footer', () => {
+  const render = harness('SalaryHistoryFiltersView', 'dark');
   let applied = 0;
   const props = { mode: 'increase', filters: { ...defaultFilters, provider: 'Payroll Co' },
     providers: ['All', 'Payroll Co'], start: '2026-01-01', end: '2027-02-28',
     onApply: () => applied++, onClose: () => {} };
-  const sheet = find(render(props), 'BottomSheet')[0];
+  const sheet = find(render(props), 'FilterPage')[0];
   assert.equal(sheet.title, 'Salary increase filters');
   assert.deepEqual(find(sheet.footer, 'ActionButton').filter(Boolean).map(({ label }) => label), ['Apply filters']);
   const reset = find(sheet.children, 'ActionButton').find(({ label }) => label === 'Reset');
   reset.onPress();
   assert.equal(applied, 0);
-  const next = find(render(props), 'BottomSheet')[0];
+  const next = find(render(props), 'FilterPage')[0];
   assert.equal(find(next.children, 'SelectField').find(({ label }) => label === 'Provider').value, 'All providers');
   assert.equal(find(next.footer, 'ActionButton')[0].disabled, false);
 });

@@ -14,7 +14,7 @@ import { annualMetricFilterLabel, presentAnnualSalary, type AnnualSalaryFilters 
 import { annualSalaryRows } from '../viewmodels/salaryPayslipDetails';
 import { formatCurrency, payslipProviders } from '../viewmodels/salaryPayslipList';
 import { SalaryAnnualComparison } from './components/SalaryAnnualComparison';
-import { SalaryAnnualFiltersSheet } from './components/SalaryAnnualFiltersSheet';
+import { SalaryAnnualFiltersView } from './components/SalaryAnnualFiltersView';
 import { SalaryHistoryOverviewFilters } from './components/SalaryHistoryOverviewHeader';
 
 interface SalaryAnnualViewProps {
@@ -36,6 +36,13 @@ export function SalaryAnnualView({ client, filters, onFiltersChange, onBack, wor
   const rows = annualSalaryRows(paySlips, filters.provider);
   const { period, latest, headline, amount, metrics } = presentAnnualSalary(rows, filters.metric);
   const openFilters = () => setFiltersVisible(true);
+
+  if (filtersVisible) {
+    return (
+      <SalaryAnnualFiltersView filters={filters} providers={payslipProviders(paySlips)}
+        onApply={onFiltersChange} onClose={() => setFiltersVisible(false)} />
+    );
+  }
 
   return (
     <Screen header={<ScreenHeader title="Annual salary" eyebrow="Salary history"
@@ -62,10 +69,6 @@ export function SalaryAnnualView({ client, filters, onFiltersChange, onBack, wor
           <SalaryAnnualComparison rows={rows} metrics={metrics} />
         </LoadBoundary>
       </View>
-      {filtersVisible ? (
-        <SalaryAnnualFiltersSheet filters={filters} providers={payslipProviders(paySlips)}
-          onApply={onFiltersChange} onClose={() => setFiltersVisible(false)} />
-      ) : null}
     </Screen>
   );
 }

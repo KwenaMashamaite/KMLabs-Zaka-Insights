@@ -84,8 +84,8 @@ for (const mode of ['light', 'dark']) {
   });
 }
 
-test('annual sheet stages Provider/Metric, resets without applying, and commits only on Apply', () => {
-  const render = harness('SalaryAnnualFiltersSheet', 'dark');
+test('annual filter page stages Provider/Metric, resets without applying, and commits only on Apply', () => {
+  const render = harness('SalaryAnnualFiltersView', 'dark');
   const applied = [];
   let closed = 0;
   const filters = { provider: 'Sage', metric: 'gross' };
@@ -97,7 +97,12 @@ test('annual sheet stages Provider/Metric, resets without applying, and commits 
   assert.equal(action('Cancel'), undefined);
   find(tree, 'SelectField').find(({ label }) => label === 'Metric').onPress();
   tree = render(props);
-  find(tree, 'SelectablePanel').find(({ label }) => label === 'Bonus').onPress();
+  assert.equal(find(tree, 'FilterPage').length, 1);
+  assert.equal(find(tree, 'BottomSheet').length, 0);
+  assert.equal(find(tree, 'FilterChoiceSheet').length, 1);
+  const picker = find(tree, 'FilterChoiceSheet')[0];
+  picker.onChange(picker.options.find(({ label }) => label === 'Bonus').value);
+  picker.onClose();
   tree = render(props);
   assert.deepEqual(applied, []);
   assert.equal(action('Apply filters').disabled, false);
