@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
-import { BottomSheet } from '../../../shared/components/BottomSheet';
+import { FilterChoiceSheet } from '../../../shared/components/FilterChoiceSheet';
+import { FilterPage } from '../../../shared/components/FilterPage';
 import { SheetConfirmationAction } from '../../../shared/components/ConfirmationActions';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { Panel } from '../../../shared/components/Panel';
@@ -12,7 +13,6 @@ import { ListActionRow } from '../../../shared/components/ListActionRow';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../shared/components/SearchField';
-import { SelectablePanel } from '../../../shared/components/SelectablePanel';
 import { SelectField } from '../../../shared/components/SelectField';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
@@ -67,6 +67,28 @@ export function AccountsPortfolioView({ client, onBack, onAccount, onCombinedCre
   const scope = [filters.provider && portfolioProviderLabel(filters.provider), filters.kind].filter(Boolean).join(' · ');
   const count = groups.reduce((sum, group) => sum + group.accounts.length, 0);
   const providerLabel = (value: string | null) => value ? portfolioProviderLabel(value) : 'All providers';
+
+  if (draft) {
+    return (
+      <FilterPage title="Account filters" onBack={() => setDraft(undefined)}
+        footer={<SheetConfirmationAction confirmLabel="Apply filters"
+          onConfirm={() => { setFilters(draft); setDraft(undefined); }} />}>
+        <View style={styles.stack}>
+          <SelectField label="Provider" value={providerLabel(draft.provider)} expanded={picker === 'provider'}
+            onPress={() => setPicker('provider')} />
+          <SelectField label="Account type" value={draft.kind ?? 'All account types'} expanded={picker === 'kind'}
+            onPress={() => setPicker('kind')} />
+          <ActionButton label="Reset filters" variant="secondary" onPress={() => setDraft(clear)} />
+        </View>
+        {picker ? <FilterChoiceSheet title={picker === 'provider' ? 'Choose a provider' : 'Choose an account type'}
+          value={draft[picker]}
+          options={[null, ...(picker === 'provider' ? providers : types)].map((value) => ({
+            value, label: picker === 'provider' ? providerLabel(value) : value ?? 'All account types',
+          }))}
+          onChange={(value) => setDraft({ ...draft, [picker]: value })} onClose={() => setPicker(undefined)} /> : null}
+      </FilterPage>
+    );
+  }
 
   return (
     <Screen backdrop="home" header={<ScreenHeader title="Accounts" description="Browse balances and credit across your imported accounts." onBack={onBack} />}
@@ -123,18 +145,6 @@ export function AccountsPortfolioView({ client, onBack, onAccount, onCombinedCre
           </View>
         </LoadBoundary>
       </View>
-      {draft && !picker ? <BottomSheet visible title="Account filters" onClose={() => setDraft(undefined)}
-        footer={<SheetConfirmationAction confirmLabel="Apply filters"
-          onConfirm={() => { setFilters(draft); setDraft(undefined); }} />}>
-        <SelectField label="Provider" value={providerLabel(draft.provider)} onPress={() => setPicker('provider')} />
-        <SelectField label="Account type" value={draft.kind ?? 'All account types'} onPress={() => setPicker('kind')} />
-        <ActionButton label="Reset filters" variant="secondary" onPress={() => setDraft(clear)} />
-      </BottomSheet> : null}
-      {draft && picker ? <BottomSheet visible title={picker === 'provider' ? 'Choose a provider' : 'Choose an account type'} onClose={() => setPicker(undefined)}>
-        {[null, ...(picker === 'provider' ? providers : types)].map((option) => <SelectablePanel key={option ?? 'all'}
-          selected={draft[picker] === option} label={picker === 'provider' ? providerLabel(option) : option ?? 'All account types'}
-          onPress={() => setDraft({ ...draft, [picker]: option })} />)}
-      </BottomSheet> : null}
     </Screen>
   );
 }

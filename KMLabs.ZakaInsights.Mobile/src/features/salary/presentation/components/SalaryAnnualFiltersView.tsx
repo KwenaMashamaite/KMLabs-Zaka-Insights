@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { AppArtwork, type AppArtworkName } from '../../../../shared/components/AppArtwork';
-import { BottomSheet } from '../../../../shared/components/BottomSheet';
+import { FilterChoiceSheet } from '../../../../shared/components/FilterChoiceSheet';
+import { FilterPage } from '../../../../shared/components/FilterPage';
 import { SelectField } from '../../../../shared/components/SelectField';
-import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
 import { SheetActionFooter } from '../../../../shared/components/SheetActionFooter';
 import { spacing } from '../../../../theme/layoutTokens';
 import {
@@ -12,7 +12,7 @@ import {
   type AnnualSalaryFilters,
 } from '../../viewmodels/salaryAnnualPresentation';
 
-interface SalaryAnnualFiltersSheetProps {
+interface SalaryAnnualFiltersViewProps {
   filters: AnnualSalaryFilters;
   providers: string[];
   onApply: (filters: AnnualSalaryFilters) => void;
@@ -22,49 +22,46 @@ interface SalaryAnnualFiltersSheetProps {
 const providerLabel = (value: string) => value === 'All' ? 'All providers' : value;
 const metricOptions = [{ id: 'all', label: 'All metrics' }, ...annualMetrics] as const;
 
-export function SalaryAnnualFiltersSheet({ filters, providers, onApply, onClose }: SalaryAnnualFiltersSheetProps) {
+export function SalaryAnnualFiltersView({ filters, providers, onApply, onClose }: SalaryAnnualFiltersViewProps) {
   const [draft, setDraft] = useState(filters);
-  const [expanded, setExpanded] = useState<'provider' | 'metric' | null>(null);
+  const [picker, setPicker] = useState<'provider' | 'metric' | null>(null);
   function select(update: Partial<AnnualSalaryFilters>) {
     setDraft((current) => ({ ...current, ...update }));
-    setExpanded(null);
   }
 
-  function field(id: NonNullable<typeof expanded>, label: string, value: string, icon: AppArtworkName, options: ReactNode) {
+  function field(id: NonNullable<typeof picker>, label: string, value: string, icon: AppArtworkName) {
     return (
-      <View style={styles.stack}>
-        <View style={styles.field}>
-          <AppArtwork name={icon} size={24} />
-          <View style={styles.control}>
-            <SelectField label={label} value={value} expanded={expanded === id}
-              onPress={() => setExpanded(expanded === id ? null : id)} />
-          </View>
+      <View style={styles.field}>
+        <AppArtwork name={icon} size={24} />
+        <View style={styles.control}>
+          <SelectField label={label} value={value} expanded={picker === id} onPress={() => setPicker(id)} />
         </View>
-        {expanded === id ? <View accessibilityRole="radiogroup" accessibilityLabel={label}>{options}</View> : null}
       </View>
     );
   }
 
+  const providerOptions = [...new Set([...providers, draft.provider])]
+    .map((provider) => ({ value: provider, label: providerLabel(provider) }));
+  const metrics = metricOptions.map(({ id, label }) => ({ value: id, label }));
   return (
-    <BottomSheet visible title="Annual salary filters" onClose={onClose}
+    <FilterPage title="Annual salary filters" onBack={onClose}
       footer={<SheetActionFooter>
         <ActionButton label="Apply filters" disabled={!annualSalaryFiltersChanged(draft, filters)}
           onPress={() => { onApply(draft); onClose(); }} />
       </SheetActionFooter>}>
       <View style={styles.stack}>
-        {field('provider', 'Provider', providerLabel(draft.provider), 'accounts',
-          [...new Set([...providers, draft.provider])].map((provider) =>
-            <SelectablePanel key={provider} label={providerLabel(provider)} selected={provider === draft.provider}
-              onPress={() => select({ provider })} />))}
-        {field('metric', 'Metric', annualMetricFilterLabel(draft.metric), 'chart',
-          metricOptions.map(({ id, label }) =>
-            <SelectablePanel key={id} label={label} selected={id === draft.metric} onPress={() => select({ metric: id })} />))}
+        {field('provider', 'Provider', providerLabel(draft.provider), 'accounts')}
+        {field('metric', 'Metric', annualMetricFilterLabel(draft.metric), 'chart')}
         <View style={styles.reset}>
           <ActionButton label="Reset" variant="secondary" disabled={!annualSalaryFiltersChanged(draft, defaultAnnualSalaryFilters)}
-            onPress={() => { setDraft(defaultAnnualSalaryFilters); setExpanded(null); }} />
+            onPress={() => { setDraft(defaultAnnualSalaryFilters); setPicker(null); }} />
         </View>
       </View>
-    </BottomSheet>
+      {picker === 'provider' ? <FilterChoiceSheet title="Choose a provider" value={draft.provider} options={providerOptions}
+        onChange={(provider) => select({ provider })} onClose={() => setPicker(null)} /> : null}
+      {picker === 'metric' ? <FilterChoiceSheet title="Choose a metric" value={draft.metric} options={metrics}
+        onChange={(metric) => select({ metric })} onClose={() => setPicker(null)} /> : null}
+    </FilterPage>
   );
 }
 

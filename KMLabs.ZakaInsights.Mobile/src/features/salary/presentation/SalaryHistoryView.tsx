@@ -11,7 +11,7 @@ import { buildSalaryIncrease, salaryHistoryPeriods, SalaryHistoryFilters } from 
 import { salaryOverviewRange } from '../viewmodels/salaryHistoryOverview';
 import { useSalaryHistoryViewModel } from '../viewmodels/useSalaryHistoryViewModel';
 import { SalaryIncreaseComparison } from './components/SalaryIncreaseComparison';
-import { SalaryHistoryFiltersSheet, overviewMetricLabel } from './components/SalaryHistoryFiltersSheet';
+import { SalaryHistoryFiltersView, overviewMetricLabel } from './components/SalaryHistoryFiltersView';
 import { SalaryHistoryOverviewFilters, SalaryLatestPay } from './components/SalaryHistoryOverviewHeader';
 import { SalaryHistoryChart } from './components/SalaryHistoryChart';
 
@@ -45,6 +45,13 @@ export function SalaryHistoryView({ client, onBack, workspaceTabs, filters, setF
     ?? (filters.period === 'custom' ? `${formatting(filters.from)} – ${formatting(filters.to)}`
       : salaryHistoryPeriods.find(({ id }) => id === filters.period)?.label ?? filters.period);
 
+  if (filtersVisible) {
+    return (
+      <SalaryHistoryFiltersView filters={filters} providers={model.providers} start={start} end={end}
+        mode={mode} onApply={setFilters} onClose={() => setFiltersVisible(false)} />
+    );
+  }
+
   return (
     <Screen header={<ScreenHeader title={increasing ? 'Salary increase' : 'Salary history'} eyebrow="Salary" onBack={onBack}
       description={increasing ? 'Compare pay from the earliest and latest imported months.' : 'Track how your imported pay changes over time.'} />} refreshControl={refreshControl}>
@@ -66,10 +73,6 @@ export function SalaryHistoryView({ client, onBack, workspaceTabs, filters, setF
             </>}
         </LoadBoundary>
       </View>
-      {filtersVisible ? (
-        <SalaryHistoryFiltersSheet filters={filters} providers={model.providers} start={start} end={end}
-          mode={mode} onApply={setFilters} onClose={() => setFiltersVisible(false)} />
-      ) : null}
     </Screen>
   );
 }
