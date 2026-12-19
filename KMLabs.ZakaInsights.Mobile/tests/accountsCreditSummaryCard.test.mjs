@@ -5,6 +5,8 @@ import ts from 'typescript';
 import { getAppColors } from '../src/theme/appTheme.ts';
 import { latestCombinedCreditSnapshot } from '../src/features/accounts/viewmodels/creditUtilization.ts';
 
+import { creditDateLabel } from '../src/features/accounts/viewmodels/creditPeriods.ts';
+
 const jsx = (type, props) => ({ type, props });
 const collect = (node, type) => Array.isArray(node) ? node.flatMap((item) => collect(item, type))
   : !node || typeof node !== 'object' ? []
@@ -21,6 +23,7 @@ function load(mode) {
     'react-native': { Text: 'Text', View: 'View', StyleSheet: { create: (styles) => styles } },
     AppThemeProvider: { useAppTheme: () => ({ colors }) },
     layoutTokens: { radius: {}, spacing: {}, typography: {} },
+    creditPeriods: { creditDateLabel },
   };
   const output = {};
   new Function('require', 'exports', js)((specifier) => {

@@ -4,6 +4,7 @@ import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { Panel } from '../../../shared/components/Panel';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../theme/layoutTokens';
+import { creditDateLabel } from '../viewmodels/creditPeriods';
 import type { latestCombinedCreditSnapshot } from '../viewmodels/creditUtilization';
 
 interface AccountsCreditSummaryCardProps {
@@ -14,7 +15,6 @@ interface AccountsCreditSummaryCardProps {
 
 const zar = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
 const percent = new Intl.NumberFormat('en-ZA', { style: 'percent', maximumFractionDigits: 1 });
-const dateFormat = new Intl.DateTimeFormat('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 export function AccountsCreditSummaryCard({ snapshot, loading, onOpen }: AccountsCreditSummaryCardProps) {
   const { colors } = useAppTheme();
@@ -35,7 +35,7 @@ export function AccountsCreditSummaryCard({ snapshot, loading, onOpen }: Account
             {zar.format(snapshot.used)} used of {zar.format(snapshot.limit)}
           </Text>
           <Text style={[typography.caption, { color: colors.muted }]}>
-            {dateFormat.format(new Date(snapshot.date + 'T00:00:00Z'))}
+            {creditDateLabel(snapshot.date)}
           </Text>
         </View>
         <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden

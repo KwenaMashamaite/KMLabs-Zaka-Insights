@@ -1,4 +1,3 @@
-import { peakCreditPeriod } from '../viewmodels/creditPeriods';
 import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { CartesianChart } from '../../../shared/charts/CartesianChart';
@@ -84,15 +83,14 @@ export function CreditUtilizationView({ client, account, onBack }: {
   );
 }
 
-export function CreditUtilizationPanel({ value, combined = false }: { value: CreditUtilization; combined?: boolean }) {
+export function CreditUtilizationPanel({ value }: { value: CreditUtilization }) {
   const { colors } = useAppTheme();
   const rows = [...value.points].sort((a, b) => a.date.localeCompare(b.date));
   const last = rows[rows.length - 1];
   const points = rows.flatMap((row) => {
     const usage = creditUsage(row.utilizedAmount, row.creditLimit);
-    return usage === undefined && !combined ? [] : [{ date: row.date, usage, used: row.utilizedAmount, target: row.targetAmount == null ? undefined : creditUsage(row.targetAmount, row.creditLimit) }];
+    return usage === undefined ? [] : [{ date: row.date, usage, used: row.utilizedAmount, target: row.targetAmount == null ? undefined : creditUsage(row.targetAmount, row.creditLimit) }];
   });
-  const peak = combined ? peakCreditPeriod(value) : undefined;
   const chartPoints = points.map((point, index) => {
     const date = point.date.slice(0, 10);
     return { key: date + ':' + index, label: date, position: datePosition(date, 'month') };
@@ -102,21 +100,14 @@ export function CreditUtilizationPanel({ value, combined = false }: { value: Cre
       <Text style={[typography.caption, { color: colors.muted }]}>Latest utilisation · {last.date.slice(0, 10)}</Text>
       <Text style={[typography.display, { color: colors.text }]}>{percent(creditUsage(last.utilizedAmount, last.creditLimit))}</Text>
       <Text style={[typography.body, { color: colors.muted }]}>{money.format(last.utilizedAmount)} used of {money.format(last.creditLimit)}</Text>
-      {combined && peak !== undefined ? <Text style={[typography.compactLabel, { color: colors.text }]}>Peak for this period · {percent(peak)}</Text> : null}
     </Panel> : <FeedbackNotice title="No utilisation history for this period" tone="info" />}
     {points.length ? <Panel style={styles.stack}>
       <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Utilisation history</Text>
       <CartesianChart points={chartPoints.map((point, index) => ({ ...point,
-        values: combined ? [points[index].usage] : [points[index].usage, points[index].target] }))}
-        series={combined ? [{ label: 'Utilisation', color: colors.positive }] : [
+        values: [points[index].usage, points[index].target] }))}
+        series={[
           { label: 'Utilisation', color: colors.positive }, { label: 'Target', color: colors.informationText, kind: 'marker' },
         ]} maximum={100} unitLabel="Utilisation (%)" formatValue={percent} valueLabel="utilisation values" />
-    </Panel> : null}
-    {combined && points.length ? <Panel style={styles.stack}>
-      <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Balance used history</Text>
-      <CartesianChart points={chartPoints.map((point, index) => ({ ...point, values: [points[index].used] }))}
-        series={[{ label: 'Balance used', color: colors.informationText, kind: 'line' }]}
-        unitLabel="Amount (ZAR)" formatValue={(amount) => money.format(amount)} valueLabel="balance values" />
     </Panel> : null}
   </View>;
 }
