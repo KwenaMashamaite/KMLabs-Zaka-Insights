@@ -20,6 +20,7 @@ export function SavedConversationsView({ client, activeId, onClose, onOpen, onRe
   onDelete: (id: string) => void;
 }) {
   const [query, setQuery] = useState('');
+  const [historyKey, setHistoryKey] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState<ChatSessionListEntry>();
   const [busy, setBusy] = useState(false);
   const [deleteError, setDeleteError] = useState(false);
@@ -72,7 +73,10 @@ export function SavedConversationsView({ client, activeId, onClose, onOpen, onRe
     }
   }
 
-  const close = () => { if (!flight.current) onClose(); };
+  const close = () => {
+    if (!flight.current) onClose();
+    else setHistoryKey((key) => key + 1);
+  };
   if (state.failure && !state.data) return <BottomSheet visible title="Your chats" onClose={close}>
     <ErrorNotice error={state.failure} title="Couldn’t load saved conversations" retained={false}
       busy={state.activity !== 'idle'} onRetry={() => void state.refresh()} />
@@ -81,8 +85,15 @@ export function SavedConversationsView({ client, activeId, onClose, onOpen, onRe
     <FeedbackNotice title="Chat history isn’t retained" message="You can still continue your current chat." tone="info" />
   </BottomSheet>;
 
-  return <>
-    <ChatSessionSheet activeId={activeId} formatDate={formatSavedChatDate} isLoading={state.data === null}
+  if (deleteTarget) return <ConfirmationSheet visible title="Delete saved conversation?" subtitle={deleteTarget.title}
+      confirmLabel="Delete chat" danger busy={busy} onCancel={() => {
+        if (!flight.current) { setDeleteTarget(undefined); setDeleteError(false); }
+      }} onConfirm={() => { void act('delete', deleteTarget.id); }}>
+      <FeedbackNotice title="This permanently deletes the saved conversation" message="It doesn’t delete other chats or drafts." tone="warning" />
+      {deleteError ? <FeedbackNotice title="Couldn’t confirm deletion" message="The conversation is still shown." /> : null}
+    </ConfirmationSheet>;
+
+  return <ChatSessionSheet activeId={activeId} key={historyKey} formatDate={formatSavedChatDate} isLoading={state.data === null}
       onClose={close} onOpen={(id) => { void act('open', id); }}
       onRename={(id, draft) => {
         const title = savedChatTitle(draft);
@@ -91,13 +102,5 @@ export function SavedConversationsView({ client, activeId, onClose, onOpen, onRe
       }}
       onDelete={(target) => { if (!flight.current) setDeleteTarget(target); }}
       onSearch={setQuery} search={query}
-      sessions={rows.filter((row) => !search || row.title.toLocaleLowerCase().includes(search))} totalCount={rows.length} />
-    {deleteTarget ? <ConfirmationSheet visible title="Delete saved conversation?" subtitle={deleteTarget.title}
-      confirmLabel="Delete chat" danger busy={busy} onCancel={() => {
-        if (!flight.current) { setDeleteTarget(undefined); setDeleteError(false); }
-      }} onConfirm={() => { void act('delete', deleteTarget.id); }}>
-      <FeedbackNotice title="This permanently deletes the saved conversation" message="It doesn’t delete other chats or drafts." tone="warning" />
-      {deleteError ? <FeedbackNotice title="Couldn’t confirm deletion" message="The conversation is still shown." /> : null}
-    </ConfirmationSheet> : null}
-  </>;
+      sessions={rows.filter((row) => !search || row.title.toLocaleLowerCase().includes(search))} totalCount={rows.length} />;
 }
