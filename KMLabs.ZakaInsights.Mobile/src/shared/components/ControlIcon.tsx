@@ -10,6 +10,7 @@ const aliases = {
   "chevron-down": "chevronDown",
   "check": "check",
   "close": "close",
+  "trash": "trash",
   "split": "split",
   "history": "history",
   "edit": "edit",

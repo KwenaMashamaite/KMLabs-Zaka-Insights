@@ -7,13 +7,14 @@ import { spacing, typography } from '../../../theme/layoutTokens';
 
 interface CombinedCreditPlotProps {
   kind: 'bar' | 'line';
-  rows: ReadonlyArray<{ date: string; value?: number }>;
+  rows: ReadonlyArray<{ date: string; value?: number; target?: number }>;
+  targetColor?: string;
   color: string;
   formatValue: (value: number) => string;
   formatTick: (value: number) => string;
 }
 
-export function CombinedCreditPlot({ kind, rows, color, formatValue, formatTick }: CombinedCreditPlotProps) {
+export function CombinedCreditPlot({ kind, rows, color, formatValue, formatTick, targetColor }: CombinedCreditPlotProps) {
   const { colors } = useAppTheme();
   const { fontScale } = useWindowDimensions();
   const [width, setWidth] = useState(0);
@@ -77,6 +78,9 @@ export function CombinedCreditPlot({ kind, rows, color, formatValue, formatTick 
                 return <SvgLineSegment key={first.x} path={path} first={first.x} last={last.x} baseline={baseline}
                   color={color} points={line} />;
               })}
+            {targetColor && points.map(({ date, target, x }) => typeof target === 'number' && Number.isFinite(target) ?
+              <Line key={date + '-target'} x1={x - 14} x2={x + 14} y1={y(target)} y2={y(target)} stroke={targetColor}
+                strokeWidth={2} strokeDasharray="4 2" /> : null)}
           </Svg>
           {points.map((point) => point.y !== undefined && point.value !== undefined && kind === 'bar' ? (
             <Text key={point.date} numberOfLines={1} adjustsFontSizeToFit style={[typography.compactLabel, styles.label,

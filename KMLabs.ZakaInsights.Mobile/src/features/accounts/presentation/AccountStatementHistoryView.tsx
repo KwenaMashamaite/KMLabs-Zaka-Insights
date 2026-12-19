@@ -5,8 +5,13 @@ import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet'
 import type { AccountDetailsClient } from '../services/AccountDetailsClient';
 import type { AccountStatementMonth } from '../viewmodels/accountStatementHistory';
 import { useCallback, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
+import { AccountBrandRow } from './AccountBrandRow';
+import { AppArtwork } from '../../../shared/components/AppArtwork';
+import { ControlIcon } from '../../../shared/components/ControlIcon';
+import { Panel } from '../../../shared/components/Panel';
+import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SheetAction } from '../../../shared/components/SheetAction';
@@ -14,18 +19,19 @@ import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
-import { spacing } from '../../../theme/layoutTokens';
+import { spacing, typography } from '../../../theme/layoutTokens';
 import type { TransactionFilterState } from '../../transactions/models/TransactionFilterState';
 import type { ITransactionsApiClient } from '../../transactions/services/ITransactionsApiClient';
 import { createTransactionFilter, formatMonth } from '../../transactions/viewmodels/transactionFormatting';
 import type { AccountIdentity } from '../models/AccountIdentity';
 import { maskedPortfolioNumber, portfolioProviderLabel, sameAccount } from '../viewmodels/accountPortfolio';
-import { accountStatementHistory, statementLedgerScope } from '../viewmodels/accountStatementHistory';
+import { accountStatementHistory, groupAccountStatements, statementLedgerScope } from '../viewmodels/accountStatementHistory';
 
 export function AccountStatementHistoryView({ identity, client, writer, onBack, onPdf, onLedger }: {
   identity: AccountIdentity; client: Pick<ITransactionsApiClient, 'getAccounts'>; writer: AccountDetailsClient; onBack: () => void;
   onPdf: (month: string, documentId: number) => void; onLedger: (filter: TransactionFilterState) => void;
 }) {
+  const { colors } = useAppTheme();
   const [selected, setSelected] = useState<string>();
   const [pending, setPending] = useState<AccountStatementMonth>();
   const [busy, setBusy] = useState(false);
@@ -69,15 +75,31 @@ export function AccountStatementHistoryView({ identity, client, writer, onBack, 
     }
   }
 
-  return <Screen backdrop="home" header={<ScreenHeader title="Statement history" description="Find imported statements and open their transactions or PDFs." subtitle={subtitle} onBack={busy ? undefined : onBack} />} refreshControl={busy ? undefined : refreshControl}>
+  return <Screen backdrop="home" header={<ScreenHeader title="Statement history" description="Open transactions and saved statement PDFs." onBack={busy ? undefined : onBack} />} refreshControl={busy ? undefined : refreshControl}>
     {removed ? <FeedbackNotice title="Statement removed" message={formatMonth(removed) + ' was removed from this account.'} tone="success" /> : null}
     <LoadBoundary state={state} loadingLabel="Loading statement history" failureTitle="Couldn’t load statement history"
       empty={!state.data?.statements.length} emptyTitle={state.data === null ? 'Account unavailable' : 'No imported statements'}
       emptyMessage="Imported periods will appear when available for this account." onRetry={refresh}>
-      <View style={{ gap: spacing.sm }}>
-        {state.data?.statements.map((row) => <SheetAction key={row.month} icon="receipt" label={formatMonth(row.month)}
-          hint={row.documentId ? 'Original PDF and transactions' : 'Transactions · no retained PDF'} onPress={() => setSelected(row.month)} />)}
-      </View>
+      {state.data ? <View style={styles.stack}>
+        <Panel style={[styles.card, { borderColor: colors.feedback.info.border }]}>
+          <AccountBrandRow identity={identity} name={state.data.account.name || state.data.account.accountType || 'Account'} />
+        </Panel>
+        {groupAccountStatements(state.data.statements).map(({ year, rows }) => (
+          <View style={styles.group} key={year}>
+            <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{year}</Text>
+            {rows.map((row) => <Panel key={row.month} style={[styles.card, styles.row]} onPress={() => setSelected(row.month)}>
+              <AppArtwork name="receipt" size={27} />
+              <View style={styles.copy}>
+                <Text style={[typography.contentHeading, { color: colors.text }]}>{monthName(row.month)}</Text>
+                <Text style={[typography.caption, { color: colors.muted }]}>
+                  {row.documentId ? 'Transactions and PDF' : 'Transactions only'}
+                </Text>
+              </View>
+              <ControlIcon name="chevron-right" size={16} color={colors.muted} />
+            </Panel>)}
+          </View>
+        ))}
+      </View> : null}
     </LoadBoundary>
     {selected ? <BottomSheet visible title={formatMonth(selected)} subtitle={subtitle} onClose={() => setSelected(undefined)}>
       {statement ? <>
@@ -102,3 +124,14 @@ export function AccountStatementHistoryView({ identity, client, writer, onBack, 
     </ConfirmationSheet> : null}
   </Screen>;
 }
+
+const statementMonthFormat = new Intl.DateTimeFormat('en-ZA', { month: 'long', timeZone: 'UTC' });
+const monthName = (value: string) => statementMonthFormat.format(new Date(value + '-01T00:00:00Z'));
+
+const styles = StyleSheet.create({
+  stack: { gap: spacing.lg },
+  group: { gap: spacing.sm },
+  card: { padding: spacing.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  copy: { flex: 1, minWidth: 0, gap: spacing.xs },
+});

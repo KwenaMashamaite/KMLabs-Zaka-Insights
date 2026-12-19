@@ -41,3 +41,14 @@ export function statementLedgerScope(account: AccountIdentity, month: string, de
   return { ...defaults, providers: [account.provider], accountNumbers: [account.accountNumber], accountSelections: [account],
     month, fromDate: month + '-01', toDate: new Date(Date.UTC(year, mm, 0, 12)).toISOString().slice(0, 10) };
 }
+
+export function groupAccountStatements(statements: readonly AccountStatementMonth[]) {
+  const byYear = new Map<string, AccountStatementMonth[]>();
+  for (const row of [...statements].sort((a, b) => b.month.localeCompare(a.month))) {
+    const year = row.month.slice(0, 4);
+    const rows = byYear.get(year) ?? [];
+    rows.push(row);
+    byYear.set(year, rows);
+  }
+  return [...byYear].map(([year, rows]) => ({ year, rows }));
+}

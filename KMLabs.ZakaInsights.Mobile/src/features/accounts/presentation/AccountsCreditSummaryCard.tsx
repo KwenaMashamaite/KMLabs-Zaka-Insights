@@ -5,10 +5,10 @@ import { Panel } from '../../../shared/components/Panel';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../theme/layoutTokens';
 import { creditDateLabel } from '../viewmodels/creditPeriods';
-import type { latestCombinedCreditSnapshot } from '../viewmodels/creditUtilization';
+import type { latestCreditSnapshot } from '../viewmodels/creditUtilization';
 
 interface AccountsCreditSummaryCardProps {
-  snapshot: ReturnType<typeof latestCombinedCreditSnapshot>;
+  snapshot: ReturnType<typeof latestCreditSnapshot>;
   loading: boolean;
   onOpen: () => void;
 }
