@@ -20,12 +20,12 @@ export function defaultProviderId(mode: UploadMode): string {
 }
 
 
-export const uploadTypeDetails: Record<UploadMode, { format: string; providerLabel: string; chooserTitle: string; mimeTypes: string[] }> = {
-  statements: { format: 'PDF bank statements', providerLabel: 'Bank', chooserTitle: 'Choose a bank', mimeTypes: ['application/pdf'] },
-  transactions: { format: 'CSV transaction exports', providerLabel: 'Transaction provider', chooserTitle: 'Transaction provider',
+export const uploadTypeDetails: Record<UploadMode, { format: string; title: string; fileFormat: 'PDF' | 'CSV'; providerLabel: string; chooserTitle: string; mimeTypes: string[] }> = {
+  statements: { title: 'Bank statements', fileFormat: 'PDF', format: 'PDF bank statements', providerLabel: 'Bank', chooserTitle: 'Choose a bank', mimeTypes: ['application/pdf'] },
+  transactions: { title: 'Transaction exports', fileFormat: 'CSV', format: 'CSV transaction exports', providerLabel: 'Transaction provider', chooserTitle: 'Transaction provider',
     mimeTypes: ['text/csv', 'text/comma-separated-values', 'application/vnd.ms-excel'] },
-  benefits: { format: 'PDF petrol-card benefit statements', providerLabel: 'Card provider', chooserTitle: 'Choose card provider', mimeTypes: ['application/pdf'] },
-  payslips: { format: 'PDF payslips', providerLabel: 'Payslip provider', chooserTitle: 'Payslip provider', mimeTypes: ['application/pdf'] },
+  benefits: { title: 'Petrol card statements', fileFormat: 'PDF', format: 'PDF petrol-card benefit statements', providerLabel: 'Petrol card provider', chooserTitle: 'Petrol card provider', mimeTypes: ['application/pdf'] },
+  payslips: { title: 'Payslips', fileFormat: 'PDF', format: 'PDF payslips', providerLabel: 'Payslip provider', chooserTitle: 'Payslip provider', mimeTypes: ['application/pdf'] },
 };
 
 export function supportsUploadProvider(mode: UploadMode, providerId: string): boolean {

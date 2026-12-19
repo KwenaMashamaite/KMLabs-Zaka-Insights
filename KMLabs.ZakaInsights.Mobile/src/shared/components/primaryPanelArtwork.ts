@@ -16,7 +16,7 @@ const artwork: Readonly<Record<string, Readonly<Record<string, AppArtworkName>>>
   'Transaction label source': { custom: 'edit', supplied: 'category' },
   'Grouping category views': { setup: 'settings', transactions: 'transactions', breakdown: 'chart' },
   'Transfer rules': { system: 'settings', personal: 'profile' },
-  'Upload type': { statements: 'documents', transactions: 'transactions', payslips: 'receipt', benefits: 'salary' },
+  'Upload type': { statements: 'uploads', transactions: 'transactions', payslips: 'receipt', benefits: 'fuel' },
 };
 
 export function primaryPanelArtwork(group: string, optionValue: string): AppArtworkName | undefined {

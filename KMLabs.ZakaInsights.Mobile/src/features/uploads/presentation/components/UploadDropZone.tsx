@@ -1,9 +1,9 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
-import { ControlIcon } from '../../../../shared/components/ControlIcon';
+import { AppArtwork } from '../../../../shared/components/AppArtwork';
 import { Panel } from '../../../../shared/components/Panel';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { radius, spacing, typography } from '../../../../theme/layoutTokens';
+import { spacing, typography } from '../../../../theme/layoutTokens';
 import { UploadMode } from '../../models/UploadApiTypes';
 import { uploadTypeDetails } from '../../models/uploadOptions';
 import { maxUploadFiles } from '../../models/uploadQueue';
@@ -18,18 +18,25 @@ interface UploadDropZoneProps {
 export function UploadDropZone({ mode, onPress, busy, disabled }: UploadDropZoneProps) {
   const { colors } = useAppTheme();
 
+  const { title, fileFormat } = uploadTypeDetails[mode];
   return (
     <Panel style={styles.panel}>
-      <View style={[styles.icon, { backgroundColor: colors.surfaceRaised }]}><ControlIcon name="upload" color={colors.text} /></View>
-      <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Choose files</Text>
-      <Text style={[typography.body, { color: colors.muted }]}>{uploadTypeDetails[mode].format} from the selected provider. Add up to {maxUploadFiles} files.</Text>
-      <ActionButton label={busy ? 'Opening file picker…' : 'Browse files'} onPress={onPress} busy={busy} disabled={disabled} variant="secondary" style={styles.button} />
+      <AppArtwork name="uploads" size={92} />
+      <View style={styles.copy}>
+        <Text accessibilityRole="header" style={[typography.contentHeading, styles.centered, { color: colors.text }]}>{title}</Text>
+        <Text style={[typography.body, styles.centered, { color: colors.muted }]}>
+          Select up to {maxUploadFiles} {fileFormat} files.
+        </Text>
+      </View>
+      <ActionButton label={busy ? 'Opening file picker…' : 'Browse files'} onPress={onPress}
+        busy={busy} disabled={disabled} style={styles.button} />
     </Panel>
   );
 }
 
 const styles = StyleSheet.create({
-  panel: { gap: spacing.sm },
-  icon: { height: 38, width: 38, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
-  button: { alignSelf: 'flex-start' },
+  panel: { alignItems: 'center', gap: spacing.md, padding: spacing.lg, paddingTop: spacing.xl },
+  copy: { gap: spacing.xs },
+  centered: { textAlign: 'center' },
+  button: { alignSelf: 'stretch', marginTop: spacing.sm },
 });

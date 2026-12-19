@@ -1,17 +1,19 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
+import { useSessionInteraction } from '../../../../shared/interaction/SessionActivity';
+import { AppArtwork } from '../../../../shared/components/AppArtwork';
 import { Panel } from '../../../../shared/components/Panel';
 import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { spacing, typography } from '../../../../theme/layoutTokens';
+import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import { UploadFile, UploadMode } from '../../models/UploadApiTypes';
+import { uploadTypeDetails } from '../../models/uploadOptions';
 import { maxUploadFiles } from '../../models/uploadQueue';
 
 interface UploadFileListProps {
   files: UploadFile[];
   mode: UploadMode;
-  onAddMore: () => void;
   onClear: () => void;
   onRemove: (file: UploadFile) => void;
   busy?: boolean;
@@ -24,38 +26,54 @@ function formatSize(size?: number | null): string {
   return size < 1024 * 1024 ? `${Math.round(size / 1024)} KB` : `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function UploadFileList({ files, mode, onAddMore, onClear, onRemove, busy, disabled }: UploadFileListProps) {
+export function UploadFileList({ files, mode, onClear, onRemove, busy, disabled }: UploadFileListProps) {
   const { colors } = useAppTheme();
-  const format = mode === 'transactions' ? 'CSV' : 'PDF';
+  const recordInteraction = useSessionInteraction();
+  const format = uploadTypeDetails[mode].fileFormat;
+  const badge = colors.feedback[format === 'CSV' ? 'success' : 'error'];
   const limit = files.length >= maxUploadFiles;
 
   return (
     <View style={styles.list}>
       {limit ? <FeedbackNotice title="20-file limit reached" message="Remove a file before adding another." tone="warning" compact /> : null}
       <View style={styles.heading}>
-        <Text accessibilityRole="header" style={[typography.contentHeading, styles.copy, { color: colors.text }]}>Selected files · {files.length}</Text>
+        <View style={styles.title}>
+          <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Selected files</Text>
+          <Text style={[typography.caption, { color: colors.muted }]}>{files.length} of {maxUploadFiles}</Text>
+        </View>
         <ActionButton label="Clear all" variant="text" onPress={onClear} disabled={disabled || busy} />
       </View>
       {files.map((file) => (
         <Panel key={file.uri} style={styles.row}>
-          <ControlIcon name="receipt" color={colors.muted} />
+          <View style={styles.fileIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <AppArtwork name="documents" size={31} />
+            <Text style={[typography.compactLabel, styles.badge, { color: badge.foreground, backgroundColor: badge.surface }]}>{format}</Text>
+          </View>
           <View style={styles.copy}>
             <Text style={[typography.bodyLarge, { color: colors.text }]}>{file.name}</Text>
-            <Text style={[typography.caption, { color: colors.muted }]}>{format} · {formatSize(file.size)}</Text>
+            <Text style={[typography.caption, { color: colors.muted }]}>{formatSize(file.size)}</Text>
           </View>
-          <ActionButton label="Remove" accessibilityLabel={`Remove ${file.name}`} onPress={() => onRemove(file)}
-            variant="text" disabled={disabled || busy} />
+          <Pressable accessibilityLabel={`Remove ${file.name}`} accessibilityRole="button" disabled={disabled || busy}
+            accessibilityState={{ disabled: disabled || busy }}
+            style={({ pressed }) => [styles.remove, { borderColor: colors.softBorder, backgroundColor: colors.surfaceRaised,
+              opacity: disabled || busy ? 0.48 : pressed ? 0.78 : 1 }]}
+            onPress={() => { recordInteraction(); onRemove(file); }}>
+            <ControlIcon name="close" size={17} color={colors.text} />
+          </Pressable>
         </Panel>
       ))}
-      <ActionButton label={busy ? 'Opening file picker…' : 'Add more files'} icon="upload" onPress={onAddMore}
-        variant="secondary" busy={busy} disabled={disabled || limit} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   list: { gap: spacing.sm },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  copy: { flexGrow: 1, flexShrink: 1, flexBasis: 96 },
+  heading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  title: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm },
+  copy: { flex: 1, minWidth: 0, gap: spacing.xs },
+  fileIcon: { alignItems: 'center', flexShrink: 0 },
+  badge: { marginTop: -6, borderRadius: radius.sm, paddingHorizontal: spacing.xs },
+  remove: { width: 44, height: 44, borderRadius: 22, borderWidth: StyleSheet.hairlineWidth,
+    flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
 });
