@@ -67,3 +67,21 @@ test('additional category choices resolve by saved key and common search terms',
     assert.ok(search(query).some((option) => option.key === key), query);
   }
 });
+
+test('Entertainment adds distinct searchable choices without changing existing artwork keys', () => {
+  const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  const pairs = [
+    ['theatre', 'theater'], ['bowling', 'ten pin'], ['arcade', 'pinball'],
+    ['museums', 'gallery'], ['board-games', 'tabletop'], ['theme-parks', 'funfair'], ['karaoke', 'singing'],
+  ];
+  const sources = pairs.map(([key, query]) => {
+    const savedKey = 'custom-' + key;
+    const option = find(savedKey);
+    assert.equal(option.group, 'Entertainment');
+    assert.ok(search(query).some(({ key }) => key === savedKey));
+    assert.equal(budget.findBudgetIcon(savedKey), undefined);
+    return option.source;
+  });
+  assert.equal(new Set(sources).size, pairs.length);
+  assert.ok(find('custom-cinema').sprite);
+});

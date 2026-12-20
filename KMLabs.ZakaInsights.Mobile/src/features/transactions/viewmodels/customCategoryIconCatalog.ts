@@ -64,7 +64,24 @@ const moneyFlowIcons: CustomCategoryIconOption[] = [
     source: require('../../../../assets/about/goal.webp') },
 ];
 
-export const customCategoryIcons: readonly CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...generalIcons];
+const entertainmentIcons: CustomCategoryIconOption[] = [
+  { key: 'custom-theatre', label: 'Theatre', group: 'Entertainment', keywords: 'theater stage musical drama play performing arts',
+    source: require('../../../../assets/category-icons/entertainment/theatre.webp') },
+  { key: 'custom-bowling', label: 'Bowling', group: 'Entertainment', keywords: 'ten pin bowling alley lanes strike',
+    source: require('../../../../assets/category-icons/entertainment/bowling.webp') },
+  { key: 'custom-arcade', label: 'Arcades', group: 'Entertainment', keywords: 'arcade games amusement joystick pinball game centre',
+    source: require('../../../../assets/category-icons/entertainment/arcade.webp') },
+  { key: 'custom-museums', label: 'Museums and galleries', group: 'Entertainment', keywords: 'museum gallery art exhibit exhibition cultural heritage',
+    source: require('../../../../assets/category-icons/entertainment/museums.webp') },
+  { key: 'custom-board-games', label: 'Board games', group: 'Entertainment', keywords: 'tabletop board game dice cards chess hobby social',
+    source: require('../../../../assets/category-icons/entertainment/board-games.webp') },
+  { key: 'custom-theme-parks', label: 'Theme parks', group: 'Entertainment', keywords: 'amusement park funfair carnival ferris wheel rides water park',
+    source: require('../../../../assets/category-icons/entertainment/theme-parks.webp') },
+  { key: 'custom-karaoke', label: 'Karaoke', group: 'Entertainment', keywords: 'sing singing karaoke microphone',
+    source: require('../../../../assets/feature-icons/microphone.webp') },
+];
+
+export const customCategoryIcons: readonly CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...entertainmentIcons, ...generalIcons];
 
 const iconsByKey = new Map(customCategoryIcons.map((option) => [option.key, option]));
 function normalize(value: string): string {
