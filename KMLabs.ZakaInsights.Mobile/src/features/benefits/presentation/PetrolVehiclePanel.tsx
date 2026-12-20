@@ -1,8 +1,8 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { Icon } from 'kmlabs.components.reactnative';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { AppArtwork } from '../../../shared/components/AppArtwork';
 import { Panel } from '../../../shared/components/Panel';
-import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../theme/layoutTokens';
 import type { PetrolCardStatement } from '../models/PetrolCardStatement';
@@ -57,7 +57,7 @@ export function PetrolVehiclePanel({ statement }: { statement: PetrolCardStateme
           </Text>
         </View>
       </Panel>
-    </> : <FeedbackNotice title="Vehicle details unavailable" message="No vehicle details were reported on this statement." tone="info" />}
+    </> : <EmptyState icon="receipt" compact title="Vehicle details unavailable" message="No vehicle details were reported on this statement." />}
     <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Statement usage</Text>
     <View style={[styles.pair, stacked && styles.stacked]}>
       <Panel style={stacked ? undefined : styles.usageCard}>{metric('Fuel added', usage.fuelAdded)}</Panel>

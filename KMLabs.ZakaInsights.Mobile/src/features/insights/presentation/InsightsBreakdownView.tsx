@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { SelectablePanel } from '../../../shared/components/SelectablePanel';
@@ -70,21 +71,21 @@ export function InsightsBreakdownView({ client, selected, filter, onBack, onFilt
             options={[{ value: 'bars', label: 'Bars' }, { value: 'pie', label: 'Pie' }, { value: 'transactions', label: 'Transactions' }]} />
           {mode === 'transactions' ? records.map((row) => <LedgerTransactionRow key={row.provider + '/' + row.id + '/' + row.date}
             transaction={row} showBalance={false} showDate onPress={() => onRecord(row)} />) : charts.length
-            ? <DerivedCategoryBreakdownChart items={charts} mode={mode} /> : <FeedbackNotice title="No spending to plot" tone="info" />}
+            ? <DerivedCategoryBreakdownChart items={charts} mode={mode} /> : <EmptyState icon="chart" compact title="No spending to plot" />}
           <SheetAction label="Category settings" icon="category" onPress={onSettings} />
         </> : <>
           {aggregate ? <>
             <SelectField label="Summary" value={aggregate.name} expanded={showSummaryPicker} onPress={() => setShowSummaryPicker(true)} />
             {aggregateItems.length ? <DerivedCategoryBreakdownChart items={aggregateItems} mode="bars" />
-              : <FeedbackNotice title="No breakdown for this summary" tone="info" />}
-          </> : <FeedbackNotice title="No summaries available for this scope" tone="info" />}
+              : <EmptyState icon="chart" compact title="No breakdown for this summary" />}
+          </> : <EmptyState icon="chart" compact title="No summaries available for this scope" />}
           <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Summary by category</Text>
           {categories.map(({ category, totals }) => {
             const hint = 'In ' + formatMoney(totals['money in']) + ' · Out ' + formatMoney(totals['money out']) + ' · Fees ' + formatMoney(totals.fees);
             return category.trim() ? <SheetAction key={category} icon="category" label={category} hint={hint}
               onPress={() => onCategory(category)} /> : <FeedbackNotice key={category} title="Uncategorised" message={hint} tone="info" />;
           })}
-          {!categories.length ? <FeedbackNotice title="No reportable movement by category" tone="info" /> : null}
+          {!categories.length ? <EmptyState icon="chart" compact title="No reportable movement by category" /> : null}
         </>}
       </View>
     </LoadBoundary>

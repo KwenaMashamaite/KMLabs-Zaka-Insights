@@ -88,7 +88,7 @@ test('Budget retains incoming/outgoing signs, theme colours and fallback metadat
     'Discovery Bank', ['+', formatMoney(35)], 'Transaction',
   ]);
   assert.equal(find(incoming.children, 'TransactionCategoryBadge')[0].category, 'Uncategorised');
-  assert.equal(find(BudgetTransactionList({ transactions: [] }), 'FeedbackNotice')[0].title, 'No matching transactions');
+  assert.equal(find(BudgetTransactionList({ transactions: [] }), 'EmptyState')[0].title, 'No matching transactions');
 });
 
 test('Budget no longer registers a per-transaction detail screen', () => {

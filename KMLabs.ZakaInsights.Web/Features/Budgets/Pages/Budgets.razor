@@ -1508,9 +1508,10 @@
                 }
             </div>
 
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                The default budget amount is your salary income. You can adjust it before continuing.
-            </MudAlert>
+            @if (!editingBudgetPeriodId.HasValue)
+            {
+                <MudText Typo="Typo.body2">If a payslip is available, its net pay is suggested. You can change it or enter your own amount.</MudText>
+            }
 
             <div class="modal-actions">
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseSalaryDialog">

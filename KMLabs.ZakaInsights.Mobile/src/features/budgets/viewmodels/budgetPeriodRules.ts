@@ -31,13 +31,20 @@ export function isBudgetPeriodReadOnly(budget: Budget): boolean {
   return budget.isCommitted || budget.isFinalized || budget.budgetItemCount > 0;
 }
 
+export function parseBudgetPeriodAmount(text: string): number {
+  const value = text.trim();
+  if (!/^(?:\d+(?:[.,]\d{0,2})?|[.,]\d{1,2})$/.test(value)) return 0;
+  const amount = Number(value.replace(',', '.'));
+  return Number.isFinite(amount) ? amount : 0;
+}
+
 export function validateBudgetPeriod(
   amount: string, payDay: string, fromMonth: string, untilMonth: string, budgets: BudgetPeriodOption[], existing?: Budget,
 ) {
   const validMonth = (value: string) => /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])-01$/.test(value);
   const monthsValid = validMonth(fromMonth) && validMonth(untilMonth);
   return {
-    amount: Number.isFinite(Number(amount)) && Number(amount) > 0 ? null : 'Enter an amount greater than zero.',
+    amount: parseBudgetPeriodAmount(amount) > 0 ? null : 'Enter an amount greater than zero.',
     payDay: /^\d{1,2}$/.test(payDay) && Number(payDay) >= 1 && Number(payDay) <= 31 ? null : 'Choose a day from 1 to 31.',
     months: !monthsValid ? 'Choose valid budget months.'
       : fromMonth > untilMonth ? 'The start month must not be after the end month.'

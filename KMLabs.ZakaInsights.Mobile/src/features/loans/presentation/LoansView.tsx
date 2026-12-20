@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { ChartTrack } from '../../../shared/charts/ChartTrack';
 import { LoanCreditCardsView, loanTabs } from './LoanCreditCardsView';
@@ -9,7 +10,6 @@ import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
-import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
@@ -33,8 +33,7 @@ export function LoansView({ client, onBack, onUploads }: { client: LoansClient; 
     <View style={{ gap: spacing.md }}>
       <PanelTabs<LoansTab> label="Loans views" value={tab} onChange={setTab}
         options={loanTabs} />
-      {tab === 'car' ? <><FeedbackNotice title="Car finance isn’t available" message="ZakaInsights doesn’t show car finance balances at present."
-        tone="info" variant="panel" /><ActionButton label="View credit cards" variant="secondary" onPress={() => setTab('cards')} /></> : <LoadBoundary state={state} loadingLabel="Loading debt overview" failureTitle="Couldn’t load your overview"
+      {tab === 'car' ? <><EmptyState icon="bank" title="Car finance isn’t available" message="ZakaInsights doesn’t show car finance balances at present." /><ActionButton label="View credit cards" variant="secondary" onPress={() => setTab('cards')} /></> : <LoadBoundary state={state} loadingLabel="Loading debt overview" failureTitle="Couldn’t load your overview"
         empty={state.data?.categories.length === 0} emptyTitle="No debt information yet"
         emptyMessage="No debt balances to show yet."
         emptyActionLabel="Go to Uploads" onEmptyAction={onUploads} onRetry={refresh}>

@@ -1,9 +1,11 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
+import { DashedEmptyState } from 'kmlabs.components.reactnative';
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { BudgetItemListCard } from './components/BudgetItemListCard';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
@@ -38,7 +40,6 @@ interface BudgetsOverviewViewProps {
 
 export function BudgetsOverviewView({ client, navigation, savedPeriod }: BudgetsOverviewViewProps) {
   const { colors } = useAppTheme();
-  const { width, fontScale } = useWindowDimensions();
   const [periodSheetVisible, setPeriodSheetVisible] = useState(false);
   const [finalizeKey, setFinalizeKey] = useState<string | null>(null);
   const [spendView, setSpendView] = useWorkspacePosition<SpendView>('breakdownMode', 'budgeted');
@@ -52,6 +53,8 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
   const allItems = state.data?.items ?? [];
   const items = allItems.filter((item) => !item.isComponent);
   const list = filterBudgetItems(allItems, model.search);
+  const noBudgetItems = model.workspaceView === 'budgets' &&
+    (model.search.trim() ? filterBudgetItems(allItems, '').length === 0 : list.length === 0);
   const canFinalize = budget && canFinalizeBudget(budget);
   const amounts = budget ? budgetAmounts(budget, items) : null;
   const budgetStyles = createBudgetStyles(colors);
@@ -96,25 +99,20 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
                 onModeChange={setSpendView} onChartTypeChange={setChartType} onShowItems={() => model.setWorkspaceView('budgets')} />
             ) : (
               <>
-                <BudgetAllocationCard budget={budget} items={items} />
-                <View style={styles.heading}>
-                  <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Budget items</Text>
-                  {canFinalize ? <ActionButton label="Finalize" variant="text" disabled={state.activity !== 'idle'} onPress={() => {
+                <BudgetAllocationCard budget={budget} items={items} finalizeDisabled={state.activity !== 'idle' || model.isFinalizing}
+                  onFinalize={canFinalize ? () => {
                     model.clearActionError();
                     setFinalizeKey(getBudgetKey(budget));
-                  }} /> : null}
+                  } : undefined} />
+                <View style={styles.heading}>
+                  <Text accessibilityRole="header" style={[typography.contentHeading, styles.headingLabel, { color: colors.text }]}>Budget items</Text>
+                  {!budget.isFinalized ? <ActionButton label="Add item" icon="plus" style={styles.addItem} onPress={addItem} /> : null}
                 </View>
-                <View style={[styles.searchRow, (width < 350 || fontScale > 1.3) && styles.stacked]}>
-                  <View style={styles.search}>
-                    <SearchField accessibilityLabel="Search budget items" placeholder="Search budget items" value={model.search} onChangeText={model.setSearch} />
-                  </View>
-                  {!budget.isFinalized ? <ActionButton label="Add item" onPress={addItem} /> : null}
-                </View>
+                <SearchField accessibilityLabel="Search budget items" placeholder="Search budget items" value={model.search} onChangeText={model.setSearch} />
                 {list.length === 0 ? (
-                  model.search.trim() ? <FeedbackNotice title="No matching items" message="Try a different name without changing the period."
-                    tone="info" variant="panel" actionLabel="Clear search" onAction={() => model.setSearch('')} />
-                    : <FeedbackNotice title="No budget items yet" message="There are no budget items for this period."
-                      tone="info" variant="panel" actionLabel={!budget.isFinalized ? 'Add budget item' : undefined} onAction={addItem} />
+                  noBudgetItems ? <DashedEmptyState icon="budgets" title="No budget items yet"
+                    message={budget.isFinalized ? 'No items were added to this period.' : 'Use Add item to plan your first expense for this period.'} />
+                    : <EmptyState icon="search" title="No matching items" message="Try a different name without changing the period." actionLabel="Clear search" onAction={() => model.setSearch('')} />
                 ) : list.map((item) => (
                   <BudgetItemListCard key={item.id} item={item}
                     onPress={() => navigation.navigate('BudgetItemDetail', { budget, budgetItem: item })} />
@@ -140,8 +138,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
 const styles = StyleSheet.create({
   workspaceTabs: { marginBottom: spacing.md },
   stack: { gap: spacing.md },
-  heading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: spacing.sm },
-  searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  stacked: { flexDirection: 'column', alignItems: 'stretch' },
-  search: { flexGrow: 1, flexShrink: 1 },
+  heading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  headingLabel: { flexShrink: 1 },
+  addItem: { marginStart: 'auto', maxWidth: '100%' },
 });

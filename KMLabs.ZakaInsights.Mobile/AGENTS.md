@@ -17,7 +17,7 @@ Scope: Expo React Native. Read the [root AGENTS.md](../AGENTS.md) for repository
 
 - Use `kmlabs.components.reactnative` as the canonical implementation for reusable Mobile UI. Keep app-local adapters thin: supply ZakaInsights branding, colors, labels, navigation, and callbacks without duplicating the rendered control. Add missing domain-free behavior in the shared package with compatibility checks; keep finance-specific presentation and rules in the app.
 
-- Panel navigation uses the KMLabs shared `UnderlineTabs` for fixed primary sections, `ScrollableTabs` for primary sections that do not fit, and compact `ScrollableTabs` for nested subpanels. Use the shared `PanelTabs` adapter for this hierarchy. Keep every option on one horizontal row and preserve the app's theme. Boxed segmented controls are for genuine inputs and filters, not panel navigation. This does not change bottom app navigation.
+- Panel navigation uses the KMLabs shared `UnderlineTabs` for fixed primary sections, `ScrollableTabs` for primary sections that do not fit, `FilledTabs` for second-level subpanels, and `ContentTabs` for third-level groups that join to their active panel. Use the shared `PanelTabs` adapter for this hierarchy. Keep every option on one horizontal row and preserve the app's theme. Boxed segmented controls are for genuine inputs and filters, not panel navigation. This does not change bottom app navigation.
 
 - Build on existing components and tokens: preserve brand, assets, typography hierarchy, semantics and accessibility. Adopt shared interaction/layout patterns without importing another application's colours, terminology, or business logic. Reuse a component rather than copying it when a second feature needs it. Verify relevant themes, viewport sizes and keyboard/assistive-technology behavior.
 - UI copy is for the person using the application, not the implementer. Do not reproduce ticket text, technical constraints, exception messages, hidden architecture or agent instructions. Preserve necessary consent, consequences and guidance; error feedback should be accurate and actionable.
@@ -51,7 +51,8 @@ Scope: Expo React Native. Read the [root AGENTS.md](../AGENTS.md) for repository
 
 - Keep ledger amounts easy to compare, balance columns relevant to the selected context and totals aligned with their values. Use subtle, accessible transaction-state markers. Sort loaded data without forcing a refresh unless the feature explicitly requires it.
 
-- Empty states should explain the absence of data briefly and professionally.
+- Render empty, filtered-empty, unavailable, loading and initial error states as states, not as informational or error notices. Use `LoadBoundary`, `EmptyState`, `LoadingSkeleton` and `ErrorState` as appropriate. Show persistent statuses as part of the affected content. Don’t repeat an action that is already visible in the section header or toolbar.
+- Keep notices for genuine guidance, warnings, action results and refresh failures when existing content can still be shown. Empty state copy should explain the absence of data briefly and professionally.
 
 - Any backend request that can take noticeable time must show feedback. Use page or panel loading states for main data loads and button-level loading states for small submissions.
 - Disable duplicate submissions while a save, delete, import, resend or verification action is in progress.

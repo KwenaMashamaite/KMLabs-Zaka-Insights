@@ -1,3 +1,6 @@
+import { StateText } from '../../../shared/feedback/StateText';
+import { LoadingSkeleton } from '../../../shared/feedback/LoadingSkeleton';
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { ChatComposerLayout, ChatImagePreview, MessageBubble } from 'kmlabs.components.reactnative';
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
@@ -394,16 +397,15 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
           {!waiting && !conversation.needsReconciliation() ? <ActionButton label="Resume queue" variant="secondary"
             onPress={conversation.resumePending} /> : null}
         </Panel> : null}
-        {openingChat ? <FeedbackNotice title="Opening chat…" tone="info" busy compact /> : null}
+        {openingChat ? <LoadingSkeleton label="Opening chat" rows={2} /> : null}
         {openingError ? <FeedbackNotice title="Couldn’t reopen your last chat" tone="warning" actionLabel="Try again" onAction={() => setOpeningRetry((value) => value + 1)} /> : null}
-        {settings.data === false ? <FeedbackNotice title="Chat history is not retained" tone="info"
-          message="This conversation is available in the current chat." /> : null}
+        {settings.data === false ? <StateText>This chat won’t be saved to your history.</StateText> : null}
         {deletedChatsCheckFailed ? <FeedbackNotice title="Couldn’t check which saved chats remain" tone="warning"
           actionLabel="Retry check" onAction={() => setDeletedChatsRetry((count) => count + 1)} /> : null}
         {settings.failure ? <FeedbackNotice title="Couldn’t check chat history settings" tone="warning"
           actionLabel="Try again" onAction={refresh} /> : null}
-        {restricted ? <FeedbackNotice title="Chat is unavailable for this account"
-          message="Your message is still here. You can go back to More or edit the draft." variant="panel" /> : null}
+        {restricted ? <EmptyState icon="lock" title="Chat is unavailable for this account"
+          message="Your message is still here. You can go back to More or edit the draft." /> : null}
         {!turns.length && !openingChat && !restricted ? <MessageBubble role="assistant"
           text={`Hi, I’m ${assistantName}. Ask me about your accounts, spending, budgets or financial patterns.`}
           attachments={[]} links={[]} onOpenImage={() => {}} userName="" /> : null}
@@ -444,10 +446,9 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
             </View>
             <Text style={[typography.caption, { color: colors.muted }]}>You can stop waiting for this response.</Text>
           </Panel> : null}
-          {turn.state === 'interrupted' ? <FeedbackNotice title="Interrupted by your follow-up" tone="info" /> : null}
+          {turn.state === 'interrupted' ? <StateText live>Interrupted by your follow-up.</StateText> : null}
           {turn.state === 'failed' || turn.state === 'stopped' ? <>
-            {turn.state === 'stopped' ? <FeedbackNotice title="Stopped waiting" message="No reply was received."
-              tone="info" /> : <ErrorNotice error={turn.error ?? { statusCode: turn.statusCode }}
+            {turn.state === 'stopped' ? <StateText live>Stopped waiting. No reply was received.</StateText> : <ErrorNotice error={turn.error ?? { statusCode: turn.statusCode }}
               title="Couldn’t get a response" detail="Your message is still here." />}
             {turn.state === 'failed' && turn.traceReference && !turn.error?.referenceId ? (
               <Text selectable style={[typography.caption, { color: colors.muted }]}>Support reference: {turn.traceReference}</Text>
@@ -466,7 +467,7 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
         {canPasteChatImage ? <SheetAction icon="paperclip" label="Paste image" hint="Import an image you copied" onPress={() => { void paste(); }} /> : null}
       </BottomSheet>
       {preview ? <BottomSheet visible title="Image preview" subtitle={preview.fileName} onClose={() => setPreview(undefined)}>
-        {previewFailed ? <FeedbackNotice title="Image no longer available" /> :
+        {previewFailed ? <EmptyState icon="paperclip" title="Image no longer available" /> :
           <Image source={{ uri: 'data:' + preview.mediaType + ';base64,' + preview.data }} resizeMode="contain"
             accessibilityLabel={preview.fileName} style={{ width: '100%', height: 320 }} onError={() => setPreviewFailed(true)} />}
       </BottomSheet> : null}

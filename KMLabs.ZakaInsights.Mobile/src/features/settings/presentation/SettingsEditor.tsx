@@ -1,3 +1,4 @@
+import { StateText } from '../../../shared/feedback/StateText';
 import { ActionButton, BackLink, FloatingField, SettingRow, SettingsNotice, SelectField, TimeField, Toggle } from 'kmlabs.components.reactnative';
 import { SettingsPanelFrame } from './SettingsPanelFrame';
 import { settingHelp } from './SettingsInformation';
@@ -80,13 +81,12 @@ export function SettingsEditor({ client, definition, onBack, onReportSections, a
     {additionalSettings}
     <LoadBoundary state={state} empty={false} loadingLabel="Loading preferences" failureTitle="Couldn’t load preferences"
       emptyTitle="No preferences" emptyMessage="" onRetry={refresh}>
-      {path === 'budget-document-delivery' && typeof values.generatedReportEmailsEnabled === 'boolean' ? <SettingsNotice
-        text={values.generatedReportEmailsEnabled ? 'Automatic budget report emails are enabled. This schedule does not affect manually requested reports.'
-          : 'Automatic budget report emails are off. You can set a schedule now and enable delivery under Email preferences.'} /> : null}
-      {definition.showTimeZone && typeof values.timeZoneId === 'string' ? <SettingsNotice text={'Schedule time zone: ' + values.timeZoneId} /> : null}
-      <SettingsNotice text={(state.data && definition.stateNotice?.(state.data)) ?? ''} />
+      {path === 'budget-document-delivery' && typeof values.generatedReportEmailsEnabled === 'boolean' ? <StateText>{values.generatedReportEmailsEnabled ? 'Automatic budget report emails are enabled. This schedule does not affect manually requested reports.'
+          : 'Automatic budget report emails are off. You can set a schedule now and enable delivery under Email preferences.'}</StateText> : null}
+      {definition.showTimeZone && typeof values.timeZoneId === 'string' ? <StateText>{'Schedule time zone: ' + values.timeZoneId}</StateText> : null}
+      <StateText>{state.data ? definition.stateNotice?.(state.data) : undefined}</StateText>
       <SettingsNotice text={definition.notice?.join(' ') ?? ''} />
-      <SettingsNotice text={locked ?? ''} />
+      <StateText>{locked}</StateText>
       <SettingsNotice error text={failure ?? ''} />
       {fields.map((field) => {
         const value = preferenceValue(values, field.key);

@@ -1,3 +1,5 @@
+import { StateText } from '../../../shared/feedback/StateText';
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { ChartProgress } from '../../../shared/charts/ChartTrack';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -10,7 +12,6 @@ import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { useSessionInteraction } from '../../../shared/interaction/SessionActivity';
-import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
@@ -63,8 +64,8 @@ export function LoanCreditCardsView({ client, onBack, onTab }: { client: LoansCl
     {detail ? <BottomSheet visible title={card?.accountName || 'Credit card position'} onClose={() => setDetail(undefined)}>
       {card ? <>
         <CreditCardFacts card={card} />
-        <FeedbackNotice title="From your most recent imported statement" tone="info" compact />
-      </> : <FeedbackNotice title="This card position couldn’t be matched" />}
+        <StateText>From your most recent imported statement</StateText>
+      </> : <EmptyState icon="wallet" title="This card position couldn’t be matched" />}
     </BottomSheet> : null}
     {health && state.data ? <BottomSheet visible title="Credit health" purposeTone="info" onClose={() => setHealth(false)}>
       <CreditHealth value={state.data.overallUtilizationPercent} />

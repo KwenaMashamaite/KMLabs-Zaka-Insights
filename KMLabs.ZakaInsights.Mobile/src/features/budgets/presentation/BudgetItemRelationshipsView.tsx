@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Text, View } from 'react-native';
 import { Panel } from '../../../shared/components/Panel';
@@ -79,7 +80,7 @@ export function BudgetItemRelationshipsContent({ budget, item, client, navigatio
             ] })} />;
         })}
       </> : null}
-      {!hasRelationships ? <FeedbackNotice title="No rules or relationships" message="There are no category, component or matching rule details for this item." tone="info" /> : null}
+      {!hasRelationships ? <EmptyState icon="budgets" title="No rules or relationships" message="There are no category, component or matching rule details for this item." /> : null}
     </View>
   );
 }

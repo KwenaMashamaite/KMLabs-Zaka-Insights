@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { Keyboard, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -65,7 +66,7 @@ export function SalaryPayslipsView({ client, navigation, removedPayslips, lastRe
         <LoadBoundary state={model.state} loadingLabel="Loading payslips" failureTitle="Couldn’t load payslips" empty={!hasPayslips}
           emptyTitle="No payslips yet" emptyMessage="Import a payslip from Uploads to see it here." onRetry={refresh}>
           {visiblePaySlips.length === 0 ? (
-            <FeedbackNotice title="No payslips match" message="Try a different search or provider." tone="info" variant="panel"
+            <EmptyState icon="search" title="No payslips match" message="Try a different search or provider."
               actionLabel="Clear filters" onAction={() => { model.setSearch(''); model.setSelectedProvider(allSalaryProviders); }} />
           ) : (
             <SalaryPayslipYearList key={JSON.stringify([model.selectedProvider, searchKey])} paySlips={visiblePaySlips}

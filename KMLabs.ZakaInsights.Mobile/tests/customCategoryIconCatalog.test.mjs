@@ -37,3 +37,173 @@ test('sprite coordinates are unique and bounded, and granular keywords work afte
   assert.ok(search('wi-fi').some(({ key }) => key === 'custom-broadband'));
   assert.ok(search('Craft BEER').some(({ key }) => key === 'custom-beer'));
 });
+
+
+test('Personal care includes searchable grooming and beauty icons without changing budget groups', () => {
+  const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  const pairs = [
+    ['barber', 'barbershop'], ['hair-salon', 'braids'], ['makeup', 'make up'], ['skincare', 'moisturiser'],
+    ['nail-care', 'pedicure'], ['fragrance', 'cologne'], ['beard-care', 'razor'], ['spa', 'massage'], ['hair-products', 'shampoo'],
+  ];
+  const sources = pairs.map(([key, query]) => {
+    const savedKey = 'custom-' + key;
+    const option = find(savedKey);
+    assert.equal(option.group, 'Personal care');
+    assert.ok(search(query).some(({ key }) => key === savedKey));
+    assert.equal(budget.findBudgetIcon(savedKey), undefined);
+    return option.source;
+  });
+  assert.equal(new Set(sources).size, pairs.length);
+  assert.equal(find('personal-care').group, 'Personal care');
+  assert.equal(find('personal-care').source, budget.findBudgetIcon('personal-care').source);
+  assert.notEqual(budget.findBudgetIcon('personal-care').group, 'Personal care');
+});
+
+test('Money in and Money out are searchable category icons with distinct existing artwork', () => {
+  const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  const incoming = find('money-in');
+  const outgoing = find('money-out');
+  assert.equal(incoming.label, 'Money in');
+  assert.equal(outgoing.label, 'Money out');
+  assert.equal(incoming.group, 'Money flow');
+  assert.equal(outgoing.group, incoming.group);
+  assert.equal(incoming.source, budget.findBudgetIcon('income').source);
+  assert.equal(outgoing.source, budget.findBudgetIcon('shopping').source);
+  assert.notEqual(incoming.source, outgoing.source);
+  assert.ok(search('money in').some(({ key }) => key === 'money-in'));
+  assert.ok(search('outflow').some(({ key }) => key === 'money-out'));
+  assert.equal(budget.findBudgetIcon('money-in'), undefined);
+  assert.equal(budget.findBudgetIcon('money-out'), undefined);
+});
+
+test('additional category choices resolve by saved key and common search terms', () => {
+  const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  for (const [key, query] of [
+    ['bank-transfer', 'eft'], ['cash-withdrawal', 'atm'], ['refund', 'merchant refund'],
+    ['reimbursement', 'expense claim'], ['interest-earned', 'savings yield'],
+    ['debit-order', 'direct debit'], ['employee-benefits', 'employer allowance'],
+    ['savings-goal', 'saving target'],
+  ]) {
+    assert.ok(find(key)?.source, key);
+    assert.ok(search(query).some((option) => option.key === key), query);
+  }
+});
+
+test('Entertainment adds distinct searchable choices without changing existing artwork keys', () => {
+  const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  const pairs = [
+    ['theatre', 'theater'], ['bowling', 'ten pin'], ['arcade', 'pinball'],
+    ['museums', 'gallery'], ['board-games', 'tabletop'], ['theme-parks', 'funfair'], ['karaoke', 'singing'],
+  ];
+  const sources = pairs.map(([key, query]) => {
+    const savedKey = 'custom-' + key;
+    const option = find(savedKey);
+    assert.equal(option.group, 'Entertainment');
+    assert.ok(search(query).some(({ key }) => key === savedKey));
+    assert.equal(budget.findBudgetIcon(savedKey), undefined);
+    return option.source;
+  });
+  assert.equal(new Set(sources).size, pairs.length);
+  assert.ok(find('custom-cinema').sprite);
+});
+
+
+test('vehicle icon choices are distinct and searchable under Car and transport', () => {
+  const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  const pairs = [
+    ['car-tracker', 'gps'], ['tyres', 'puncture'], ['roadside-assistance', 'towing'],
+    ['licence-renewal', 'licence disc'], ['traffic-fines', 'speeding'], ['car-rental', 'vehicle hire'],
+  ];
+  const sources = pairs.map(([key, query]) => {
+    const savedKey = 'custom-' + key;
+    const option = find(savedKey);
+    assert.equal(option.group, 'Car and transport');
+    assert.ok(search(query).some(({ key }) => key === savedKey));
+    assert.equal(budget.findBudgetIcon(savedKey), undefined);
+    return option.source;
+  });
+  assert.equal(new Set(sources).size, pairs.length);
+  assert.ok(find('custom-car-wash').sprite);
+});
+
+test('Miscellaneous offers distinct optional icons and recognises both uncategorised spellings', () => {
+  const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  const options = search('miscellaneous').filter((option) => option.group === 'Miscellaneous' && option.key.startsWith('custom-'));
+  assert.deepEqual(options.map(({ label }) => label), ["Uncategorised","Other","One-off expense","Shared expense","Adjustment","Cash purchase","Admin and paperwork"]);
+  assert.equal(new Set(options.map(({ source }) => source)).size, options.length);
+  for (const spelling of ['uncategorised', 'uncategorized', 'unassigned']) {
+    assert.ok(search(spelling).some(({ key }) => key === 'custom-uncategorised'));
+  }
+  assert.equal(find('custom-uncategorised').label, 'Uncategorised');
+  assert.equal(find(null), undefined);
+  assert.equal(budget.findBudgetIcon('custom-uncategorised'), undefined);
+});
+
+test('Lifestyle outing icons are distinct, searchable and coexist with the existing Lifestyle choices', () => {
+  const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  const pairs = [
+    ['going-out', 'nightlife'], ['sightseeing', 'guided tour'], ['day-trips', 'excursion'],
+    ['outdoor-outings', 'picnic'], ['markets', 'farmers market'],
+  ];
+  const sources = pairs.map(([key, query]) => {
+    const savedKey = 'custom-' + key;
+    const option = find(savedKey);
+    assert.equal(option.group, 'Lifestyle');
+    assert.ok(search(query).some(({ key }) => key === savedKey));
+    assert.equal(budget.findBudgetIcon(savedKey), undefined);
+    return option.source;
+  });
+  assert.equal(new Set(sources).size, pairs.length);
+  assert.equal(find('shopping').group, 'Shopping');
+  assert.equal(find('custom-theatre').group, 'Entertainment');
+});
+
+test('the transaction catalogue audits all reused icons into separate, predictable sections', () => {
+  const { customCategoryIcons: icons, findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  const assignments = {
+    'Food': ['groceries', 'dining', 'takeaways', 'coffee'],
+    'Household': ['household', 'laundry'],
+    'Home': ['home', 'rent', 'mortgage', 'home-maintenance', 'security'],
+    'Utilities': ['electricity', 'water', 'municipal', 'solar'],
+    'Phone and internet': ['phone', 'internet'],
+    'Car and transport': ['transportation', 'fuel', 'car-payment', 'car-maintenance', 'parking', 'tolls', 'public-transport', 'ride-hailing'],
+    'Travel': ['travel', 'accommodation', 'holidays'],
+    'Lifestyle': [],
+    'Shopping': ['shopping', 'clothing'],
+    'Personal care': ['personal-care'],
+    'Entertainment': ['entertainment', 'events', 'gaming', 'streaming', 'books'],
+    'Fitness and sport': ['fitness', 'sports'],
+    'Subscriptions': ['subscriptions'],
+    'Drinks': [],
+    'Cannabis': [],
+    'Health': ['healthcare', 'medical-aid', 'pharmacy', 'dental'],
+    'Insurance': ['insurance', 'funeral-cover'],
+    'Family': ['family', 'childcare'],
+    'Education': ['education', 'school-uniform'],
+    'Pets': ['pets'],
+    'Giving': ['gifts', 'donations'],
+    'Money flow': [],
+    'Income': ['income', 'bonus'],
+    'Savings and investments': ['savings', 'emergency-fund', 'investments', 'retirement'],
+    'Banking and credit': ['bank-fees', 'credit-card', 'loan', 'debt-repayment'],
+    'Taxes': ['taxes'],
+    'Miscellaneous': ['budget'],
+  };
+  for (const [section, keys] of Object.entries(assignments)) {
+    for (const key of keys) {
+      assert.equal(find(key).group, section, key);
+      assert.equal(find(key).source, budget.findBudgetIcon(key).source, key);
+    }
+  }
+  assert.deepEqual(Object.values(assignments).flat().sort(), budget.budgetIconOptions.map(({ key }) => key).sort());
+  assert.deepEqual([...new Set(icons.map(({ group }) => group))], Object.keys(assignments));
+  assert.equal(find('custom-tea').group, 'Food');
+  assert.equal(find('custom-cannabis').group, 'Cannabis');
+  assert.equal(find('custom-prescriptions').group, 'Health');
+  assert.equal(find('employee-benefits').group, 'Income');
+  assert.equal(find('savings-goal').group, 'Savings and investments');
+  assert.equal(find('utilities').group, 'Utilities');
+  assert.equal(budget.findBudgetIcon('utilities').group, 'Home and bills');
+  assert.deepEqual(search('utilities').filter(({ group }) => group === 'Utilities').map(({ key }) => key).sort(),
+    ['electricity', 'municipal', 'solar', 'water']);
+});

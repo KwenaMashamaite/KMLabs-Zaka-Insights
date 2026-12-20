@@ -8,27 +8,28 @@ import { ConfirmationSheet } from '../../../../shared/components/ConfirmationShe
 import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
-import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
 import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import { SheetAction } from '../../../../shared/components/SheetAction';
-import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
+import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
+import { classifyLoadFailure } from '../../../../shared/feedback/LoadController';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
-import { summarizeCategoryBreakdown } from '../../viewmodels/derivedCategoryData';
-import { ruleSummary } from '../../viewmodels/groupingCategoryDraft';
+import { formatCategoryPeriod } from '../../viewmodels/derivedCategoryData';
+import { groupedCategorySpending } from '../../viewmodels/groupingCategoryDetailPresentation';
 import { replaceTransaction } from '../../viewmodels/transactionDescriptionChanges';
-import { formatMoney, formatMonth } from '../../viewmodels/transactionFormatting';
-import { ledgerRowKey } from '../../viewmodels/transactionLedgerPresentation';
+import { formatMoney } from '../../viewmodels/transactionFormatting';
+import { ledgerRowKey, ledgerSummary } from '../../viewmodels/transactionLedgerPresentation';
 import { useGroupingCategoryDetail } from '../../viewmodels/useGroupingCategoryDetail';
 import { useTransactionActionSheet } from '../../viewmodels/useTransactionActionSheet';
 import { useTransactionChangeListener } from '../TransactionChanges';
-import { DerivedCategoryBreakdownChart } from '../components/DerivedCategoryBreakdownChart';
+import { CategorySpendingBreakdown } from '../components/CategorySpendingBreakdown';
 import { GroupingCategoryEditor } from '../components/GroupingCategoryEditor';
-import { GroupingCategoryRow } from '../components/GroupingCategoryRow';
+import { GroupingCategorySetup } from '../components/GroupingCategorySetup';
+import { TransactionCategoryArtwork } from '../components/TransactionCategoryBadge';
 import { LedgerTransactionRow } from '../components/LedgerTransactionRow';
 import { TransactionActionSheet } from '../components/TransactionActionSheet';
 
@@ -41,8 +42,7 @@ interface GroupingCategoryDetailViewProps {
 }
 
 const tabs = [{ value: 'setup', label: 'Setup' }, { value: 'transactions', label: 'Transactions' }, { value: 'breakdown', label: 'Breakdown' }] as const;
-const chartTabs = [{ value: 'bars', label: 'Bars' }, { value: 'pie', label: 'Pie chart' }] as const;
-const totals = [{ name: 'IN', label: 'Money in' }, { name: 'OUT', label: 'Money out' }, { name: 'FEES', label: 'Fees' }];
+const totals = [{ name: 'in', label: 'Money in' }, { name: 'out', label: 'Money out' }, { name: 'fees', label: 'Fees' }] as const;
 
 export function GroupingCategoryDetailView({ client, navigation, categoryId, month, routeKey }: GroupingCategoryDetailViewProps) {
   const { colors } = useAppTheme();
@@ -51,7 +51,8 @@ export function GroupingCategoryDetailView({ client, navigation, categoryId, mon
   const category = data?.category;
   const [tab, setTab] = useWorkspacePosition<'setup' | 'transactions' | 'breakdown'>('groupPanel', 'setup');
   const [chart, setChart] = useWorkspacePosition<'bars' | 'pie'>('groupChart', 'bars');
-  const [modal, setModal] = useState<'actions' | 'edit' | 'child' | 'rules' | 'remove'>();
+  const [rulesExpanded, setRulesExpanded] = useWorkspacePosition('groupRulesExpanded', true);
+  const [modal, setModal] = useState<'actions' | 'edit' | 'child' | 'remove'>();
   const [removeError, setRemoveError] = useState<string>();
   const [removing, setRemoving] = useState(false);
   const removingRef = useRef(false);
@@ -60,7 +61,7 @@ export function GroupingCategoryDetailView({ client, navigation, categoryId, mon
   const { refresh, updateData } = state;
   const reload = useCallback(() => { void refresh(); }, [refresh]);
   const refreshControl = useLoadRefreshControl(state.activity, reload);
-  const groups = useMemo(() => summarizeCategoryBreakdown(data?.transactions ?? []).items, [data?.transactions]);
+  const spending = useMemo(() => groupedCategorySpending(data?.transactions ?? []), [data?.transactions]);
   const closeModal = () => { if (!removingRef.current) { setModal(undefined); setRemoveError(undefined); } };
   const openGroup = (id: number) => { navigation.push('GroupingCategory', { categoryId: id, month }); };
   const refreshAfterWrite = useCallback(() => { finishAction(); reload(); }, [finishAction, reload]);
@@ -83,7 +84,7 @@ export function GroupingCategoryDetailView({ client, navigation, categoryId, mon
       setModal(undefined);
       navigation.goBack();
     } catch (failure) {
-      setRemoveError(failure instanceof Error ? failure.message : 'The category group could not be removed. Try again.');
+      setRemoveError(loadFailureCopy(classifyLoadFailure(failure), false));
     } finally {
       removingRef.current = false;
       setRemoving(false);
@@ -91,42 +92,40 @@ export function GroupingCategoryDetailView({ client, navigation, categoryId, mon
   }
 
   return (
-    <Screen refreshControl={refreshControl} header={<ScreenHeader eyebrow="Transactions" title={category?.name ?? 'Category group'} description="Review matching transactions and the rules that group them."
-      subtitle={formatMonth(month) + ' · Category group'} onBack={() => navigation.goBack()}
-      titleAction={category ? <ActionButton label="Actions" icon="edit" variant="secondary" onPress={() => setModal('actions')} /> : undefined} />}>
+    <Screen backdrop="home" refreshControl={refreshControl}
+      header={<ScreenHeader title={category?.name ?? 'Category group'} description="Review the rules and transactions in this group."
+        onBack={() => navigation.goBack()} />}>
       <LoadBoundary state={state} empty={false} loadingLabel="Loading category group" failureTitle="Couldn’t load the category group"
         emptyTitle="No category" emptyMessage="" onRetry={reload}>
         {category && data ? (
           <View style={styles.stack}>
-            <View style={styles.summary}>
-              {totals.map((total) => {
-                const value = data.summaries.find((item) => item.name.toUpperCase() === total.name)?.total;
-                return (
-                  <Panel key={total.name} style={styles.metric}>
-                    <Text style={[typography.caption, { color: colors.muted }]}>{total.label}</Text>
-                    <Text style={[styles.amount, { color: colors.text }]}>{formatMoney(value ?? (data.transactions.length === 0 ? 0 : undefined))}</Text>
-                  </Panel>
-                );
-              })}
-            </View>
-            <PanelTabs label="Grouping category views" options={[...tabs]} value={tab} onChange={setTab} />
+            <Panel variant="selected" style={styles.summaryCard}>
+              <View style={styles.summaryHeader}>
+                <View style={styles.identity}>
+                  <TransactionCategoryArtwork category={category.name} icon={category.icon} />
+                  <View style={styles.identityCopy}>
+                    <Text style={[typography.contentHeading, { color: colors.text }]}>{formatCategoryPeriod(month)}</Text>
+                    <Text style={[typography.caption, { color: colors.informationText }]}>Category group</Text>
+                  </View>
+                </View>
+                <ActionButton label="Actions" icon="edit" variant="secondary" onPress={() => setModal('actions')} />
+              </View>
+              <View style={[styles.summary, { borderColor: colors.softBorder }]}>
+                {totals.map((total, index) => {
+                  const value = ledgerSummary(data.summaries, total.name)?.total ?? (data.transactions.length === 0 ? 0 : undefined);
+                  return <View key={total.name} style={[styles.metric, index > 0 && styles.metricDivider, { borderColor: colors.softBorder }]}>
+                    <Text style={[typography.caption, styles.metricLabel, { color: colors.muted }]}>{total.label}</Text>
+                    <Text style={[styles.amount, { color: colors.text }]}>
+                      {formatMoney(value != null && total.name !== 'in' ? Math.abs(value) : value)}
+                    </Text>
+                  </View>;
+                })}
+              </View>
+            </Panel>
+            <PanelTabs label="Grouping category views" options={tabs} value={tab} onChange={setTab} />
             {tab === 'setup' ? (
-              <>
-                {category.parentCategoryId != null ? (
-                  <GroupingCategoryRow label={category.parentCategoryName ?? 'Parent category'} description="Parent category"
-                    onPress={() => openGroup(category.parentCategoryId!)} />
-                ) : null}
-                {(category.subcategories ?? []).map((item) => (
-                  <GroupingCategoryRow key={'child-' + item.categoryId} label={item.name} description="Subcategory"
-                    onPress={() => openGroup(item.categoryId)} />
-                ))}
-                {(category.components ?? []).map((item) => (
-                  <GroupingCategoryRow key={'component-' + item.categoryId} label={item.name}
-                    description={item.isExcluded ? 'Excluded component' : 'Included component'} onPress={() => openGroup(item.categoryId)} />
-                ))}
-                <GroupingCategoryRow label="Effective rules" description="Direct and inherited conditions"
-                  onPress={() => setModal('rules')} />
-              </>
+              <GroupingCategorySetup key={category.id} group={category} groups={data.categories} rules={data.rules}
+                expanded={rulesExpanded} onToggleRules={() => setRulesExpanded((value) => !value)} onOpenGroup={openGroup} />
             ) : tab === 'transactions' ? (
               <>
                 <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>
@@ -139,11 +138,8 @@ export function GroupingCategoryDetailView({ client, navigation, categoryId, mon
                 ))}
               </>
             ) : (
-              <>
-                <SegmentedTabs label="Breakdown chart" options={[...chartTabs]} value={chart} onChange={setChart} />
-                {groups.length ? <DerivedCategoryBreakdownChart items={groups} mode={chart} />
-                  : <Text style={[typography.body, { color: colors.muted }]}>There are no matching amounts for this period.</Text>}
-              </>
+              <CategorySpendingBreakdown items={spending.items} total={spending.total} totalLabel="Money out"
+                mode={chart} onModeChange={setChart} />
             )}
           </View>
         ) : null}
@@ -165,16 +161,6 @@ export function GroupingCategoryDetailView({ client, navigation, categoryId, mon
             closeModal();
             reload();
           }} />
-      ) : null}
-      {category && data && modal === 'rules' ? (
-        <BottomSheet visible title="Effective rules" subtitle={category.name} onClose={closeModal}>
-          {data.rules.length === 0 ? <Text style={[typography.body, { color: colors.muted }]}>No effective rules.</Text> : null}
-          {data.rules.map((rule) => (
-            <GroupingCategoryRow key={rule.id} label={rule.name || 'Matching rule'}
-              description={[rule.isExcluded ? 'Excluded' : category.rules?.some((own) => own.id === rule.id) ? 'Direct' : 'Inherited',
-                ruleSummary(rule)].filter(Boolean).join(' · ')} />
-          ))}
-        </BottomSheet>
       ) : null}
       {category && modal === 'remove' ? (
         <ConfirmationSheet visible title="Remove category group?"
@@ -201,7 +187,13 @@ export function GroupingCategoryDetailView({ client, navigation, categoryId, mon
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
-  summary: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  metric: { flexGrow: 1, flexBasis: 85, gap: spacing.xs },
-  amount: { ...typography.body, fontWeight: '800' },
+  summaryCard: { gap: spacing.md },
+  summaryHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
+  identity: { flexDirection: 'row', alignItems: 'center', flexGrow: 1, flexShrink: 1, minWidth: 0, gap: spacing.sm },
+  identityCopy: { flexShrink: 1, gap: spacing.xs },
+  summary: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm },
+  metric: { flex: 1, minWidth: 0, alignItems: 'center', paddingHorizontal: spacing.xs, gap: spacing.xs },
+  metricLabel: { textAlign: 'center' },
+  metricDivider: { borderStartWidth: StyleSheet.hairlineWidth },
+  amount: { ...typography.body, fontWeight: '800', fontVariant: ['tabular-nums'], textAlign: 'center' },
 });

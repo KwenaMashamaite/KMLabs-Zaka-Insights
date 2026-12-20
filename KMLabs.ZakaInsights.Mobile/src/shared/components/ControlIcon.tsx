@@ -9,6 +9,7 @@ const aliases = {
   "sort": "list",
   "chevron-down": "chevronDown",
   "check": "check",
+  "check-circle": "checkCircle",
   "close": "close",
   "trash": "trash",
   "split": "split",

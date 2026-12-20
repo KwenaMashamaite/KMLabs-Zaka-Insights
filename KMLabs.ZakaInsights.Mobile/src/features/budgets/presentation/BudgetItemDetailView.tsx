@@ -1,3 +1,4 @@
+import { StateText } from '../../../shared/feedback/StateText';
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { ChartProgress } from '../../../shared/charts/ChartTrack';
 import { useRecordBack } from '../../../application/navigation/useRecordBack';
@@ -12,7 +13,6 @@ import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
-import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
@@ -119,7 +119,7 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation, r
         </Panel>
         {model.state.data !== null ? <ItemSummary item={item} /> : null}
         {model.state.data !== null && item.isSystemGenerated ? (
-          <FeedbackNotice title="Managed by ZakaInsights" message="This item can’t be edited or removed." tone="info" compact />
+          <StateText>Managed by ZakaInsights. This item can’t be edited or removed.</StateText>
         ) : null}
         <BudgetDetailTabs active={model.detailView} onChange={model.setDetailView} />
         <LoadBoundary state={model.state} loadingLabel="Loading budget item" failureTitle="Couldn’t load budget item"

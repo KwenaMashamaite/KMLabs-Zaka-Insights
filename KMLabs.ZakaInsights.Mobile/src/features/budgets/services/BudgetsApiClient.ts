@@ -1,6 +1,7 @@
 import { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError, AppError, errorFromHttpStatus, safeServerMessage, toAppError } from '../../../shared/http/ApiHttpError';
 import { ApiHttpResponse } from '../../../shared/http/models/ApiHttpResponse';
+import { TransactionsApiClient } from '../../transactions/services/TransactionsApiClient';
 import { Budget } from '../models/Budget';
 import type { BudgetPeriodOption } from '../models/BudgetPeriodOption';
 import type { CurrentBudget } from '../models/CurrentBudget';
@@ -68,6 +69,10 @@ export class BudgetsApiClient implements IBudgetsApiClient {
 
   public async getBudgetPeriodProposal(budgetMonth: string, signal: AbortSignal): Promise<BudgetPeriodProposal> {
     return this.requireData(await this.request<BudgetPeriodProposal>(`/api/budgets/proposal?budgetMonth=${encodeURIComponent(budgetMonth)}`, 'GET', undefined, signal), 'The budget period proposal was not returned by the API.');
+  }
+
+  public getCustomCategories(signal: AbortSignal) {
+    return new TransactionsApiClient(this.httpClient).getCustomCategories(signal);
   }
 
   public async getRuleOptions(signal: AbortSignal): Promise<BudgetRuleOptions[]> {

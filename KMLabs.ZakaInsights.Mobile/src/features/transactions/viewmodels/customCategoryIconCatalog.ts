@@ -11,10 +11,10 @@ const atlas = require('../../../../assets/category-icons/granular.webp');
 
 // Row-major coordinates in the transparent atlas. The keys are persisted identifiers.
 const granular = [
-  ['alcohol', 'Alcohol', 'Drinks and cannabis', 'wine spirits liquor drinks'],
-  ['cannabis', 'Cannabis', 'Drinks and cannabis', 'hemp dispensary cbd'],
-  ['beer', 'Beer', 'Drinks and cannabis', 'lager brewery ale draught craft'],
-  ['cocktails', 'Cocktails', 'Drinks and cannabis', 'mixed drinks martini mocktails'],
+  ['alcohol', 'Alcohol', 'Drinks', 'wine spirits liquor drinks'],
+  ['cannabis', 'Cannabis', 'Cannabis', 'hemp dispensary cbd'],
+  ['beer', 'Beer', 'Drinks', 'lager brewery ale draught craft'],
+  ['cocktails', 'Cocktails', 'Drinks', 'mixed drinks martini mocktails'],
   ['cinema', 'Cinema', 'Entertainment', 'movies movie theatre popcorn film'],
   ['concerts', 'Concerts', 'Entertainment', 'live performance gigs stage tickets'],
   ['video-streaming', 'Video streaming', 'Entertainment', 'tv movies series netflix showmax'],
@@ -25,8 +25,8 @@ const granular = [
   ['broadband', 'Broadband', 'Phone and internet', 'fibre wifi wi-fi fixed internet router'],
   ['bus-fare', 'Bus fare', 'Car and transport', 'bus transit ticket fare commute'],
   ['ev-charging', 'EV charging', 'Car and transport', 'electric car vehicle charger battery'],
-  ['tea', 'Tea', 'Food and household', 'chai rooibos tea shop hot drinks'],
-  ['prescriptions', 'Prescriptions', 'Health and protection', 'medicine medicines medication pharmacy chronic prescription'],
+  ['tea', 'Tea', 'Food', 'chai rooibos tea shop hot drinks'],
+  ['prescriptions', 'Prescriptions', 'Health', 'medicine medicines medication pharmacy chronic prescription'],
 ] as const;
 
 const granularIcons: CustomCategoryIconOption[] = granular.map(([key, label, group, keywords], index) => ({
@@ -34,14 +34,157 @@ const granularIcons: CustomCategoryIconOption[] = granular.map(([key, label, gro
   sprite: { column: index % customCategoryAtlasColumns, row: Math.floor(index / customCategoryAtlasColumns) },
 }));
 
-const generalIcons: CustomCategoryIconOption[] = budgetIconOptions.map((option) => {
-  if (['phone', 'internet'].includes(option.key)) return { ...option, group: 'Phone and internet' };
-  if (option.group === 'Transport') return { ...option, group: 'Car and transport' };
-  if (['entertainment', 'events', 'gaming', 'streaming', 'sports'].includes(option.key)) return { ...option, group: 'Entertainment' };
-  return option;
-});
+const personalCareIcons: CustomCategoryIconOption[] = [
+  { key: 'custom-barber', label: 'Barber', group: 'Personal care', keywords: 'barbershop fade lineup men haircut buzz cut clipper',
+    source: require('../../../../assets/category-icons/personal-care/barber.webp') },
+  { key: 'custom-hair-salon', label: 'Hair salon', group: 'Personal care', keywords: 'hairdresser haircut styling braids weave extensions colouring colour blow dry',
+    source: require('../../../../assets/category-icons/personal-care/hair-salon.webp') },
+  { key: 'custom-makeup', label: 'Makeup', group: 'Personal care', keywords: 'make up cosmetics lipstick mascara foundation eyeshadow beauty',
+    source: require('../../../../assets/category-icons/personal-care/makeup.webp') },
+  { key: 'custom-skincare', label: 'Skincare', group: 'Personal care', keywords: 'skin care cleanser moisturiser moisturizer sunscreen serum lotion skincare products',
+    source: require('../../../../assets/category-icons/personal-care/skincare.webp') },
+  { key: 'custom-nail-care', label: 'Nail care', group: 'Personal care', keywords: 'nails manicure pedicure nail salon acrylic gel polish',
+    source: require('../../../../assets/category-icons/personal-care/nail-care.webp') },
+  { key: 'custom-fragrance', label: 'Fragrance', group: 'Personal care', keywords: 'perfume cologne aftershave scent eau de toilette parfum',
+    source: require('../../../../assets/category-icons/personal-care/fragrance.webp') },
+  { key: 'custom-beard-care', label: 'Beard and shaving', group: 'Personal care', keywords: 'beard trim beard oil shaving razor grooming beard care',
+    source: require('../../../../assets/category-icons/personal-care/beard-care.webp') },
+  { key: 'custom-spa', label: 'Spa and massage', group: 'Personal care', keywords: 'massage spa wellness treatment facial salon relaxation',
+    source: require('../../../../assets/category-icons/personal-care/spa.webp') },
+  { key: 'custom-hair-products', label: 'Hair products', group: 'Personal care', keywords: 'shampoo conditioner hair oil gel hair care products',
+    source: require('../../../../assets/category-icons/personal-care/hair-products.webp') },
+];
 
-export const customCategoryIcons: readonly CustomCategoryIconOption[] = [...granularIcons, ...generalIcons];
+// Browsing sections for transaction artwork only. The budget picker keeps its own groups.
+const sectionBudgetKeys: Readonly<Record<string, readonly string[]>> = {
+  'Food': ['groceries', 'dining', 'takeaways', 'coffee'],
+  'Household': ['household', 'laundry'],
+  'Home': ['home', 'rent', 'mortgage', 'home-maintenance', 'security'],
+  'Utilities': ['electricity', 'water', 'municipal', 'solar'],
+  'Phone and internet': ['phone', 'internet'],
+  'Car and transport': ['transportation', 'fuel', 'car-payment', 'car-maintenance', 'parking', 'tolls', 'public-transport', 'ride-hailing'],
+  'Travel': ['travel', 'accommodation', 'holidays'],
+  'Lifestyle': [],
+  'Shopping': ['shopping', 'clothing'],
+  'Personal care': ['personal-care'],
+  'Entertainment': ['entertainment', 'events', 'gaming', 'streaming', 'books'],
+  'Fitness and sport': ['fitness', 'sports'],
+  'Subscriptions': ['subscriptions'],
+  'Drinks': [],
+  'Cannabis': [],
+  'Health': ['healthcare', 'medical-aid', 'pharmacy', 'dental'],
+  'Insurance': ['insurance', 'funeral-cover'],
+  'Family': ['family', 'childcare'],
+  'Education': ['education', 'school-uniform'],
+  'Pets': ['pets'],
+  'Giving': ['gifts', 'donations'],
+  'Money flow': [],
+  'Income': ['income', 'bonus'],
+  'Savings and investments': ['savings', 'emergency-fund', 'investments', 'retirement'],
+  'Banking and credit': ['bank-fees', 'credit-card', 'loan', 'debt-repayment'],
+  'Taxes': ['taxes'],
+  'Miscellaneous': ['budget'],
+};
+const groupByBudgetKey = new Map<string, string>();
+for (const [section, keys] of Object.entries(sectionBudgetKeys)) {
+  for (const key of keys) groupByBudgetKey.set(key, section);
+}
+
+const generalIcons: CustomCategoryIconOption[] = budgetIconOptions.map((option) => ({
+  ...option,
+  group: groupByBudgetKey.get(option.key) ?? 'Miscellaneous',
+}));
+
+const vehicleIcons: CustomCategoryIconOption[] = [
+  { key: 'custom-car-tracker', label: 'Car tracker', group: 'Car and transport', keywords: 'vehicle tracking tracker GPS telematics tracking subscription stolen vehicle recovery',
+    source: require('../../../../assets/category-icons/vehicle/car-tracker.webp') },
+  { key: 'custom-tyres', label: 'Tyres and wheels', group: 'Car and transport', keywords: 'tire tyre wheel alloy alignment balancing puncture retread',
+    source: require('../../../../assets/category-icons/vehicle/tyres.webp') },
+  { key: 'custom-roadside-assistance', label: 'Roadside assistance', group: 'Car and transport', keywords: 'roadside assist towing breakdown tow truck recovery jump start emergency vehicle',
+    source: require('../../../../assets/category-icons/vehicle/roadside-assistance.webp') },
+  { key: 'custom-licence-renewal', label: 'Vehicle licence renewal', group: 'Car and transport', keywords: 'car licence license disc registration roadworthy testing annual renewal vehicle plate',
+    source: require('../../../../assets/category-icons/vehicle/licence-renewal.webp') },
+  { key: 'custom-traffic-fines', label: 'Traffic fines', group: 'Car and transport', keywords: 'traffic ticket speeding fine infringement penalty parking fine',
+    source: require('../../../../assets/category-icons/vehicle/traffic-fines.webp') },
+  { key: 'custom-car-rental', label: 'Car rental', group: 'Car and transport', keywords: 'vehicle hire rental car car hire rental deposit keys',
+    source: require('../../../../assets/category-icons/vehicle/car-rental.webp') },
+];
+
+const moneyFlowIcons: CustomCategoryIconOption[] = [
+  { key: 'money-in', label: 'Money in', group: 'Money flow', keywords: 'inflow incoming credit received deposit income',
+    source: require('../../../../assets/budget-icons/income.webp') },
+  { key: 'money-out', label: 'Money out', group: 'Money flow', keywords: 'outflow outgoing debit paid expense withdrawal spending',
+    source: require('../../../../assets/budget-icons/shopping.webp') },
+  { key: 'bank-transfer', label: 'Bank transfer', group: 'Money flow', keywords: 'eft payment transfer between accounts send receive',
+    source: require('../../../../assets/about/transfer.webp') },
+  { key: 'cash-withdrawal', label: 'Cash withdrawal', group: 'Money flow', keywords: 'atm cash out notes cash machine',
+    source: require('../../../../assets/feature-icons/wallet.webp') },
+  { key: 'refund', label: 'Refund', group: 'Money flow', keywords: 'reversal returned purchase merchant refund',
+    source: require('../../../../assets/feature-icons/refresh.webp') },
+  { key: 'reimbursement', label: 'Reimbursement', group: 'Money flow', keywords: 'expense claim repayment receipt',
+    source: require('../../../../assets/feature-icons/receipt.webp') },
+  { key: 'interest-earned', label: 'Interest earned', group: 'Income', keywords: 'interest savings yield bank earnings',
+    source: require('../../../../assets/feature-icons/chart.webp') },
+  { key: 'debit-order', label: 'Debit order', group: 'Money flow', keywords: 'direct debit recurring automatic scheduled payment',
+    source: require('../../../../assets/feature-icons/calendar.webp') },
+  { key: 'employee-benefits', label: 'Employee benefits', group: 'Income', keywords: 'work employer allowance perks compensation',
+    source: require('../../../../assets/about/benefits.webp') },
+  { key: 'savings-goal', label: 'Savings goal', group: 'Savings and investments', keywords: 'saving target set aside goal contribution',
+    source: require('../../../../assets/about/goal.webp') },
+];
+
+const entertainmentIcons: CustomCategoryIconOption[] = [
+  { key: 'custom-theatre', label: 'Theatre', group: 'Entertainment', keywords: 'theater stage musical drama play performing arts',
+    source: require('../../../../assets/category-icons/entertainment/theatre.webp') },
+  { key: 'custom-bowling', label: 'Bowling', group: 'Entertainment', keywords: 'ten pin bowling alley lanes strike',
+    source: require('../../../../assets/category-icons/entertainment/bowling.webp') },
+  { key: 'custom-arcade', label: 'Arcades', group: 'Entertainment', keywords: 'arcade games amusement joystick pinball game centre',
+    source: require('../../../../assets/category-icons/entertainment/arcade.webp') },
+  { key: 'custom-museums', label: 'Museums and galleries', group: 'Entertainment', keywords: 'museum gallery art exhibit exhibition cultural heritage',
+    source: require('../../../../assets/category-icons/entertainment/museums.webp') },
+  { key: 'custom-board-games', label: 'Board games', group: 'Entertainment', keywords: 'tabletop board game dice cards chess hobby social',
+    source: require('../../../../assets/category-icons/entertainment/board-games.webp') },
+  { key: 'custom-theme-parks', label: 'Theme parks', group: 'Entertainment', keywords: 'amusement park funfair carnival ferris wheel rides water park',
+    source: require('../../../../assets/category-icons/entertainment/theme-parks.webp') },
+  { key: 'custom-karaoke', label: 'Karaoke', group: 'Entertainment', keywords: 'sing singing karaoke microphone',
+    source: require('../../../../assets/feature-icons/microphone.webp') },
+];
+
+const miscellaneousIcons: CustomCategoryIconOption[] = [
+  { key: 'custom-uncategorised', label: 'Uncategorised', group: 'Miscellaneous', keywords: 'uncategorized unclassified unassigned unknown no category',
+    source: require('../../../../assets/about/tag.webp') },
+  { key: 'custom-other', label: 'Other', group: 'Miscellaneous', keywords: 'misc miscellaneous general catch all',
+    source: require('../../../../assets/feature-icons/more.webp') },
+  { key: 'custom-one-off-expense', label: 'One-off expense', group: 'Miscellaneous', keywords: 'one time irregular occasional special expense',
+    source: require('../../../../assets/feature-icons/calendar.webp') },
+  { key: 'custom-shared-expense', label: 'Shared expense', group: 'Miscellaneous', keywords: 'split bill shared costs group expense',
+    source: require('../../../../assets/feature-icons/split.webp') },
+  { key: 'custom-adjustment', label: 'Adjustment', group: 'Miscellaneous', keywords: 'correction reconciliation manual adjustment',
+    source: require('../../../../assets/feature-icons/edit.webp') },
+  { key: 'custom-cash-purchase', label: 'Cash purchase', group: 'Miscellaneous', keywords: 'cash payment notes coins cash purchase',
+    source: require('../../../../assets/feature-icons/wallet.webp') },
+  { key: 'custom-admin-and-paperwork', label: 'Admin and paperwork', group: 'Miscellaneous', keywords: 'administration forms paperwork filing document',
+    source: require('../../../../assets/about/documents.webp') },
+];
+
+const lifestyleIcons: CustomCategoryIconOption[] = [
+  { key: 'custom-going-out', label: 'Going out', group: 'Lifestyle', keywords: 'night out nightlife social outings out and about dancing clubs bars lounge',
+    source: require('../../../../assets/category-icons/lifestyle/going-out.webp') },
+  { key: 'custom-sightseeing', label: 'Sightseeing', group: 'Lifestyle', keywords: 'sight seeing landmark visitor attraction city tour guided tour scenic viewpoints tourist',
+    source: require('../../../../assets/category-icons/lifestyle/sightseeing.webp') },
+  { key: 'custom-day-trips', label: 'Day trips', group: 'Lifestyle', keywords: 'day out day trip short trip weekend excursion getaway road trip backpack',
+    source: require('../../../../assets/category-icons/lifestyle/day-trips.webp') },
+  { key: 'custom-outdoor-outings', label: 'Outdoor outings', group: 'Lifestyle', keywords: 'hiking trail outdoors nature reserve park picnic walking scenic outdoor',
+    source: require('../../../../assets/category-icons/lifestyle/outdoor-outings.webp') },
+  { key: 'custom-markets', label: 'Markets', group: 'Lifestyle', keywords: 'markets flea market farmers market craft stalls market food market',
+    source: require('../../../../assets/category-icons/lifestyle/markets.webp') },
+];
+
+const artworkOptions: CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...vehicleIcons, ...entertainmentIcons, ...lifestyleIcons, ...personalCareIcons, ...generalIcons, ...miscellaneousIcons];
+const sectionOrder = new Map(Object.keys(sectionBudgetKeys).map((section, index) => [section, index]));
+const sectionRank = (section: string) => sectionOrder.get(section) ?? sectionOrder.size;
+export const customCategoryIcons: readonly CustomCategoryIconOption[] = artworkOptions
+  .sort((left, right) => sectionRank(left.group) - sectionRank(right.group));
 
 const iconsByKey = new Map(customCategoryIcons.map((option) => [option.key, option]));
 function normalize(value: string): string {
@@ -49,7 +192,11 @@ function normalize(value: string): string {
 }
 
 export function findCustomCategoryIcon(key?: string | null): CustomCategoryIconOption | undefined {
-  return iconsByKey.get(key?.trim().toLowerCase() ?? '') ?? findBudgetIcon(key);
+  const normalizedKey = key?.trim().toLowerCase() ?? '';
+  const exact = iconsByKey.get(normalizedKey);
+  if (exact) return exact;
+  const legacy = findBudgetIcon(key);
+  return legacy ? iconsByKey.get(legacy.key) : undefined;
 }
 
 export function searchCustomCategoryIcons(query: string): readonly CustomCategoryIconOption[] {

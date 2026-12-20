@@ -1,10 +1,10 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppArtwork } from '../../../shared/components/AppArtwork';
 import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
 import { bankProviderPresentation } from '../../../shared/components/bankProviderPresentation';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { Panel } from '../../../shared/components/Panel';
-import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { useSessionInteraction } from '../../../shared/interaction/SessionActivity';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../theme/layoutTokens';
@@ -24,7 +24,7 @@ export function PetrolStatementHistory({ card, onPdf }: { card: PetrolCardBenefi
       <Text accessibilityRole="header" style={[typography.sectionTitle, styles.copy, { color: colors.text }]}>Statement history</Text>
       <Text style={[typography.body, { color: colors.muted }]}>{entries.length} {entries.length === 1 ? 'statement' : 'statements'}</Text>
     </View>
-    {!entries.length ? <FeedbackNotice title="No statements yet" tone="info" /> : entries.map((item) => {
+    {!entries.length ? <EmptyState icon="receipt" compact title="No statements yet" /> : entries.map((item) => {
       const title = benefitStatementMonth(item.statementMonth) || 'Statement';
       const hasPdf = petrolStatementDocumentId(item) !== undefined;
       const content = <>

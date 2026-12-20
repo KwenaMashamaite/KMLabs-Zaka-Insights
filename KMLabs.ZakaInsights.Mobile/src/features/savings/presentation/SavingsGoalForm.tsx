@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { usePreventRemove } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -94,8 +95,8 @@ export function SavingsGoalForm({ client, goal, accountKey, onBack, onSaved }: S
             <TextField label="Goal amount (R)" value={draft.amount} disabled={busy} keyboardType="decimal-pad" onChangeText={(amount) => setDraft({ ...draft, amount })} />
             <SelectField label="Start month" value={monthLabel(draft.start)} disabled={busy} onPress={() => setPicker('start')} />
             <SelectField label="Due month" value={monthLabel(draft.due)} disabled={busy} onPress={() => setPicker('due')} />
-            {!starts.length ? <FeedbackNotice title="No valid start months remain this year"
-              message="The savings service accepts only a start month in the current year that has not already begun." tone="info" /> : null}
+            {!starts.length ? <EmptyState icon="calendar" compact title="No valid start months remain this year"
+              message="The savings service accepts only a start month in the current year that has not already begun." /> : null}
             {'error' in validation && draft.name.trim() && draft.amount ? <FeedbackNotice title={validation.error} compact /> : null}
             {error ? <FeedbackNotice title="Couldn’t save the goal" message={error} /> : null}
           </View>
@@ -108,7 +109,7 @@ export function SavingsGoalForm({ client, goal, accountKey, onBack, onSaved }: S
           : (picker === 'start' ? starts : months.filter((value) => value >= (draft.start || today.slice(0, 7)))).map((value) =>
             <SelectablePanel key={value} label={monthLabel(value)} selected={draft[picker] === value}
               onPress={() => { setDraft({ ...draft, [picker]: value }); setPicker(undefined); }} />)}
-        {picker === 'start' && !starts.length ? <FeedbackNotice title="No available start month this year" tone="info" /> : null}
+        {picker === 'start' && !starts.length ? <EmptyState icon="calendar" compact title="No available start month this year" /> : null}
       </BottomSheet> : null}
     </Screen>
   );

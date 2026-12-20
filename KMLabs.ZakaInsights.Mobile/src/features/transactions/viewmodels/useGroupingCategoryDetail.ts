@@ -7,7 +7,7 @@ export function useGroupingCategoryDetail(client: ITransactionsApiClient, id: nu
   const load = useCallback(async (signal: AbortSignal) => {
     const [categories, rules, result] = await Promise.all([
       client.getCategories(signal), client.getGroupingCategoryRules(id, signal), client.queryGroupingCategory(id, {
-        fromDate: monthStart(month), toDate: monthEnd(month), sort: { sortBy: 1, direction: 2 },
+        fromDate: month === 'all' ? null : monthStart(month), toDate: month === 'all' ? null : monthEnd(month), sort: { sortBy: 1, direction: 2 },
       }, signal),
     ]);
     const category = categories.find((item) => item.id === id);

@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { Budget } from '../models/Budget';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
-import { canonicalBudgetMonth, isBudgetPeriodReadOnly, nextUncoveredBudgetMonth, validateBudgetPeriod } from './budgetPeriodRules';
+import { canonicalBudgetMonth, isBudgetPeriodReadOnly, nextUncoveredBudgetMonth, parseBudgetPeriodAmount, validateBudgetPeriod } from './budgetPeriodRules';
 
 export function useBudgetPeriodViewModel(client: IBudgetsApiClient, existingBudgets: BudgetPeriodOption[], initialBudget?: Budget) {
   const [amountDraft, setAmount] = useState<string | null>(initialBudget ? String(initialBudget.amount) : null);
@@ -19,12 +19,15 @@ export function useBudgetPeriodViewModel(client: IBudgetsApiClient, existingBudg
   const loadProposal = useCallback((signal: AbortSignal) => initialBudget ? Promise.resolve(null) : client.getBudgetPeriodProposal(fromMonth, signal),
     [client, fromMonth, initialBudget]);
   const proposal = useLoadBoundary(`budget-period-proposal:${initialBudget?.id ?? 'new'}:${fromMonth}`, loadProposal);
-  const amount = amountDraft ?? (proposal.data ? String(proposal.data.salaryIncome) : '');
+  const salaryIncome = proposal.data?.salaryIncome;
+  const suggestedAmount = typeof salaryIncome === 'number' && salaryIncome > 0 ? salaryIncome : undefined;
+  const amount = amountDraft ?? (suggestedAmount === undefined ? '' : suggestedAmount.toFixed(2));
   const validation = validateBudgetPeriod(amount, payDay, fromMonth, toMonth, existingBudgets, initialBudget);
   const canSave = !readOnly && !isSaving && (!!initialBudget || !!proposal.data) && !Object.values(validation).some(Boolean);
 
   function setFromMonth(value: string) {
     setError(null);
+    if (!initialBudget && value !== fromMonth) setAmount(null);
     setFrom(value);
   }
 
@@ -34,7 +37,7 @@ export function useBudgetPeriodViewModel(client: IBudgetsApiClient, existingBudg
     saving.current = true;
     setSaving(true);
     setError(null);
-    const draft = { amount: Number(amount), payDay: Number(payDay), fromMonth, toMonth };
+    const draft = { amount: parseBudgetPeriodAmount(amount), payDay: Number(payDay), fromMonth, toMonth };
     const signal = new AbortController().signal;
     try {
       const result = initialBudget ? await client.updateBudget(initialBudget.id, draft, signal)
@@ -46,7 +49,6 @@ export function useBudgetPeriodViewModel(client: IBudgetsApiClient, existingBudg
     } catch (failure) {
       const message = failure instanceof Error ? failure.message.toLowerCase() : '';
       setError(message.includes('already set') ? 'An existing budget overlaps these months. Choose another month.'
-        : message.includes('no payslip') ? 'The required payslip is missing. Upload it before creating this period.'
         : message.includes('no longer be changed') || message.includes('finalized') ? 'This budget is now read-only.'
         : errorMessageOf(failure, 'Couldn’t save the budget period. Try again.'));
       return null;
@@ -56,5 +58,5 @@ export function useBudgetPeriodViewModel(client: IBudgetsApiClient, existingBudg
     }
   }
 
-  return { amount, payDay, fromMonth, toMonth, proposal, validation, canSave, readOnly, error, isSaving, save, setAmount, setPayDay, setFromMonth, setToMonth };
+  return { amount, suggestedAmount, payDay, fromMonth, toMonth, proposal, validation, canSave, readOnly, error, isSaving, save, setAmount, setPayDay, setFromMonth, setToMonth };
 }

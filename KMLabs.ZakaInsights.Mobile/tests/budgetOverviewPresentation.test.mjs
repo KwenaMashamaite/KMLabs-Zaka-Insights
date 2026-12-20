@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
 import { budgetAmounts, filterBudgetItems, isOtherIncome, isUnallocated } from '../src/features/budgets/viewmodels/budgetWorkspaceData.ts';
+import { canFinalizeBudget } from '../src/features/budgets/viewmodels/budgetMutationRules.ts';
 import { isBudgetPeriodReadOnly } from '../src/features/budgets/viewmodels/budgetPeriodRules.ts';
 import { budgetItemCardPresentation } from '../src/features/budgets/viewmodels/budgetItemCardPresentation.ts';
 
@@ -10,7 +11,7 @@ const jsx = (type, props) => ({ type, props });
 const spacing = { sm: 8, md: 12 };
 const budget = { id: 1, month: '2026-10-01', periodStartDate: '2026-09-25', periodEndDate: '2026-10-24',
   amount: 250, availableAmount: 0, payDay: 25, budgetItemCount: 0 };
-const colors = { muted: 'muted', softBorder: 'border', feedback: { success: { foreground: 'green' }, warning: { foreground: 'amber' } } };
+const colors = { muted: 'muted', softBorder: 'border', feedback: { success: { foreground: 'green' }, warning: { foreground: 'amber' }, info: { foreground: 'accent', surface: 'tinted', border: 'accent-border' } } };
 
 function loadView(name, overrides = {}) {
   const source = readFileSync(new URL(`../src/features/budgets/presentation/${name}.tsx`, import.meta.url), 'utf8');
@@ -22,13 +23,13 @@ function loadView(name, overrides = {}) {
     'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', StyleSheet: { create: (value) => value },
       useWindowDimensions: () => ({ width: 360, fontScale: 1 }) },
     '@react-navigation/native': { usePreventRemove: () => {} },
-    'kmlabs.components.reactnative': { Pill: 'Pill' },
+    'kmlabs.components.reactnative': { Pill: 'Pill', DashedEmptyState: 'DashedEmptyState' },
     AppThemeProvider: { useAppTheme: () => ({ colors }) },
     SessionActivity: { useSessionInteraction: () => () => {} },
     layoutTokens: { spacing, typography: {}, radius: {} },
     budgetPeriodRules: { isBudgetPeriodReadOnly },
     budgetWorkspaceData: { budgetAmounts, filterBudgetItems },
-    budgetMutationRules: { canFinalizeBudget: () => false },
+    budgetMutationRules: { canFinalizeBudget: (value) => canFinalizeBudget(value, new Date(2026, 9, 25)) },
     budgetFormatting: { formatCurrency: String, formatDate: String, formatLongMonth: () => 'October 2026' },
     useLoadRefreshControl: { useLoadRefreshControl: () => undefined },
     budgetStyles: { createBudgetStyles: () => ({}) },
@@ -43,9 +44,10 @@ function loadView(name, overrides = {}) {
   return exports[name.split('/').at(-1)];
 }
 
-function render({ state, selectedBudget = null, workspaceView = 'budgets', search = '', navigation = {} }) {
+function render({ state, selectedBudget = null, workspaceView = 'budgets', search = '', navigation = {}, react, onFinalize, clearActionError = () => {} }) {
   const view = loadView('BudgetsOverviewView', {
-    useBudgetsOverviewViewModel: { useBudgetsOverviewViewModel: () => ({ state, selectedBudget, workspaceView, search }),
+    ...(react ? { react } : {}),
+    useBudgetsOverviewViewModel: { useBudgetsOverviewViewModel: () => ({ state, selectedBudget, workspaceView, search, clearActionError, finalize: onFinalize }),
       getBudgetKey: ({ id }) => String(id) },
   });
   return view({ client: {}, navigation });
@@ -167,4 +169,64 @@ test('System and Recurring use the same pill, and system rows still show an amou
   assert.equal(chip(recurring, 'System'), undefined);
   assert.deepEqual(find(sys, 'FinancialDataRow').map(({ label, value }) => [label, value]), [['Amount', '50']]);
   assert.ok(find(sys, 'Text').some(({ children }) => children === 'Income outside salary'));
+});
+
+test('Finalize budget sits inside the allocation card and still requires confirmation', async () => {
+  const selectedBudget = { ...budget, isCommitted: true, isFinalized: false };
+  const state = { data: { budgets: [selectedBudget], items: [] }, activity: 'idle' };
+  const slots = [];
+  let index = 0;
+  const react = { useState: (initial) => {
+    const slot = index++;
+    if (!(slot in slots)) slots[slot] = initial;
+    return [slots[slot], (value) => { slots[slot] = value; }];
+  } };
+  const requests = [];
+  const onFinalize = async (key) => { requests.push(key); return true; };
+  const view = () => { index = 0; return render({ state, selectedBudget, react, onFinalize }); };
+  const card = loadView('components/BudgetAllocationCard')(find(view(), 'BudgetAllocationCard')[0]);
+  const [button] = find(card, 'Pressable');
+  assert.equal(button.accessibilityLabel, 'Finalize budget');
+  assert.equal(button.style({ pressed: false })[1].backgroundColor, 'tinted');
+  assert.equal(find(card, 'ControlIcon')[0].name, 'check-circle');
+  assert.equal(find(view(), 'BudgetConfirmationSheet')[0].visible, false);
+  button.onPress();
+  assert.deepEqual(requests, []);
+  const [confirmation] = find(view(), 'BudgetConfirmationSheet');
+  assert.equal(confirmation.visible, true);
+  await confirmation.onConfirm();
+  assert.deepEqual(requests, ['1']);
+  assert.equal(find(view(), 'BudgetConfirmationSheet')[0].visible, false);
+
+  const noFinalize = render({ state, selectedBudget: { ...selectedBudget, isFinalized: true } });
+  assert.equal(find(noFinalize, 'BudgetAllocationCard')[0].onFinalize, undefined);
+  const refreshing = render({ state: { ...state, activity: 'refresh' }, selectedBudget });
+  const blocked = loadView('components/BudgetAllocationCard')(find(refreshing, 'BudgetAllocationCard')[0]);
+  assert.equal(find(blocked, 'Pressable')[0].disabled, true);
+});
+
+test('one Add item button stays next to the heading above search and empty state has no notice or action', () => {
+  const selectedBudget = { ...budget, isFinalized: false };
+  const state = { data: { budgets: [selectedBudget], items: [] }, activity: 'idle' };
+  const calls = [];
+  const tree = render({ state, selectedBudget, navigation: { navigate: (...args) => calls.push(args) } });
+  const heading = find(tree, 'View').find(({ children }) =>
+    Array.isArray(children) && children.some((child) => child?.type === 'Text' && child.props.children === 'Budget items'));
+  const [button] = find(heading.children, 'ActionButton');
+  assert.equal(button.label, 'Add item');
+  assert.equal(button.icon, 'plus');
+  assert.equal(find(tree, 'ActionButton').filter(({ label }) => label === 'Add item').length, 1);
+  assert.equal(find(tree, 'SearchField').length, 1);
+  assert.equal(find(tree, 'DashedEmptyState')[0].title, 'No budget items yet');
+  assert.equal(find(tree, 'FeedbackNotice').length, 0);
+  button.onPress();
+  assert.deepEqual(calls, [['BudgetItemForm', { budget: selectedBudget, items: [] }]]);
+  const finalized = render({ state, selectedBudget: { ...selectedBudget, isFinalized: true } });
+  assert.equal(find(finalized, 'ActionButton').length, 0);
+  assert.equal(find(finalized, 'DashedEmptyState')[0].message, 'No items were added to this period.');
+  const filtered = render({ state: { ...state, data: { ...state.data, items: [{ id: 1, name: 'Groceries' }] } },
+    selectedBudget, search: 'Fuel' });
+  assert.equal(find(filtered, 'DashedEmptyState').length, 0);
+  assert.equal(find(filtered, 'FeedbackNotice').length, 0);
+  assert.equal(find(filtered, 'EmptyState')[0].actionLabel, 'Clear search');
 });

@@ -82,9 +82,9 @@ test('loan overview keeps its empty, error, and unavailable states without the r
   assert.match(overview, /empty=\{state\.data\?\.categories\.length === 0\}/);
   assert.match(overview, /emptyActionLabel="Go to Uploads"/);
   assert.match(overview, /failureTitle="Couldn’t load your overview"/);
-  assert.match(overview, /<FeedbackNotice title="Car finance isn’t available"/);
+  assert.match(overview, /<EmptyState icon="bank" title="Car finance isn’t available"/);
   const credit = await load('features/loans/presentation/LoanCreditCardsView.tsx');
-  assert.match(credit, /<CreditCardFacts card=\{card\} \/>\s*<FeedbackNotice title="From your most recent imported statement" tone="info" compact/);
+  assert.match(credit, /<CreditCardFacts card=\{card\} \/>\s*<StateText>From your most recent imported statement/);
 });
 
 test('budget confirmation explains finalisation without repeating the warning as a status notice', async () => {

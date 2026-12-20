@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { usePreventRemove } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -183,7 +184,7 @@ export function CreditUtilizationPanel({ value, account, disabled, onEditTarget 
             </View>)}
         </> : null}
       </View>
-    </Panel> : <FeedbackNotice title="No utilisation history" message="Monthly values will appear after eligible statements are imported." />}
+    </Panel> : <EmptyState icon="chart" title="No utilisation history" message="Monthly values will appear after eligible statements are imported." />}
   </View>;
 }
 

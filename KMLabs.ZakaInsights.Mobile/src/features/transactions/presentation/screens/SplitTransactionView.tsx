@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../../shared/feedback/EmptyState';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useRef, useState } from 'react';
 import { InformationHelp } from 'kmlabs.components.reactnative';
@@ -9,6 +10,7 @@ import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
+import { ErrorState } from '../../../../shared/feedback/ErrorState';
 import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
 import { LoadingSkeleton } from '../../../../shared/feedback/LoadingSkeleton';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
@@ -141,8 +143,8 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
         <TransactionSummaryCard transaction={record} descriptionLabel="Original description" />
         {viewModel.isLoading ? <LoadingSkeleton label="Loading split lines" rows={2} /> : null}
         {viewModel.loadError || viewModel.loadFailure ? (
-          <FeedbackNotice title="Couldn’t load the split" message={viewModel.loadError ?? (viewModel.loadFailure ? loadFailureCopy(viewModel.loadFailure, false) : undefined)}
-            actionLabel="Try again" onAction={() => void viewModel.reload()} />
+          <ErrorState title="Couldn’t load the split" error={viewModel.loadFailure ?? viewModel.loadError}
+            detail={viewModel.loadError ?? undefined} busy={viewModel.isLoading} onRetry={() => void viewModel.reload()} />
         ) : null}
         {parent ? (
           <>
@@ -195,7 +197,7 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
             <Text style={[typography.body, { color: colors.muted }]}>
               The original bank record stays visible. Budgets, reports and insights use the split lines.
             </Text>
-            {viewModel.splitConflict ? <FeedbackNotice title="This transaction already has a split"
+            {viewModel.splitConflict ? <EmptyState icon="split" title="This transaction already has a split"
               message="Return to the ledger and reopen the transaction to see its saved split lines."
               actionLabel="Back to ledger" onAction={() => { refreshOrigin(originRouteKey); goBack(); }} /> : null}
             {!confirmRevert && viewModel.writeFailure ? (

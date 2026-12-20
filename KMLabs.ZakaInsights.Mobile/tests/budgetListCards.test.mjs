@@ -11,6 +11,8 @@ function loadCard(name, workspaceData) {
   }).outputText;
   const modules = {
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
+    react: { useState: (initial) => [initial, () => {}] },
+    '../../../../shared/interaction/SessionActivity': { useSessionInteraction: () => () => {} },
     'react-native': { Pressable: 'Pressable', View: 'View', Text: 'Text', StyleSheet: { create: (styles) => styles } },
     'kmlabs.components.reactnative': { InformationHelp: 'Help' },
     '../../../../shared/components/Panel': { Panel: 'Panel' },

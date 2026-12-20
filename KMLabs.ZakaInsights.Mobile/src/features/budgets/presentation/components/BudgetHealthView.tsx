@@ -1,8 +1,8 @@
+import { EmptyState } from '../../../../shared/feedback/EmptyState';
 import { useWorkspacePosition } from '../../../../application/navigation/useWorkspacePosition';
 import { StyleSheet, Text, View } from 'react-native';
 import { Panel } from '../../../../shared/components/Panel';
 import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
-import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import type { BudgetItem } from '../../models/BudgetItem';
@@ -23,8 +23,8 @@ export function BudgetHealthView({ items }: { items: BudgetItem[] }) {
   const rows = health.impact[side];
   const ink = (side === 'over' ? colors.feedback.error : colors.feedback.success).foreground;
 
-  if (!health.hasData) return <FeedbackNotice title="No budget health to show"
-    message="Add budget items or import spending for this period to see how it compares with your plan." tone="info" variant="panel" />;
+  if (!health.hasData) return <EmptyState icon="chart" title="No budget health to show"
+    message="Add budget items or import spending for this period to see how it compares with your plan." />;
 
   return <View style={styles.stack}>
     <BudgetHealthSummary health={health} />
@@ -47,8 +47,8 @@ export function BudgetHealthView({ items }: { items: BudgetItem[] }) {
           </Text>
         </View>
       </View>)}
-    </Panel> : <FeedbackNotice title={side === 'over' ? 'No items over budget' : 'No items under budget'}
-      message="No items fall into this group for the selected period." tone="info" variant="panel" />}
+    </Panel> : <EmptyState icon="chart" title={side === 'over' ? 'No items over budget' : 'No items under budget'}
+      message="No items fall into this group for the selected period." />}
   </View>;
 }
 

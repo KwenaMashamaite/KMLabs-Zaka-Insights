@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import ts from 'typescript';
 import {
   blankGroupingRule, changeGroupingRuleScope, groupingDescriptionOptions, groupingDraft, groupingRequest, validateGroupingRule,
 } from '../src/features/transactions/viewmodels/groupingCategoryDraft.ts';
@@ -64,4 +65,84 @@ test('the actual category editor uses one staged sheet, valid-only footer action
   assert.match(editor, /confirmDisabled=\{confirmDisabled\}/);
   assert.match(editor, /hint=\{parentHint\}/);
   assert.ok(fields.indexOf('{hint ? (') < fields.indexOf('<FieldFrame'));
+});
+
+async function loadCategoryComponent(name, overrides = {}) {
+  const input = await readFile(new URL('../src/features/transactions/presentation/components/' + name + '.tsx', import.meta.url), 'utf8');
+  const { outputText, diagnostics } = ts.transpileModule(input, { fileName: name + '.tsx', reportDiagnostics: true,
+    compilerOptions: { target: ts.ScriptTarget.ESNext, jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } });
+  assert.deepEqual(diagnostics, []);
+  const element = (type, props) => ({ type, props });
+  const actualDraft = await import('../src/features/transactions/viewmodels/groupingCategoryDraft.ts');
+  const mock = {
+    'react/jsx-runtime': { jsx: element, jsxs: element, Fragment: 'Fragment' },
+    'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', StyleSheet: { create: (styles) => styles } },
+    react: {
+      useState: (value) => [typeof value === 'function' ? value() : value, () => {}],
+      useCallback: (fn) => fn, useRef: (current) => ({ current }),
+    },
+    AppThemeProvider: { useAppTheme: () => ({ colors: {} }) },
+    layoutTokens: { spacing: {}, typography: {} },
+    groupingCategoryDraft: actualDraft,
+    CategoryIconPreferences: { useCategoryIconPreferences: () => ({ iconFor() {} }) },
+    SessionActivity: { useSessionInteraction: () => () => {} },
+    useLoadBoundary: { useLoadBoundary: () => ({}) },
+    GroupingCategoryRow: { groupingIcons: [] },
+    ...overrides,
+  };
+  const exports = {};
+  new Function('require', 'exports', outputText)((path) => mock[path] ?? mock[path.split('/').at(-1)]
+    ?? new Proxy({}, { get: (_target, component) => component }), exports);
+  return exports;
+}
+
+function categoryNodes(input) {
+  if (Array.isArray(input)) return input.flatMap(categoryNodes);
+  if (!input?.props) return [];
+  return [input, ...Object.values(input.props).flatMap(categoryNodes)];
+}
+
+test('Add subcategory displays its fixed parent and saves against that parent even if the draft differs', async () => {
+  const parent = { id: 1, name: 'Food', icon: 'groceries' };
+  const other = { id: 2, name: 'Car Ownership', icon: 'transport' };
+  const calls = [];
+  const { GroupingCategoryEditor } = await loadCategoryComponent('GroupingCategoryEditor', {
+    react: {
+      useState: (value) => [typeof value === 'function' ? {
+        ...value(), parentCategoryId: other.id, name: 'New subcategory', rules: [{ ...blankGroupingRule, provider: 'Discovery', category: 'Groceries' }],
+      } : value, () => {}],
+      useCallback: (fn) => fn, useRef: (current) => ({ current }),
+    },
+  });
+  const client = { createGroupingCategory: async (payload) => { calls.push(payload); return { id: 3, ...payload }; } };
+  const editor = (extra) => categoryNodes(GroupingCategoryEditor({
+    client, categories: [parent, other], onSaved() {}, onClose() {}, ...extra,
+  }));
+  const locked = editor({ parentId: parent.id });
+  const field = locked.find(({ props }) => props.label === 'Parent category');
+  assert.equal(field.props.value, parent.name);
+  assert.equal(field.props.icon, parent.icon);
+  assert.equal(field.props.onPress, undefined);
+  assert.equal(field.props.hint, undefined);
+  assert.ok(!locked.some(({ props }) => props.label === 'Parent category (optional)'));
+  const save = locked.find(({ props }) => props.confirmLabel === 'Save group');
+  assert.equal(save.props.confirmDisabled, false);
+  save.props.onConfirm();
+  assert.equal(calls[0]?.parentCategoryId, parent.id);
+
+  for (const props of [{}, { category: { id: 4, name: 'Existing' }, parentId: parent.id }]) {
+    const editable = editor(props).find(({ props }) => props.label === 'Parent category (optional)');
+    assert.equal(typeof editable?.props.onPress, 'function');
+  }
+});
+
+test('a display-only parent has neither a button nor a dropdown chevron', async () => {
+  const { GroupingPickerField } = await loadCategoryComponent('GroupingCategoryFields');
+  const render = (onPress) => categoryNodes(GroupingPickerField({ label: 'Parent category', value: 'Food', icon: 'groceries', onPress }));
+  const locked = render(undefined);
+  assert.ok(locked.some(({ props }) => props.children === 'Food'));
+  assert.ok(!locked.some(({ props }) => props.accessibilityRole === 'button' || props.name === 'chevron-down'));
+  const editable = render(() => {});
+  assert.ok(editable.some(({ props }) => props.accessibilityRole === 'button'));
+  assert.ok(editable.some(({ props }) => props.name === 'chevron-down'));
 });

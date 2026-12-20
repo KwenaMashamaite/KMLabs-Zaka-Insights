@@ -19,6 +19,7 @@ import { spacing, typography } from '../../../theme/layoutTokens';
 import { Budget } from '../models/Budget';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
 import { formatCurrency, formatLongMonth } from '../viewmodels/budgetFormatting';
+import { parseBudgetPeriodAmount } from '../viewmodels/budgetPeriodRules';
 import { useBudgetPeriodViewModel } from '../viewmodels/useBudgetPeriodViewModel';
 import { getBudgetKey } from '../viewmodels/useBudgetsOverviewViewModel';
 import { BudgetStackParamList } from './BudgetNavigation';
@@ -68,6 +69,9 @@ export function BudgetPeriodFormView({ budget, budgets, client, navigation }: Bu
     <View style={styles.stack}>
       <TextField label="Budget amount" accessibilityLabel="Budget amount in rand" placeholder="Enter an amount" keyboardType="decimal-pad"
         value={model.amount} onChangeText={model.setAmount} editable={!isSaving} error={model.amount ? model.validation.amount ?? undefined : undefined} />
+      {!budget && proposal.data && model.suggestedAmount === undefined ? (
+        <Text style={[typography.caption, { color: colors.muted }]}>No payslip amount is available for this period. Enter the amount you want to budget.</Text>
+      ) : null}
       <TextField label="Pay day" placeholder="Choose a day from 1 to 31" keyboardType="number-pad" value={model.payDay}
         onChangeText={model.setPayDay} editable={!isSaving} error={model.payDay ? model.validation.payDay ?? undefined : undefined} />
       {budget ? <>
@@ -98,9 +102,6 @@ export function BudgetPeriodFormView({ budget, budgets, client, navigation }: Bu
             empty={false} emptyTitle="" emptyMessage="" onRetry={refresh}>
             {proposal.data ? form : null}
           </LoadBoundary>
-          {proposal.failure && !proposal.data ? (
-            <FeedbackNotice title="Check the previous month’s payslip" message="This budget uses salary from the previous month. Upload that payslip if it’s missing, or choose another month." tone="info" compact />
-          ) : null}
           {model.validation.months && !proposal.data ? <FeedbackNotice title={model.validation.months} /> : null}
         </> : form}
       </View>
@@ -112,7 +113,7 @@ export function BudgetPeriodFormView({ budget, budgets, client, navigation }: Bu
       <ConfirmationSheet visible={confirm} title="Confirm budget period" subtitle={formatLongMonth(model.fromMonth)}
         busy={isSaving} confirmLabel="Confirm and create" onCancel={() => setConfirm(false)} onConfirm={() => { void save(); }}>
         <View style={styles.stack}>
-          <PeriodSummary amount={Number(model.amount)} payDay={Number(model.payDay)} />
+          <PeriodSummary amount={parseBudgetPeriodAmount(model.amount)} payDay={Number(model.payDay)} />
           <FeedbackNotice title="This period can’t be changed once saved" message="The unallocated transactions item is added when the period starts." tone="warning" />
           {model.error ? <FeedbackNotice title={model.error} /> : null}
         </View>

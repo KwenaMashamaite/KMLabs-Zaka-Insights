@@ -1,3 +1,5 @@
+import { ErrorState } from '../../../shared/feedback/ErrorState';
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { SheetActionFooter } from '../../../shared/components/SheetActionFooter';
 import { useFocusEffect, usePreventRemove } from '@react-navigation/native';
 import { useCallback, useMemo, useState } from 'react';
@@ -15,7 +17,6 @@ import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshCo
 import { spacing } from '../../../theme/layoutTokens';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
-import { UploadOutcome } from '../models/UploadOutcome';
 import { AuthSession } from '../../auth/models/AuthSession';
 import { maxUploadFiles } from '../models/uploadQueue';
 import { uploadTypeDetails } from '../models/uploadOptions';
@@ -44,7 +45,6 @@ export function UploadsView({ session }: UploadsViewProps) {
   const viewModel = useUploadsViewModel(client);
   const [providerSheetVisible, setProviderSheetVisible] = useState(false);
   const [resultsVisible, setResultsVisible] = useState(false);
-  const [resultDetail, setResultDetail] = useState<UploadOutcome | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [queueChange, setQueueChange] = useState<QueueChange | null>(null);
   const loadStorage = useCallback((signal: AbortSignal) => loadDocumentStorageFeatures(http, signal), [http]);
@@ -80,21 +80,11 @@ export function UploadsView({ session }: UploadsViewProps) {
   useFocusEffect(useCallback(() => {
     if (!resultsVisible) return;
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (resultDetail) setResultDetail(null);
-      else setResultsVisible(false);
+      setResultsVisible(false);
       return true;
     });
     return () => back.remove();
-  }, [resultDetail, resultsVisible]));
-
-  if (resultsVisible && resultDetail) {
-    const row = resultDetail;
-    const title = row.state === 'imported' ? 'File imported' : row.state === 'uncertain' ? 'Import not confirmed'
-      : row.state === 'not-started' ? 'File not sent' : 'File not imported';
-    return <Screen header={<ScreenHeader title={title} description={row.state === 'imported' ? 'Review what was imported from this file.' : row.state === 'uncertain' ? 'Review why the app could not confirm this import.' : 'See why this file was not imported.'} eyebrow="Uploads" subtitle={row.fileName} onBack={() => setResultDetail(null)} />}>
-      <FeedbackNotice title={title} message={row.message} tone={row.state === 'imported' ? 'success' : row.state === 'failed' ? 'error' : 'warning'} />
-    </Screen>;
-  }
+  }, [resultsVisible]));
 
   if (resultsVisible) {
     const back = () => setResultsVisible(false);
@@ -103,7 +93,7 @@ export function UploadsView({ session }: UploadsViewProps) {
       footer={count > 0 ? <SheetActionFooter>
         <ActionButton label="Review selected files" onPress={back} />
       </SheetActionFooter> : undefined}>
-      <UploadResults results={viewModel.fileResults} onOpen={setResultDetail} />
+      <UploadResults results={viewModel.fileResults} />
     </Screen>;
   }
 
@@ -121,11 +111,11 @@ export function UploadsView({ session }: UploadsViewProps) {
     >
       <View style={layout.stack}>
         {viewModel.passwordGate === 'checking' && !showWorkspace ? <LoadingSkeleton label="Checking document security" /> : null}
-        {viewModel.passwordGate === 'unavailable' ? <FeedbackNotice title="Couldn’t check document security"
-          message="Try again before importing documents." variant="panel" actionLabel="Try again"
-          onAction={() => { void viewModel.refreshPasswordStatus(); }} /> : null}
-        {viewModel.passwordGate === 'required' ? <FeedbackNotice title="Set a document password"
-          message="A separate password protects the documents you upload." variant="panel" tone="info"
+        {viewModel.passwordGate === 'unavailable' ? <ErrorState error={viewModel.passwordStatus.failure} title="Couldn’t check document security"
+          detail="Try again before importing documents." busy={viewModel.passwordStatus.activity !== 'idle'}
+          onRetry={() => { void viewModel.refreshPasswordStatus(); }} /> : null}
+        {viewModel.passwordGate === 'required' ? <EmptyState icon="lock" title="Set a document password"
+          message="A separate password protects the documents you upload."
           actionLabel="Set password" onAction={() => setShowPassword(true)} /> : null}
         {showWorkspace ? <>
           <UploadTabs active={viewModel.mode} onChange={(mode) => changeDestination({ kind: 'mode', mode })} disabled={busy} />

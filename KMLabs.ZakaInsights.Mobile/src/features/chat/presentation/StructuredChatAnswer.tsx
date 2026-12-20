@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { useState } from 'react';
 import { sourceCitationUrl } from '../viewmodels/sourceCitation';
 import { Linking, Text, View } from 'react-native';
@@ -75,6 +76,6 @@ export function StructuredChatAnswer({ assistantName, answer, onOpen, onOpenReco
       }} />) : null}
     {recordError ? <FeedbackNotice title="This exact record could not be opened" tone="warning" /> : null}
     {related ? <ActionButton label={relatedLabels[related.page]} variant="secondary" onPress={() => onOpen(related)} /> :
-      answer.relatedPage ? <FeedbackNotice title="Related records aren’t available" tone="info" /> : null}
+      answer.relatedPage ? <EmptyState icon="search" compact title="Related records aren’t available" /> : null}
   </View>;
 }

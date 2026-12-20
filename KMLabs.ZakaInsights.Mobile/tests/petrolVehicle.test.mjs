@@ -83,6 +83,6 @@ test('narrow or large-text layouts stack without losing any readings', () => {
 
 test('a missing vehicle still shows statement usage independently', () => {
   const tree = render({ usage: { litresFuelled: 0 } }, 'dark', 380);
-  assert.equal(find(tree, 'FeedbackNotice')[0].title, 'Vehicle details unavailable');
+  assert.equal(find(tree, 'EmptyState')[0].title, 'Vehicle details unavailable');
   assert.deepEqual(find(tree, 'Text').map(({ children }) => children), ['Statement usage', 'Fuel added', '0 L', 'Distance covered', 'Unavailable']);
 });
