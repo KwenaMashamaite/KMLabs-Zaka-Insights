@@ -12,6 +12,7 @@ import { spacing, typography } from '../../../../theme/layoutTokens';
 import type { TransactionRecord } from '../../models/TransactionApiTypes';
 import { formatMoney } from '../../viewmodels/transactionFormatting';
 import { replaceSplitLine, splitAmountCents, splitBalance, splitDraftChanged, splitLineRequest, type SplitDraftLine } from '../../viewmodels/transactionSplitDraft';
+import type { FilterCategoryChoices } from '../../viewmodels/transactionFilterCategories';
 import { ProviderCategorySelector } from './ProviderCategorySelector';
 import { SplitAllocationStatus } from './SplitAllocationStatus';
 import { TransactionSummaryCard } from './TransactionSummaryCard';
@@ -22,7 +23,7 @@ interface SplitLineEditorProps {
   parent: TransactionRecord;
   parentAmount: number;
   mode: 'add' | 'edit' | 'direct';
-  options: string[];
+  choices: FilterCategoryChoices;
   busy: boolean;
   failure: LoadFailure | null;
   lineFits: (line: SplitDraftLine) => boolean;
@@ -32,7 +33,7 @@ interface SplitLineEditorProps {
 }
 
 export function SplitLineEditor({
-  line, lines, parent, parentAmount, options, mode, busy, failure, lineFits, onBack, onConfirm, onOpenFullSplit,
+  line, lines, parent, parentAmount, choices, mode, busy, failure, lineFits, onBack, onConfirm, onOpenFullSplit,
 }: SplitLineEditorProps) {
   const { colors } = useAppTheme();
   const [draft, setDraft] = useState(line);
@@ -72,7 +73,7 @@ export function SplitLineEditor({
         <TextField label="Amount" placeholder={formatMoney(0)} value={draft.amount} keyboardType="decimal-pad"
           error={draft.amount.trim() && (amount === null || amount <= 0) ? 'Enter a positive amount.' : undefined}
           disabled={busy} onChangeText={(text) => setDraft((value) => ({ ...value, amount: text }))} />
-        <ProviderCategorySelector label="Category" provider={parent.provider} options={options}
+        <ProviderCategorySelector label="Category" provider={parent.provider} choices={choices}
           category={draft.category || undefined} valueWhenEmpty="Select a category" disabled={busy}
           onChange={(category) => setDraft((value) => ({ ...value, category }))} />
         {direct && valid && !fits ? <FeedbackNotice tone="warning" title="The split would no longer balance"

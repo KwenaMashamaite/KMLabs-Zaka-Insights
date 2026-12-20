@@ -3,7 +3,7 @@ import type { ITransactionsApiClient } from '../services/ITransactionsApiClient'
 
 const categoryKey = (value: string) => value.trim().toLowerCase();
 
-export function providerCategoryOptions(provider: string, ruleOptions: readonly TransactionCategoryRuleOptions[]): string[] {
+export function providerCategoryOptions(provider: string, ruleOptions: readonly TransactionCategoryRuleOptions[], includeUncategorised = false): string[] {
   const options = new Map<string, string>();
   for (const rule of ruleOptions) {
     if (categoryKey(rule.provider) !== categoryKey(provider)) {
@@ -12,7 +12,7 @@ export function providerCategoryOptions(provider: string, ruleOptions: readonly 
 
     for (const category of rule.transactionTypes) {
       const key = categoryKey(category);
-      if (key && key !== 'no category' && !options.has(key)) {
+      if (key && (includeUncategorised || key !== 'no category') && !options.has(key)) {
         options.set(key, category.trim());
       }
     }

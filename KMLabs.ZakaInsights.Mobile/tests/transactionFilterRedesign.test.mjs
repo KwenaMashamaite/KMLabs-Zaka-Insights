@@ -6,7 +6,10 @@ import { createTransactionFilter } from '../src/features/transactions/viewmodels
 import * as formatting from '../src/features/transactions/viewmodels/transactionFormatting.ts';
 import * as draft from '../src/features/transactions/viewmodels/transactionFilterDraft.ts';
 import * as period from '../src/features/transactions/viewmodels/transactionPeriodPicker.ts';
-import { partitionFilterCategories } from '../src/features/transactions/viewmodels/transactionFilterCategories.ts';
+import * as grouping from '../src/features/transactions/viewmodels/groupingCategoryDraft.ts';
+import * as operations from '../src/features/transactions/viewmodels/transactionCategoryOperations.ts';
+import * as categoryChoices from '../src/features/transactions/viewmodels/transactionFilterCategories.ts';
+const { partitionFilterCategories } = categoryChoices;
 
 const jsx = (type, props) => ({ type, props });
 function find(node, type) {
@@ -24,7 +27,7 @@ function harness(file, component, initial, supplied = {}) {
       return [s[i], (next) => { s[i] = typeof next === 'function' ? next(s[i]) : next; }];
     },
     useRef: (value) => { const i = hook++; if (!(i in refs)) refs[i] = { current: value }; return refs[i]; },
-    useEffect() {},
+    useEffect() {}, useCallback: (fn) => fn,
   };
   const modules = {
     react, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
@@ -35,7 +38,7 @@ function harness(file, component, initial, supplied = {}) {
     layoutTokens: { radius: {}, spacing: {}, typography: {} },
     SessionActivity: { useSessionInteraction: () => () => {} },
     CategoryIconPreferences: { useCategoryIconPreferences: () => ({ iconFor: (name) => name === 'Food' ? 'groceries' : undefined }) },
-    transactionFilterDraft: draft, transactionFormatting: formatting, transactionPeriodPicker: period,
+    transactionFilterDraft: draft, transactionFormatting: formatting, transactionPeriodPicker: period, transactionFilterCategories: categoryChoices,
     bankProviderPresentation: { bankProviderPresentation: (provider) => ({ label: provider }) },
     useLoadRefreshControl: { useLoadRefreshControl: () => undefined },
     TransactionCategoryBadge: { TransactionCategoryArtwork: 'TransactionCategoryArtwork' },
@@ -155,23 +158,78 @@ test('period helpers handle leap years, Monday-first placement and reversed rang
   assert.deepEqual(period.chooseRangeDate(changed, '2026-12-03'), { fromDate: '2026-12-03', toDate: '2026-12-10', field: 'start' });
 });
 
-test('bank and custom tabs only offer scoped choices, keep actual icon and commit selection on Apply', () => {
-  const data = partitionFilterCategories(['Food', 'Car Wash', 'Transport'], [{ name: 'car wash', icon: 'custom-car-wash' }, { name: 'Unused' }]);
+test('bank options respect scope, while every custom definition appears with real artwork and guidance', () => {
+  const data = partitionFilterCategories(['Food', 'Car Wash', 'Transport'], [{ name: 'Car Wash', icon: 'custom-car-wash' }, { name: 'Unused' }]);
   assert.deepEqual(data.bank.map(({ name }) => name), ['Food', 'Transport']);
-  assert.deepEqual(data.custom, [{ name: 'Car Wash', icon: 'custom-car-wash' }]);
+  assert.deepEqual(data.custom.map(({ name }) => name), ['Car Wash', 'Unused']);
+  assert.equal(data.custom[0].icon, 'custom-car-wash');
   const events = [];
-  const render = harness('components/TransactionFilterCategorySheet.tsx', 'TransactionFilterCategorySheet',
-    { selected: '', state: { data, activity: 'idle' }, onSelect: (name) => events.push(name), onClose() {} },
-    { GroupingCategoryFields: { GroupingHint: 'GroupingHint' } });
+  const wrapper = harness('components/TransactionFilterCategorySheet.tsx', 'TransactionFilterCategorySheet',
+    { selected: '', state: { data, activity: 'idle' }, onSelect: (name) => events.push(name), onClose() {} });
+  const content = find(wrapper(), 'TransactionCategoryPickerContent')[0];
+  assert.match(content.bankGuidance, /selected accounts during this period/);
+  assert.equal(content.allowAny, true);
+  const render = harness('components/TransactionCategoryPickerContent.tsx', 'TransactionCategoryPickerContent',
+    content, { GroupingCategoryFields: { GroupingHint: 'GroupingHint' } });
   let tree = render();
   assert.equal(label(tree, 'FilterChoiceRow', 'Food').leading.props.icon, 'groceries');
+  assert.match(find(tree, 'GroupingHint')[0].children, /selected accounts during this period/);
   find(tree, 'UnderlineTabs')[0].onChange('custom');
   tree = render();
+  assert.match(find(tree, 'GroupingHint')[0].children, /all banks/);
   assert.equal(label(tree, 'FilterChoiceRow', 'Car Wash').leading.props.icon, 'custom-car-wash');
-  label(tree, 'FilterChoiceRow', 'Car Wash').onPress();
+  assert.ok(label(tree, 'FilterChoiceRow', 'Unused'));
+  label(tree, 'FilterChoiceRow', 'Unused').onPress();
   assert.equal(events.length, 0);
-  label(render(), 'ActionButton', 'Apply').onPress();
-  assert.deepEqual(events, ['Car Wash']);
+  label(wrapper(), 'ActionButton', 'Apply').onPress();
+  assert.deepEqual(events, ['Unused']);
+});
+
+test('grouping rule category picker uses the same content, provider scope, all custom definitions and explicit grouped labels', () => {
+  const providerOptions = [
+    { provider: 'Capitec', transactionTypes: ['Rent', 'Airtime'] },
+    { provider: 'Discovery', transactionTypes: ['Groceries', 'Airtime'] },
+  ];
+  const custom = [{ name: 'Airtime', icon: 'custom-airtime' }, { name: 'Unused', icon: 'custom-tea' }];
+  const render = harness('components/GroupingCategoryEditor.tsx', 'GroupingCategoryEditor',
+    { client: {}, categories: [], onClose() {}, onSaved() {} }, {
+      groupingCategoryDraft: grouping, transactionCategoryOperations: operations,
+      budgetIconCatalog: { findBudgetIcon: () => undefined }, GroupingCategoryRow: { groupingIcons: [] },
+      GroupingCategoryFields: { GroupingHint: 'GroupingHint', GroupingPickerField: 'GroupingPickerField', GroupingChoiceRow: 'GroupingChoiceRow', GroupingRuleCard: 'GroupingRuleCard' },
+      ConfirmationActions: { SheetConfirmationAction: 'SheetConfirmationAction' },
+      useLoadBoundary: { useLoadBoundary: () => ({ data: { providerOptions, custom }, activity: 'idle' }) },
+    });
+  let tree = render();
+  assert.ok(find(tree, 'Text').some(({ children }) => children === 'Include grouped categories'));
+  assert.ok(find(tree, 'Text').some(({ children }) => children === 'Exclude grouped categories'));
+  label(tree, 'ActionButton', 'Add rule').onPress();
+  tree = render();
+  label(tree, 'GroupingPickerField', 'Statement provider').onPress();
+  tree = render();
+  find(tree, 'GroupingChoiceRow').find(({ option }) => option.value === 'Discovery').onPress();
+  find(render(), 'SheetConfirmationAction')[0].onConfirm();
+  tree = render();
+  label(tree, 'GroupingPickerField', 'Transaction category (optional)').onPress();
+  tree = render();
+  const [picker] = find(tree, 'TransactionCategoryPickerContent');
+  assert.equal(find(tree, 'BottomSheet').length, 1);
+  assert.match(picker.bankGuidance, /Discovery/);
+  assert.deepEqual(picker.choices.bank.map(({ name }) => name), ['Groceries']);
+  assert.deepEqual(picker.choices.custom.map(({ name }) => name), ['Airtime', 'Unused']);
+  assert.equal(picker.allowAny, true);
+  picker.onSelect('Unused');
+  find(render(), 'SheetConfirmationAction')[0].onConfirm();
+  tree = render();
+  assert.equal(label(tree, 'GroupingPickerField', 'Transaction category (optional)').value, 'Unused');
+  assert.equal(find(tree, 'SheetConfirmationAction')[0].confirmDisabled, false);
+});
+
+test('uncategorised bank records stay filterable, but cannot be assigned as a new category', () => {
+  const bankOptions = [{ provider: 'Capitec', transactionTypes: ['Groceries', 'No category'] },
+    { provider: 'Discovery', transactionTypes: ['Transport'] }];
+  const eligible = operations.providerCategoryOptions('Capitec', bankOptions, true);
+  assert.deepEqual(partitionFilterCategories(eligible, []).bank.map(({ name }) => name), ['Groceries', 'No category']);
+  assert.deepEqual(operations.providerCategoryOptions('Capitec', bankOptions), ['Groceries']);
 });
 
 test('preview is debounced, uses the ledger query and search, hides stale counts and loads category choices on demand', async () => {

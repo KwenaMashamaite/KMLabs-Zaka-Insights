@@ -26,8 +26,10 @@ export function useTransactionFiltersViewModel(client: ITransactionsApiClient, i
   const categoryScope = JSON.stringify(categoryScopeReady ? transactionCategoryQueries(accounts, categoryScopeDraft) : []);
   const loadCategories = useCallback(async (signal: AbortSignal) => {
     const queries = JSON.parse(categoryScope) as ProviderTransactionQuery[];
-    if (!queries.length) return { bank: [], custom: [] };
-    const [result, custom] = await Promise.all([client.queryTransactions(queries, signal), client.getCustomCategories(signal)]);
+    const [result, custom] = await Promise.all([
+      queries.length ? client.queryTransactions(queries, signal) : Promise.resolve({ transactions: [], summaries: [] }),
+      client.getCustomCategories(signal),
+    ]);
     return partitionFilterCategories(transactionCategoryOptions(result.transactions, result.summaries), custom);
   }, [categoryScope, client]);
   const categoryChoicesEnabled = categoryScopeReady && (!preview || categoryPickerOpen || Boolean(filter.category.trim()));
