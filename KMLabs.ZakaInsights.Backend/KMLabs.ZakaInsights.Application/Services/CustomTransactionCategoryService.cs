@@ -92,6 +92,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             ArgumentNullException.ThrowIfNull(request);
             var cleanName = Clean(request.Name)
                 ?? throw new InvalidOperationException("Category name is required.");
+            var icon = Utilities.TransactionCategoryIcon.Validate(request.Icon);
             await EnsureUniqueNameAsync(cleanName, null, ct);
 
             var now = DateTime.UtcNow;
@@ -99,6 +100,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 UserId = _currentUser.UserId,
                 Name = cleanName,
+                Icon = icon,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
             };
@@ -117,10 +119,13 @@ namespace KMLabs.ZakaInsights.Application.Services
             ArgumentNullException.ThrowIfNull(request);
             var cleanName = Clean(request.Name)
                 ?? throw new InvalidOperationException("Category name is required.");
+            var icon = Utilities.TransactionCategoryIcon.Validate(request.Icon);
             var category = await GetOwnedCategoryAsync(id, tracking: true, ct);
             await EnsureUniqueNameAsync(cleanName, id, ct);
 
-            if (!string.Equals(category.Name, cleanName, StringComparison.Ordinal))
+            var nameChanged = !string.Equals(category.Name, cleanName, StringComparison.Ordinal);
+            var iconChanged = icon != null && !string.Equals(category.Icon, icon, StringComparison.Ordinal);
+            if (nameChanged)
             {
                 var rules = await _db.TransactionCategoryRules
                     .Where(rule =>
@@ -133,6 +138,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                 }
 
                 category.Name = cleanName;
+            }
+
+            if (nameChanged || iconChanged)
+            {
+                if (iconChanged) category.Icon = icon;
                 category.UpdatedAtUtc = DateTime.UtcNow;
                 await _db.SaveChangesAsync(ct);
             }

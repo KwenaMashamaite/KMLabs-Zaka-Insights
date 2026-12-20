@@ -8,6 +8,7 @@ import { MoreNavigator } from '../../features/more/presentation/MoreNavigator';
 import { useMoreMenuViewModel } from '../../features/more/viewmodels/useMoreMenuViewModel';
 import { ChatHistoryChangesProvider } from '../../features/chat/presentation/ChatHistoryChangesProvider';
 import { ChatNavigator } from '../../features/chat/presentation/ChatNavigator';
+import { CategoryIconPreferencesProvider } from '../../features/transactions/presentation/CategoryIconPreferences';
 import { TransactionsNavigator } from '../../features/transactions/presentation/TransactionsNavigator';
 import { MainTabBar } from './MainTabBar';
 import { MainTabParamList } from './navigationTypes';
@@ -25,7 +26,9 @@ export function MainTabNavigator({ onSignOut, session, onProfileSaved, onAccount
   return (
     <SignOutConfirmationProvider onSignOut={onSignOut}>
       <ChatHistoryChangesProvider key={session.profile.id}>
-        <MainTabs session={session} onProfileSaved={onProfileSaved} onAccountDeleted={onAccountDeleted} />
+        <CategoryIconPreferencesProvider key={session.profile.id} session={session}>
+          <MainTabs session={session} onProfileSaved={onProfileSaved} onAccountDeleted={onAccountDeleted} />
+        </CategoryIconPreferencesProvider>
       </ChatHistoryChangesProvider>
     </SignOutConfirmationProvider>
   );

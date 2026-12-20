@@ -11,8 +11,8 @@ test('every primary panel group has artwork, including all three Budget Reports 
     'Document type': 'budgets payslips statements', 'Loans views': 'overview cards car',
     'Category view': 'bars pie transactions', 'Budget report view': 'snapshot analysis history',
     'Savings workspace': 'overview contributions goals breakdown',
-    'Salary workspace': 'payslips history benefits', 'Transaction views': 'ledger transactions categories overrides transfers',
-    'Category detail views': 'breakdown transactions', 'Transaction label source': 'custom supplied',
+    'Salary workspace': 'payslips history benefits', 'Transaction views': 'ledger transactions categories transfers',
+    'Category detail views': 'breakdown transactions',
     'Grouping category views': 'setup transactions breakdown', 'Transfer rules': 'system personal',
     'Upload type': 'statements transactions payslips benefits',
   };

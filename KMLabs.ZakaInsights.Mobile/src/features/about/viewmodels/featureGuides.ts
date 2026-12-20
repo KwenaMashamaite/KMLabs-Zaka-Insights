@@ -33,8 +33,8 @@ export const featureGuides = {
   ] },
   transactions: { title: 'Transactions', intro: 'Find, understand and organise individual transactions.', location: 'Bottom tab → Transactions', sections: [
     ['Find and compare transactions', 'Search descriptions, then narrow the ledger by period, account or other filters. Open a row for its amounts, date and account. Use Summary for totals, graphs and the underlying chart values.', 'search'],
-    ['Names, descriptions and categories', 'Change how an eligible transaction is labelled or categorised. Category breakdowns take you back to the matching records. Manage labels and saved rules to organise activity consistently.', 'tag'],
-    ['Splits, overrides and transfers', 'Split an eligible transaction across categories or manage an existing split. Use future category overrides or personal transfer rules for repeated patterns. Matching shows transfers between accounts without rewriting the imported banking records.', 'transfer'],
+    ['Names, descriptions and categories', 'Change how an eligible transaction is labelled or categorised. Category breakdowns take you back to the matching records. Under Categories, browse bank categories and create custom categories to use across all your banks. Choose an optional icon for a bank category without changing the imported record. Use Category groups to organise related transactions with matching rules.', 'tag'],
+    ['Splits, overrides and transfers', 'Split an eligible transaction across categories or manage an existing split. Manage Import rules under Categories to replace matching categories on future imports. Use personal transfer rules for repeated transfers. Matching shows transfers between accounts without rewriting the imported banking records.', 'transfer'],
   ] },
   accounts: { title: 'Accounts', intro: 'Explore imported accounts, balances and their statements.', location: 'More → Accounts', sections: [
     ['Account portfolio', 'Filter by bank or account type. Open an account to see its masked number, reported balances, statement date and other details. You can give an account a name that makes sense to you.', 'bank'],

@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BottomSheet as SharedBottomSheet } from 'kmlabs.components.reactnative';
 import { useAppTheme } from '../../theme/AppThemeProvider';
@@ -25,11 +25,22 @@ export function BottomSheet({
 }: BottomSheetProps) {
   const { colors } = useAppTheme();
   const recordInteraction = useSessionInteraction();
+  const [frameKey, setFrameKey] = useState(0);
   const purposeColors = purposeTone ? colors.feedback[purposeTone] : undefined;
 
+  if (!visible) return null;
+
+  function closeFrame() {
+    if (!dismissible) return;
+    // A close can return to an earlier stage without unmounting the owning editor.
+    // Give that stage a fresh native frame so its dismissal remains available.
+    setFrameKey((key) => key + 1);
+    onClose();
+  }
+
   return (
-    <SharedBottomSheet visible={visible} closeDisabled={!dismissible} title={title} subtitle={subtitle}
-      eyebrow={eyebrow} footer={footer ? <View style={styles.footerContent}>{footer}</View> : undefined} onClose={onClose} onInteraction={recordInteraction}
+    <SharedBottomSheet key={frameKey} visible closeDisabled={!dismissible} title={title} subtitle={subtitle}
+      eyebrow={eyebrow} footer={footer ? <View style={styles.footerContent}>{footer}</View> : undefined} onClose={closeFrame} onInteraction={recordInteraction}
       leading={purposeColors && purposeTone ? (
         <View style={[styles.purposeIcon, { backgroundColor: purposeColors.surface, borderColor: purposeColors.border }]}>
           <ControlIcon name={feedbackPresentation[purposeTone].icon} color={purposeColors.foreground} />

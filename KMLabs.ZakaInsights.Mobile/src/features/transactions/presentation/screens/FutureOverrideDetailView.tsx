@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { SheetConfirmationAction } from '../../../../shared/components/ConfirmationActions';
-import { Panel } from '../../../../shared/components/Panel';
+import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
@@ -14,15 +14,17 @@ import { spacing, typography } from '../../../../theme/layoutTokens';
 import type { TransactionOverrideRule } from '../../models/TransactionApiTypes';
 import type { TransactionStackParamList } from '../../models/TransactionNavigation';
 import type { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
-import { cancelFutureOverride, futureOverrideDate } from '../../viewmodels/futureOverrideRules';
+import { cancelFutureOverride } from '../../viewmodels/futureOverrideRules';
+import { ImportRuleChange, ImportRuleIdentityCard } from '../components/ImportRuleCards';
 
 interface FutureOverrideDetailProps {
   client: ITransactionsApiClient;
   navigation: NativeStackNavigationProp<TransactionStackParamList, 'FutureOverrideDetail'>;
   rule: TransactionOverrideRule;
+  month?: string;
 }
 
-export function FutureOverrideDetailView({ client, navigation, rule }: FutureOverrideDetailProps) {
+export function FutureOverrideDetailView({ client, navigation, rule, month }: FutureOverrideDetailProps) {
   const { colors } = useAppTheme();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -51,7 +53,7 @@ export function FutureOverrideDetailView({ client, navigation, rule }: FutureOve
       if (!controller.signal.aborted) {
         request.current = null;
         setConfirming(false);
-        navigation.popTo('FutureOverrides', { cancelledRule: { provider: rule.provider, id: rule.id } });
+        navigation.popTo('FutureOverrides', { month, cancelledRule: { provider: rule.provider, id: rule.id } });
       }
     } catch (failure) {
       if (!controller.signal.aborted) setError(classifyLoadFailure(failure));
@@ -62,31 +64,29 @@ export function FutureOverrideDetailView({ client, navigation, rule }: FutureOve
   }
 
   const goBack = () => { if (!request.current) navigation.goBack(); };
-  const fields = [['Matching description', rule.description], ['Original category', rule.category], ['Replacement category', rule.overrideCategory]];
-
   return (
-    <Screen header={<ScreenHeader eyebrow="Transactions" title="Future override" description="Review how this rule categorises matching future imports."
-      subtitle={rule.provider + ' · ' + futureOverrideDate(rule.createdAtUtc)} onBack={goBack} />}
-      footer={<ActionButton label="Cancel rule" variant="danger" busy={busy} disabled={busy}
+    <Screen backdrop="home" edges={['top', 'left', 'right']}
+      header={<ScreenHeader title="Import rule" description="See which category applies to future imports." onBack={goBack} />}
+      footer={<ActionButton label="Stop rule" variant="danger" busy={busy} disabled={busy}
         onPress={() => setConfirming(true)} />}>
       <View style={styles.stack}>
-        <Panel>
-          {fields.map(([label, value], index) => (
-            <View key={label} style={[styles.field, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.softBorder }]}>
-              <Text style={[typography.caption, { color: colors.muted }]}>{label}</Text>
-              <Text style={[styles.value, { color: colors.text }]}>{value}</Text>
-            </View>
-          ))}
-        </Panel>
-        <FeedbackNotice title="Active on future imports" message="Existing changes are not reverted here." tone="info" />
+        <ImportRuleIdentityCard rule={rule} />
+        <ImportRuleChange rule={rule} illustrated />
+        <View style={styles.hint}>
+          <ControlIcon name="info" color={colors.informationText} size={18} />
+          <Text style={[typography.body, styles.copy, { color: colors.informationText }]}>Stopping this rule only affects future imports. Past transactions keep their current categories.</Text>
+        </View>
       </View>
       {confirming ? (
-        <BottomSheet visible title="Cancel this future rule?"
-          subtitle={rule.description + ' · ' + rule.provider + '\nNew imports will no longer use this rule. Existing changes aren’t reverted.'}
+        <BottomSheet visible title="Stop this rule?"
+          subtitle="This rule will no longer change future imports. Transactions you’ve already imported will keep their categories."
           dismissible={!busy} onClose={keepRule}
-          footer={<SheetConfirmationAction busy={busy} danger confirmLabel="Cancel rule"
+          footer={<SheetConfirmationAction busy={busy} danger confirmLabel="Stop rule"
             onConfirm={() => void confirm()} />}>
-          {error ? <FeedbackNotice title="Couldn’t cancel the future rule" message={loadFailureCopy(error, false)} /> : null}
+          <View style={styles.stack}>
+            <ImportRuleIdentityCard rule={rule} confirmation />
+            {error ? <FeedbackNotice title="Couldn’t stop the import rule" message={loadFailureCopy(error, false)} /> : null}
+          </View>
         </BottomSheet>
       ) : null}
     </Screen>
@@ -95,6 +95,6 @@ export function FutureOverrideDetailView({ client, navigation, rule }: FutureOve
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
-  field: { gap: spacing.xs, paddingVertical: spacing.sm },
-  value: { ...typography.body, fontWeight: '600' },
+  hint: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
+  copy: { flex: 1, minWidth: 0 },
 });

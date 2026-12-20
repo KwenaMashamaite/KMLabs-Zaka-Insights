@@ -7,10 +7,10 @@ import { spacing } from '../../../../theme/layoutTokens';
 import type { FutureOverrideSort } from '../../viewmodels/futureOverrideRules';
 
 const fields = [
-  { value: 'date', label: 'Date', description: 'Date the rule was created' },
-  { value: 'bank', label: 'Bank', description: 'Provider name' },
-  { value: 'description', label: 'Description', description: 'Imported description' },
-  { value: 'category', label: 'Category', description: 'Original category, then replacement' },
+  { value: 'date', label: 'Date created', description: undefined },
+  { value: 'bank', label: 'Bank', description: undefined },
+  { value: 'description', label: 'Description', description: undefined },
+  { value: 'category', label: 'Category', description: 'Original category, then new category' },
 ] as const;
 
 interface FutureOverrideSortSheetProps {
@@ -22,7 +22,7 @@ interface FutureOverrideSortSheetProps {
 export function FutureOverrideSortSheet({ sort, onClose, onApply }: FutureOverrideSortSheetProps) {
   const [pending, setPending] = useState(sort);
   return (
-    <ConfirmationSheet visible title="Sort future overrides" confirmLabel="Apply sort" onCancel={onClose} onConfirm={() => onApply(pending)}>
+    <ConfirmationSheet visible title="Sort rules" confirmLabel="Apply sort" onCancel={onClose} onConfirm={() => onApply(pending)}>
       <View style={styles.stack}>
         {fields.map((field) => (
           <SelectablePanel key={field.value} label={field.label} description={field.description} selected={pending.field === field.value}

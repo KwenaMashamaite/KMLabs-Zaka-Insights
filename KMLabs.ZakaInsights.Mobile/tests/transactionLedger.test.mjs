@@ -178,7 +178,7 @@ test('refresh retains the selected default period when newer statements arrive',
   assert.equal(controller.getSnapshot().data.filter.month, '2026-11');
   assert.equal(queries[1][0].filter.fromDate, '2026-11-01T00:00:00.000Z');
   assert.equal(ledgerSummary(controller.getSnapshot().data.summaries, 'out').total, 0);
-  assert.equal(ledgerSortLabel({ sortBy: 1, direction: 2 }), 'Date ↓');
+  assert.equal(ledgerSortLabel({ sortBy: 1, direction: 2 }), 'Newest first');
   assert.equal(ledgerSortLabel({ sortBy: 8, direction: 1 }), 'Amount ↑');
 });
 test('direction colors distinguish both flows from descriptions and keep unknown amounts neutral in both themes', () => {

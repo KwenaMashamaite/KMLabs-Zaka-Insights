@@ -11,12 +11,11 @@ const artwork: Readonly<Record<string, Readonly<Record<string, AppArtworkName>>>
   'Budget report view': { snapshot: 'reports', analysis: 'chart', history: 'history' },
   'Savings workspace': { overview: 'savings', contributions: 'receipt', goals: 'budgets', breakdown: 'chart' },
   'Salary workspace': { payslips: 'receipt', history: 'history', benefits: 'salary' },
-  'Transaction views': { ledger: 'transactions', transactions: 'transactions', categories: 'category', overrides: 'edit', transfers: 'split' },
+  'Transaction views': { ledger: 'transactions', transactions: 'transactions', categories: 'category', transfers: 'split' },
   'Category detail views': { breakdown: 'chart', transactions: 'transactions' },
-  'Transaction label source': { custom: 'edit', supplied: 'category' },
   'Grouping category views': { setup: 'settings', transactions: 'transactions', breakdown: 'chart' },
   'Transfer rules': { system: 'settings', personal: 'profile' },
-  'Upload type': { statements: 'documents', transactions: 'transactions', payslips: 'receipt', benefits: 'salary' },
+  'Upload type': { statements: 'uploads', transactions: 'transactions', payslips: 'receipt', benefits: 'fuel' },
 };
 
 export function primaryPanelArtwork(group: string, optionValue: string): AppArtworkName | undefined {

@@ -24,6 +24,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Configurations
                 .IsRequired()
                 .HasMaxLength(150);
 
+            builder.Property(category => category.Icon).HasMaxLength(64);
+
             builder.Property(category => category.CreatedAtUtc)
                 .IsRequired();
 

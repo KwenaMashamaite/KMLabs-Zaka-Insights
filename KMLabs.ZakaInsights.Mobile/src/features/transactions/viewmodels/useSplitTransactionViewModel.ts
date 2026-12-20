@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { classifyLoadFailure, LoadFailure } from '../../../shared/feedback/LoadController';
 import { TransactionRecord } from '../models/TransactionApiTypes';
 import { ITransactionsApiClient } from '../services/ITransactionsApiClient';
+import { partitionFilterCategories, type FilterCategoryChoices } from './transactionFilterCategories';
 import { providerCategoryOptions } from './transactionCategoryOperations';
 import type { TransactionSplit } from '../models/TransactionSplit';
 import { loadSplitEditorData, TransactionSplitLoadError } from './transactionSplitLoading';
@@ -11,7 +12,7 @@ import { useTransactionRequestState } from './useTransactionRequestState';
 
 interface LoadedSplit {
   parent: TransactionRecord;
-  categoryOptions: string[];
+  categoryChoices: FilterCategoryChoices;
   existing: SplitDraftLine[];
   baseline: SplitDraftLine[];
 }
@@ -39,7 +40,7 @@ export function useSplitTransactionViewModel(client: ITransactionsApiClient, tra
     setLoadFailure(null);
     await load.run(async (signal) => {
       try {
-        const [split, ruleOptions] = await loadSplitEditorData(client, transaction, signal, initial, snapshot);
+        const [[split, ruleOptions], custom] = await Promise.all([loadSplitEditorData(client, transaction, signal, initial, snapshot), client.getCustomCategories(signal)]);
         if (signal.aborted) {
           return;
         }
@@ -56,12 +57,12 @@ export function useSplitTransactionViewModel(client: ITransactionsApiClient, tra
           setLoadError('This transaction is too small to split into two positive amounts.');
           return;
         }
-        const categoryOptions = [...new Set([
+        const categoryChoices = partitionFilterCategories([
           ...providerCategoryOptions(selectedParent.provider, ruleOptions),
           selectedParent.category,
           ...existing.map((line) => line.category),
-        ].filter((value) => typeof value === 'string' && value.trim() && value.trim().toLowerCase() !== 'no category'))].sort((a, b) => a.localeCompare(b));
-        setLoaded({ parent: selectedParent, categoryOptions, existing, baseline });
+        ].filter((name) => typeof name === 'string' && name.trim().toLowerCase() !== 'no category'), custom);
+        setLoaded({ parent: selectedParent, categoryChoices, existing, baseline });
         setChildren(baseline);
         nextDraftKey.current = 3;
       } catch (error) {
@@ -130,7 +131,7 @@ export function useSplitTransactionViewModel(client: ITransactionsApiClient, tra
   }
 
   return {
-    parent, parentAmount, balance, children, categoryOptions: loaded?.categoryOptions ?? [],
+    parent, parentAmount, balance, children, categoryChoices: loaded?.categoryChoices ?? { bank: [], custom: [] },
     isLoading: (load.isLoading && !isRefreshing) || (!loaded && !loadFailure && !loadError && !isRefreshing),
     isRefreshing, refresh, draftChanged,
     isSaving: write.isLoading, canSave,

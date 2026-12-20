@@ -69,10 +69,43 @@ export function ledgerDateLabel(date: string): string {
     weekday: 'short', day: '2-digit', month: 'long', year: 'numeric', timeZone: 'UTC',
   }).format(new Date(date + 'T12:00:00Z'));
 }
+export const transactionSortFields = [
+  { value: 1, label: 'Date' }, { value: 2, label: 'Description' }, { value: 8, label: 'Amount' },
+  { value: 3, label: 'Category' }, { value: 4, label: 'Money in' }, { value: 5, label: 'Money out' },
+  { value: 6, label: 'Fees' }, { value: 7, label: 'Balance' }, { value: 9, label: 'Money flow' },
+] as const;
+
+export function transactionSortDirections(field: TransactionSort['sortBy']): Array<{ value: '1' | '2'; label: string }> {
+  switch (field) {
+    case 1: return [{ value: '2', label: 'Newest first' }, { value: '1', label: 'Oldest first' }];
+    case 2:
+    case 3: return [{ value: '1', label: 'A to Z' }, { value: '2', label: 'Z to A' }];
+    case 9: return [{ value: '1', label: 'Money in first' }, { value: '2', label: 'Money out first' }];
+    default: return [{ value: '2', label: 'Highest first' }, { value: '1', label: 'Lowest first' }];
+  }
+}
+
+export function defaultTransactionSortDirection(field: TransactionSort['sortBy']): TransactionSort['direction'] {
+  return field === 2 || field === 3 ? 1 : 2;
+}
+
 export function ledgerSortLabel(sort: TransactionSort): string {
-  const labels = {
-    1: 'Date', 2: 'Description', 3: 'Category', 4: 'Money in', 5: 'Money out',
-    6: 'Fees', 7: 'Balance', 8: 'Amount', 9: 'Flow',
-  };
-  return labels[sort.sortBy] + (sort.direction === 1 ? ' ↑' : ' ↓');
+  if (sort.sortBy === 1 || sort.sortBy === 9) {
+    return transactionSortDirections(sort.sortBy).find((option) => option.value === String(sort.direction))!.label;
+  }
+  const field = transactionSortFields.find((item) => item.value === sort.sortBy)!.label;
+  if (sort.sortBy === 2 || sort.sortBy === 3) return field + (sort.direction === 1 ? ' A–Z' : ' Z–A');
+  return field + (sort.direction === 1 ? ' ↑' : ' ↓');
+}
+
+export function ledgerSortAccessibilityLabel(sort: TransactionSort): string {
+  const field = transactionSortFields.find((item) => item.value === sort.sortBy)!.label;
+  const direction = transactionSortDirections(sort.sortBy).find((option) => option.value === String(sort.direction))!.label.toLowerCase();
+  return 'Sort transactions, ' + field + ', ' + direction;
+}
+
+export function ledgerCompactDateLabel(date: string): string {
+  return new Intl.DateTimeFormat('en-ZA', {
+    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC',
+  }).format(new Date(date.slice(0, 10) + 'T12:00:00Z'));
 }

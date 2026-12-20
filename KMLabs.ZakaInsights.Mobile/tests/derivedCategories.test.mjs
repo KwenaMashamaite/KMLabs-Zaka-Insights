@@ -8,7 +8,7 @@ const source = await readFile(new URL('../src/features/transactions/viewmodels/d
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext },
 }).outputText.replace("'./transactionFormatting'", JSON.stringify(new URL('../src/features/transactions/viewmodels/transactionFormatting.ts', import.meta.url).href));
-const { categoryStatementMonths, loadCategoryBreakdown, loadDerivedCategoryPeriod, summarizeCategoryBreakdown, summarizeDerivedCategories } =
+const { categoryStatementMonths, loadCategoryBreakdown, loadDerivedCategoryPeriod, loadTransactionCategoryPeriod, transactionCategoryLists, summarizeCategoryBreakdown, summarizeDerivedCategories } =
   await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
 
 const bankA = { provider: 'Bank A', accountNumber: '0001', statementMonths: ['2026-12-01', '2026-11', '2026-13'] };
@@ -28,14 +28,26 @@ test('derived categories use effective categories and real records for the count
   assert.deepEqual(summarizeDerivedCategories([]), []);
 });
 
-test('chart and summary use the original amount basis and group the visible transaction names', () => {
-  const result = summarizeCategoryBreakdown(rows.slice(0, 3));
-  assert.deepEqual(result.summaries.map(({ name, total }) => [name, total]), [['IN', 20], ['OUT', -75], ['FEES', 2]]);
-  assert.equal(result.total, 95);
-  assert.deepEqual(result.items, [{ name: 'Food shop', amount: 75, percentage: 75 / 95 },
-    { name: 'Refund', amount: 20, percentage: 20 / 95 }]);
-  assert.deepEqual(summarizeCategoryBreakdown([{ description: 'No value' }]).items,
-    [{ name: 'No value', amount: 0, percentage: 0 }]);
+test('spending share groups the visible name and reported card, excluding credits and fees', () => {
+  const result = summarizeCategoryBreakdown([
+    { ...rows[0], cardReference: '***1234' },
+    { ...rows[0], cardReference: '1234', moneyOut: -10 },
+    { ...rows[0], cardReference: '***9876', moneyOut: -15 },
+    { ...rows[0], cardReference: '***1234', provider: 'Bank B', moneyOut: -5 },
+    rows[1], rows[2], rows[3],
+  ]);
+  assert.deepEqual(result.summaries.map(({ name, total }) => [name, total]), [['IN', 20], ['OUT', -105], ['FEES', 13]]);
+  assert.equal(result.total, 105);
+  assert.equal(new Set(result.items.map(({ key }) => key)).size, 4);
+  assert.deepEqual(result.items.map(({ name, cardLabel, amount, percentage }) => [name, cardLabel, amount, percentage]), [
+    ['Food shop', 'Card 1234', 60, 60 / 105],
+    ['Food shop', undefined, 25, 25 / 105],
+    ['Food shop', 'Card 9876', 15, 15 / 105],
+    ['Food shop', 'Card 1234', 5, 5 / 105],
+  ]);
+  const creditOnly = summarizeCategoryBreakdown([rows[2], rows[3], { description: 'No value' }]);
+  assert.equal(creditOnly.total, 0);
+  assert.deepEqual(creditOnly.items, []);
 });
 
 test('only imported months are offered and a refresh does not jump to a newer statement', async () => {
@@ -49,6 +61,8 @@ test('only imported months are offered and a refresh does not jump to a newer st
   const initial = await loadDerivedCategoryPeriod(client, undefined, undefined, signal);
   const prior = await loadDerivedCategoryPeriod(client, undefined, '2026-11', signal);
   const selected = await loadDerivedCategoryPeriod(client, '2026-10', '2026-11', signal);
+  const invalid = await loadDerivedCategoryPeriod(client, '2027-01', '2026-11', signal);
+  assert.equal(invalid.month, '2026-11');
   assert.deepEqual([initial.month, prior.month, selected.month], ['2026-12', '2026-11', '2026-10']);
   assert.deepEqual(calls[1].map(({ provider, filter }) => [provider, filter.accountNumbers, filter.category, filter.fromDate, filter.toDate]), [
     ['Bank A', ['0001'], null, '2026-11-01T00:00:00.000Z', '2026-11-30T23:59:59.999Z'],
@@ -91,4 +105,59 @@ test('malformed responses are not presented as empty categories', async () => {
   const signal = new AbortController().signal;
   await assert.rejects(loadDerivedCategoryPeriod(client, '2026-11', undefined, signal), /incomplete/);
   await assert.rejects(loadCategoryBreakdown(client, 'Groceries', '2026-11', signal), /incomplete/);
+});
+
+test('all-time includes unused bank and custom definitions, while months show only actual effective categories', async () => {
+  const own = [{ id: 1, name: 'Groceries', icon: 'custom-tea' }, { id: 2, name: 'Unused', icon: 'custom-car-insurance' }];
+  const options = [{ provider: 'Bank A', transactionTypes: ['Other', 'Groceries', 'Fees', 'Unused'] },
+    { provider: 'Bank B', transactionTypes: ['fees', 'Groceries', 'Travel'] }];
+  const scopedRows = [...rows, { ...rows[3], provider: 'Bank A', category: 'fees' }];
+  const calls = [];
+  const client = {
+    getAccounts: async () => [bankA, bankB], getCustomCategories: async () => own,
+    getCategoryOptions: async () => options, getBankCategoryIcons: async () => [{ category: 'fees', icon: 'custom-car-wash' }],
+    queryTransactions: async (queries) => { calls.push(queries); return { transactions: scopedRows }; },
+  };
+  const load = await loadTransactionCategoryPeriod(client, 'all', undefined, new AbortController().signal);
+  assert.equal(load.month, 'all');
+  assert.ok(calls[0].every(({ filter }) => filter.fromDate === null && filter.toDate === null));
+  const all = transactionCategoryLists(load.transactions, load.custom, load.options, load.month, load.bankIcons);
+  assert.deepEqual(all.custom.map(({ name, transactionCount, amount }) => [name, transactionCount, amount]), [
+    ['Groceries', 3, 95], ['Unused', 0, 0],
+  ]);
+  assert.deepEqual(all.custom[0].providers, ['Bank A', 'Bank B']);
+  assert.deepEqual(all.bank.map(({ name, transactionCount }) => [name, transactionCount]), [
+    ['Fees', 2], ['Other', 0], ['Travel', 0],
+  ]);
+  assert.equal(all.bank.some(({ name }) => name === 'Groceries'), false);
+  assert.equal(all.bank.find(({ name }) => name === 'Fees').bankIcon, 'custom-car-wash');
+  assert.equal(all.bank.find(({ name }) => name === 'Travel').bankIcon, null);
+  assert.equal(all.custom[0].bankIcon, undefined);
+  const monthly = transactionCategoryLists(scopedRows, own, options, '2026-12');
+  assert.deepEqual(monthly.custom.map(({ name }) => name), ['Groceries']);
+  assert.equal(monthly.bank.length, 1);
+  assert.deepEqual(monthly.bank[0].matches, [{ provider: 'Bank B', category: 'Fees' }, { provider: 'Bank A', category: 'fees' }]);
+});
+
+test('bank category details use exact spelling per provider rather than losing matches', async () => {
+  const calls = [];
+  const client = { getAccounts: async () => [bankA, bankB], queryTransactions: async (queries) => {
+    calls.push(queries); return { transactions: [] };
+  } };
+  await loadCategoryBreakdown(client, 'Fees', 'all', new AbortController().signal, [
+    { provider: 'Bank A', category: 'Fees' }, { provider: 'Bank B', category: 'fees' },
+  ]);
+  assert.deepEqual(calls[0].map(({ provider, filter }) => [provider, filter.category, filter.fromDate]),
+    [['Bank A', 'Fees', null], ['Bank B', 'fees', null]]);
+});
+
+test('optional bank icon metadata failure never blocks real transaction category data', async () => {
+  const custom = [{ id: 1, name: 'Groceries', icon: 'custom-tea' }];
+  const result = await loadTransactionCategoryPeriod({
+    getAccounts: async () => [bankA, bankB], getCustomCategories: async () => custom,
+    getCategoryOptions: async () => [], getBankCategoryIcons: async () => { throw new Error('Offline icon metadata'); },
+    queryTransactions: async () => ({ transactions: rows }),
+  }, 'all', undefined, new AbortController().signal);
+  assert.equal(result.bankIcons, undefined);
+  assert.equal(transactionCategoryLists(result.transactions, result.custom, result.options, result.month).custom[0].transactionCount, 3);
 });

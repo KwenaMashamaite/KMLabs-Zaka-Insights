@@ -14,18 +14,20 @@ import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
 import { ErrorNotice } from '../../../../shared/feedback/ErrorNotice';
 import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { spacing, typography } from '../../../../theme/layoutTokens';
+import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import { TransactionFilterState, TransactionRecord } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { useTransactionActionSheet } from '../../viewmodels/useTransactionActionSheet';
 import { useTransactionLedgerViewModel } from '../../viewmodels/useTransactionLedgerViewModel';
-import { formatTransactionPeriod } from '../../viewmodels/transactionFormatting';
-import { hasSingleAccountScope } from '../../viewmodels/transactionFilterDraft';
-import { groupLedgerByDate, ledgerDateLabel, ledgerRowKey, ledgerSortLabel } from '../../viewmodels/transactionLedgerPresentation';
+import { formatTransactionPeriod, latestStatementMonth } from '../../viewmodels/transactionFormatting';
+import { hasSingleAccountScope, resetTransactionFilter, transactionFilterActivity } from '../../viewmodels/transactionFilterDraft';
+import { groupLedgerByDate, ledgerDateLabel, ledgerRowKey, ledgerSortAccessibilityLabel, ledgerSortLabel } from '../../viewmodels/transactionLedgerPresentation';
 import { TransactionChangeKind, useTransactionChangeListener } from '../TransactionChanges';
 import { TransactionActionSheet } from '../components/TransactionActionSheet';
 import { LedgerTransactionRow } from '../components/LedgerTransactionRow';
+import { TransactionFilteredEmptyState } from '../components/TransactionFilteredEmptyState';
+import { TransactionScopeView } from './TransactionFiltersView';
 import { TransactionSortSheet } from '../components/TransactionSortSheet';
 import { TransactionTabs } from '../components/TransactionTabs';
 import { createTransactionStyles } from '../transactionStyles';
@@ -45,6 +47,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
   const sheet = useTransactionActionSheet(viewModel.transactions);
   const { finishAction } = sheet;
   const [sortOpen, setSortOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const handleChange = useCallback((transaction: TransactionRecord, kind: TransactionChangeKind) => {
     finishAction();
     viewModel.updateTransaction(transaction);
@@ -64,6 +67,13 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
   const singleAccount = hasSingleAccountScope(viewModel.accounts, viewModel.filter);
   const searching = Boolean(viewModel.search.trim());
   const noAccounts = viewModel.state.data !== undefined && viewModel.accounts.length === 0;
+  const defaultMonth = latestStatementMonth(viewModel.accounts) ?? viewModel.filter.month;
+  const activeFilters = transactionFilterActivity(viewModel.filter, defaultMonth).total;
+  const openFilters = () => setFiltersOpen(true);
+  const resetFilters = () => {
+    if (!activeFilters || !viewModel.state.data) return;
+    navigation.setParams({ filter: resetTransactionFilter(viewModel.filter, defaultMonth, viewModel.accounts) });
+  };
   const openUploads = () => {
     navigation.getParent<BottomTabNavigationProp<MainTabParamList>>()?.navigate('More', { screen: 'Uploads' });
   };
@@ -71,9 +81,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
   return (
     <Screen edges={['top', 'right', 'left']} backdrop="home" scroll={false} contentStyle={local.listFrame}
       header={
-        <ScreenHeader title="Transactions" description="Review and manage your imported transactions."
-          subtitle={viewModel.state.data ? viewModel.visibleTransactions.length + ' entries · ' + formatTransactionPeriod(viewModel.filter) : formatTransactionPeriod(viewModel.filter)}
-        />
+        <ScreenHeader title="Transactions" description="Review and manage your imported transactions." />
       }>
       <SectionList<TransactionRecord, { date: string; data: TransactionRecord[] }>
         sections={sections}
@@ -91,7 +99,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
         )}
         renderItem={({ item }) => (
           <View style={local.row}>
-            <LedgerTransactionRow transaction={item} showBalance={singleAccount} showDate={!byDate}
+            <LedgerTransactionRow transaction={item} showBalance={singleAccount} showDate={!byDate} compactSortMetadata={!byDate}
               rowRef={(row) => { sheet.registerRow(ledgerRowKey(item), row); }}
               onPress={() => sheet.open(item)}
             />
@@ -102,22 +110,33 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
             <TransactionTabs active="transactions" onChange={(tab) => {
               if (tab === 'categories') {
                 navigation.replace('DerivedCategories');
-              } else if (tab === 'overrides') {
-                navigation.replace('FutureOverrides');
               } else if (tab === 'transfers') {
                 navigation.navigate('TransferRules');
               }
             }} />
+            <View style={local.periodBlock}>
+              <View style={local.period}>
+                <Text style={[local.month, { color: colors.text }]}>{formatTransactionPeriod(viewModel.filter, true)}</Text>
+                {viewModel.state.data ? <Text style={[typography.caption, local.count, { color: colors.muted }]}>{viewModel.visibleTransactions.length + (viewModel.visibleTransactions.length === 1 ? ' transaction' : ' transactions')}</Text> : null}
+              </View>
+            </View>
             <SearchActionToolbar onInteraction={recordInteraction}
               search={<SearchField appearance="embedded" accessibilityLabel="Search descriptions"
                 onChangeText={viewModel.setSearch} placeholder="Search descriptions" value={viewModel.search} />}
               actions={[
-                { id: 'filters', label: 'Filters',
-                  renderIcon: (color, size) => <ControlIcon name="filter" color={color} size={size} />,
-                  onPress: () => navigation.navigate('Filters', { filter: viewModel.filter }) },
-                { id: 'sort', label: 'Sort',
+                { id: 'filters', label: activeFilters ? 'Filters · ' + activeFilters : 'Filters',
+                  accessibilityLabel: activeFilters ? 'Filters, ' + activeFilters + ' active' : 'Filters',
+                  renderIcon: (color, size) => activeFilters ? <View style={[local.activeFilterIcon,
+                    { backgroundColor: colors.informationSurface, borderColor: colors.feedback.info.border }]}>
+                    <ControlIcon name="filter" color={colors.informationText} size={size} />
+                  </View> : <ControlIcon name="filter" color={color} size={size} />,
+                  onPress: openFilters },
+                { id: 'sort', label: ledgerSortLabel(viewModel.filter.sort), accessibilityLabel: ledgerSortAccessibilityLabel(viewModel.filter.sort),
                   renderIcon: (color, size) => <ControlIcon name="sort" color={color} size={size} />,
                   disabled: !viewModel.state.data, onPress: () => setSortOpen(true) },
+                { id: 'reset-filters', label: 'Reset', accessibilityLabel: 'Reset filters',
+                  renderIcon: (color, size) => <ControlIcon name="undo" color={color} size={size} />,
+                  disabled: !viewModel.state.data || !activeFilters, onPress: resetFilters },
                 { id: 'summary', label: 'Summary',
                   renderIcon: (color, size) => <ControlIcon name="chart" color={color} size={size} />,
                   disabled: !viewModel.state.data, onPress: () => navigation.navigate('Summary', {
@@ -128,10 +147,6 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
                   onPress: () => navigation.navigate('TransactionNames', { originRouteKey: routeKey }) },
               ]}
             />
-            <View style={local.period}>
-              <Text style={[local.month, { color: colors.text }]}>{formatTransactionPeriod(viewModel.filter, true)}</Text>
-              {!byDate ? <Text style={[typography.caption, { color: colors.muted }]}>{ledgerSortLabel(viewModel.filter.sort)}</Text> : null}
-            </View>
             {sections.length > 0 && viewModel.state.failure ? (
               <ErrorNotice error={viewModel.state.failure} title="Couldn’t refresh transactions" retained
                 busy={viewModel.state.activity !== 'idle'} onRetry={() => void viewModel.refresh()} />
@@ -139,6 +154,8 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
           </View>
         }
         ListEmptyComponent={
+          viewModel.state.data && !viewModel.state.failure && !noAccounts && activeFilters > 0
+            ? <TransactionFilteredEmptyState onEditFilters={openFilters} /> :
           <LoadBoundary state={viewModel.state} empty
             loadingLabel="Loading transactions" failureTitle="Couldn’t load transactions"
             emptyTitle={searching ? 'No matching transactions' : noAccounts ? 'No transactions yet' : 'No transactions for this period'}
@@ -149,12 +166,14 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
             <View />
           </LoadBoundary>
         }
-        ListFooterComponent={viewModel.state.data && sections.length > 0 ? (
+        ListFooterComponent={viewModel.state.data && sections.length > 0 && searching && viewModel.visibleTransactions.length !== viewModel.transactions.length ? (
           <Text style={[local.footer, { color: colors.muted }]}>
             {viewModel.visibleTransactions.length} of {viewModel.transactions.length} transactions shown
           </Text>
         ) : null}
       />
+      {filtersOpen ? <TransactionScopeView presentation="sheet" client={client} filter={viewModel.filter} ledgerSearch={viewModel.search}
+        onCancel={() => setFiltersOpen(false)} onApply={(next) => { setFiltersOpen(false); navigation.setParams({ filter: next }); }} /> : null}
       {sortOpen ? <TransactionSortSheet sort={viewModel.filter.sort} singleAccount={singleAccount}
         onClose={() => setSortOpen(false)} onConfirm={(sort) => { viewModel.setSort(sort); setSortOpen(false); }} /> : null}
       {sheet.transaction ? (
@@ -184,7 +203,10 @@ const local = StyleSheet.create({
   listFrame: { paddingBottom: 0 },
   content: { flexGrow: 1, paddingBottom: spacing.xxl },
   header: { gap: spacing.lg, paddingBottom: spacing.md },
-  period: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', flexShrink: 1, gap: spacing.sm },
+  periodBlock: { gap: spacing.xs },
+  period: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
+  count: { textAlign: 'right', flexShrink: 1 },
+  activeFilterIcon: { borderWidth: 1, borderRadius: radius.sm, padding: 3 },
   month: { ...typography.body, fontWeight: '800' },
   date: { ...typography.compactLabel, marginTop: spacing.sm, marginBottom: spacing.sm },
   row: { marginBottom: spacing.sm },

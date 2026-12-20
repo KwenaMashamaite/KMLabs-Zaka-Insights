@@ -172,3 +172,30 @@ export function normalizeTransactionSort(filter: TransactionFilterState, account
     ? selectTransactionSort(filter, { sortBy: 1, direction: 2 })
     : filter;
 }
+
+
+/** Count criteria by filter group; a two-sided range is still one criterion. */
+export function transactionFilterActivity(filter: TransactionFilterState, defaultMonth: string) {
+  const hasBound = (minimum: MeasureField, maximum: MeasureField) =>
+    Boolean(filter[minimum]?.trim() || filter[maximum]?.trim());
+  const advanced = measureBounds.slice(1).filter(([minimum, maximum]) => hasBound(minimum, maximum)).length;
+  const main = [
+    filter.providers.length > 0,
+    filter.accountNumbers.length > 0 || Boolean(filter.accountSelections?.length),
+    filter.month !== defaultMonth || Boolean(filter.fromDate || filter.toDate),
+    Boolean(filter.category.trim()), Boolean(filter.description.trim()), Boolean(filter.flow),
+    hasBound('minimumAmount', 'maximumAmount'),
+  ].filter(Boolean).length;
+  return { total: main + advanced, advanced };
+}
+
+/** Clear applied or pending criteria without changing an independent valid sort. */
+export function resetTransactionFilter(filter: TransactionFilterState, defaultMonth: string, accounts: TransactionAccount[]): TransactionFilterState {
+  return normalizeTransactionSort({
+    ...filter, providers: [], accountNumbers: [], accountSelections: [], month: defaultMonth,
+    fromDate: undefined, toDate: undefined, category: '', description: '', flow: undefined,
+    minimumAmount: '', maximumAmount: '', minimumMoneyIn: '', maximumMoneyIn: '',
+    minimumMoneyOut: '', maximumMoneyOut: '', minimumFee: '', maximumFee: '',
+    minimumBalance: '', maximumBalance: '',
+  }, accounts);
+}

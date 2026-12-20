@@ -24,26 +24,35 @@ const { findBudgetIcon } = compile(catalog, (path) => {
 for (const mode of ['light', 'dark']) {
   test(mode + ' category badge uses bundled category art or the generic tag without changing the label', () => {
     const colors = getAppColors(mode);
-    const { TransactionCategoryBadge: render } = compile(file('features/transactions/presentation/components/TransactionCategoryBadge.tsx'), (path) => {
+    const { TransactionCategoryBadge: render, TransactionCategoryArtwork } = compile(file('features/transactions/presentation/components/TransactionCategoryBadge.tsx'), (path) => {
       const modules = {
         'react/jsx-runtime': { jsx, jsxs: jsx },
         'react-native': { StyleSheet: { create: (styles) => styles }, View: 'View', Text: 'Text', Image: 'Image' },
         AppArtwork: { AppArtwork: 'AppArtwork' },
+        CategoryIconPreferences: { useCategoryIconPreferences: () => ({ iconFor: (category) => category === 'Preferred category' ? 'custom-car-wash' : undefined }) },
         AppThemeProvider: { useAppTheme: () => ({ colors }) },
         layoutTokens: { radius: {}, spacing: {}, typography: {} },
         budgetIconCatalog: { findBudgetIcon },
+        customCategoryIconCatalog: { customCategoryAtlasColumns: 4, findCustomCategoryIcon: (key) => key === 'custom-car-wash' ? { source: 'granular.webp', sprite: { column: 1, row: 2 } } : undefined },
       };
       return modules[path] ?? modules[path.split('/').at(-1)];
     });
+    assert.equal(TransactionCategoryArtwork({ category: 'Custom label', icon: 'clothes' }).props.source, 'clothing.webp');
+    const sprite = TransactionCategoryArtwork({ category: 'My car', icon: 'custom-car-wash', size: 20 });
+    assert.equal(sprite.props.style.overflow, 'hidden');
+    assert.deepEqual(sprite.props.children.props.style, { position: 'absolute', width: 80, height: 80, left: -20, top: -40 });
+    const preferred = render({ category: 'Preferred category' });
+    assert.equal(preferred.props.children[0].props.icon, 'custom-car-wash');
     for (const [label, expected] of [
       ['Fees', 'bank-fees.webp'], ['Home Support', 'home.webp'], ['Cellphone', 'phone.webp'],
       ['E‑hailing', 'ride-hailing.webp'], ['Public Transport', 'public-transport.webp'],
-      ['Takeaways', 'takeaways.webp'], ['Transfer', 'transfer'], ['Debit Order', 'receipt'],
+      ['Takeaways', 'takeaways.webp'], ['Salary', 'income.webp'], ['Car Ownership', 'car-maintenance.webp'], ['Account Payment Received', 'receipt'], ['Transfer', 'transfer'], ['Debit Order', 'receipt'],
       ['My custom category', 'category'], ['Uncategorised', 'category'], ['', 'category'],
     ]) {
       const badge = render({ category: label });
       const [icon, text] = badge.props.children;
-      assert.equal(icon.props.source ?? icon.props.name, expected);
+      const artwork = TransactionCategoryArtwork(icon.props);
+      assert.equal(artwork.props.source ?? artwork.props.name, expected);
       assert.equal(text.props.children, label || 'Uncategorised');
       assert.equal(badge.props.style[1].backgroundColor, colors.informationSurface);
       assert.equal(text.props.style[1].color, colors.informationText);

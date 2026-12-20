@@ -9,13 +9,13 @@ import { latestStatementMonth, monthKey } from './transactionFormatting';
 export function useTransactionCategoriesViewModel(client: ITransactionsApiClient, initialMonth?: string) {
   const [search, setSearch] = useWorkspacePosition('categoriesSearch', '');
   const load = useCallback(async (signal: AbortSignal, previous: { month: string } | undefined) => {
-    const [categories, labels, accounts] = await Promise.all([
-      client.getCategories(signal), client.getCustomCategories(signal), client.getAccounts(signal),
+    const [categories, accounts] = await Promise.all([
+      client.getCategories(signal), client.getAccounts(signal),
     ]);
-    if (!Array.isArray(categories) || !Array.isArray(labels)) {
+    if (!Array.isArray(categories)) {
       throw new Error('The category response is incomplete.');
     }
-    return { categories, labels, month: initialMonth ?? previous?.month ?? latestStatementMonth(accounts) ?? monthKey(new Date()) };
+    return { categories, month: (initialMonth === 'all' ? undefined : initialMonth) ?? previous?.month ?? latestStatementMonth(accounts) ?? monthKey(new Date()) };
   }, [client, initialMonth]);
   const state = useLoadBoundary(initialMonth ?? 'managed-categories', load);
   const items = useMemo(() => filterGroupingCategories(state.data?.categories ?? [], search), [search, state.data]);

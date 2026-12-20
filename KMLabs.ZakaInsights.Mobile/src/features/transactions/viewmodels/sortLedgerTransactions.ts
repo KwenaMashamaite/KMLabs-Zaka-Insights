@@ -1,4 +1,5 @@
 import type { TransactionRecord, TransactionSort } from '../models/TransactionApiTypes';
+import { ledgerAmount } from './transactionLedgerPresentation.ts';
 
 export function sortLedgerTransactions(transactions: TransactionRecord[], sort: TransactionSort): TransactionRecord[] {
   const direction = sort.direction === 1 ? 1 : -1;
@@ -11,8 +12,11 @@ export function sortLedgerTransactions(transactions: TransactionRecord[], sort: 
       case 5: return transaction.moneyOut ?? 0;
       case 6: return transaction.fee ?? 0;
       case 7: return transaction.balance ?? null;
-      case 8: return transaction.moneyIn ?? transaction.moneyOut ?? transaction.fee ?? 0;
-      case 9: return (transaction.moneyIn ?? 0) > 0 ? 1 : (transaction.moneyOut ?? 0) > 0 || (transaction.fee ?? 0) > 0 ? 2 : 0;
+      case 8: return ledgerAmount(transaction).amount;
+      case 9: {
+        const direction = ledgerAmount(transaction).direction;
+        return direction === 'in' ? 1 : direction === 'out' ? 2 : null;
+      }
     }
   };
 

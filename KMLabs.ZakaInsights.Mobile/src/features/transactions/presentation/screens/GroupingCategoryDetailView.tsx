@@ -83,7 +83,7 @@ export function GroupingCategoryDetailView({ client, navigation, categoryId, mon
       setModal(undefined);
       navigation.goBack();
     } catch (failure) {
-      setRemoveError(failure instanceof Error ? failure.message : 'The grouping category could not be removed. Try again.');
+      setRemoveError(failure instanceof Error ? failure.message : 'The category group could not be removed. Try again.');
     } finally {
       removingRef.current = false;
       setRemoving(false);
@@ -91,10 +91,10 @@ export function GroupingCategoryDetailView({ client, navigation, categoryId, mon
   }
 
   return (
-    <Screen refreshControl={refreshControl} header={<ScreenHeader eyebrow="Transactions" title={category?.name ?? 'Grouping category'} description="Review matching transactions and the rules that group them."
-      subtitle={formatMonth(month) + ' · Grouping category'} onBack={() => navigation.goBack()}
+    <Screen refreshControl={refreshControl} header={<ScreenHeader eyebrow="Transactions" title={category?.name ?? 'Category group'} description="Review matching transactions and the rules that group them."
+      subtitle={formatMonth(month) + ' · Category group'} onBack={() => navigation.goBack()}
       titleAction={category ? <ActionButton label="Actions" icon="edit" variant="secondary" onPress={() => setModal('actions')} /> : undefined} />}>
-      <LoadBoundary state={state} empty={false} loadingLabel="Loading grouping category" failureTitle="Couldn’t load the grouping category"
+      <LoadBoundary state={state} empty={false} loadingLabel="Loading category group" failureTitle="Couldn’t load the category group"
         emptyTitle="No category" emptyMessage="" onRetry={reload}>
         {category && data ? (
           <View style={styles.stack}>
@@ -150,9 +150,9 @@ export function GroupingCategoryDetailView({ client, navigation, categoryId, mon
       </LoadBoundary>
       {category && data && modal === 'actions' ? (
         <BottomSheet visible title="Category actions" subtitle={category.name} onClose={closeModal}>
-          <SheetAction icon="edit" label="Edit grouping category" onPress={() => setModal('edit')} />
+          <SheetAction icon="edit" label="Edit category group" onPress={() => setModal('edit')} />
           <SheetAction icon="category" label="Add subcategory" onPress={() => setModal('child')} />
-          <SheetAction icon="alert" label="Remove grouping category" onPress={() => setModal('remove')} />
+          <SheetAction icon="alert" label="Remove category group" onPress={() => setModal('remove')} />
         </BottomSheet>
       ) : null}
       {category && data && (modal === 'edit' || modal === 'child') ? (
@@ -177,10 +177,10 @@ export function GroupingCategoryDetailView({ client, navigation, categoryId, mon
         </BottomSheet>
       ) : null}
       {category && modal === 'remove' ? (
-        <ConfirmationSheet visible title="Remove grouping category?"
+        <ConfirmationSheet visible title="Remove category group?"
           subtitle={category.name + '\nRemove this grouping and its matching rules. Imported transactions will not be deleted.'}
           confirmLabel="Remove category" danger busy={removing} onCancel={closeModal} onConfirm={() => void remove()}>
-          {removeError ? <FeedbackNotice title="Couldn’t remove the grouping category" message={removeError} /> : null}
+          {removeError ? <FeedbackNotice title="Couldn’t remove the category group" message={removeError} /> : null}
         </ConfirmationSheet>
       ) : null}
       {actionSheet.transaction ? (

@@ -20,7 +20,9 @@ async function readActions(file) {
   return groups;
 }
 
-test('account filters and combined credit utilisation share the list toolbar', async () => {
-  assert.deepEqual(await readActions('../src/features/accounts/presentation/AccountsPortfolioView.tsx'),
-    [['Filters', 'Combined credit utilisation']]);
+test('account search and filters share a row separate from the combined credit card', async () => {
+  const file = '../src/features/accounts/presentation/AccountsPortfolioView.tsx';
+  const view = await readFile(new URL(file, import.meta.url), 'utf8');
+  assert.deepEqual(await readActions(file), []);
+  assert.match(view, /<AccountsCreditSummaryCard[\s\S]*?<View style=\{\[styles.toolbar[\s\S]*?<SearchField[\s\S]*?<ActionButton icon="filter" label="Filters"/);
 });

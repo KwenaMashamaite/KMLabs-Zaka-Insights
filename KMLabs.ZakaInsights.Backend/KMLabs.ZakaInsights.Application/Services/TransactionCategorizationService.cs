@@ -12,6 +12,7 @@ using KMLabs.ZakaInsights.DTOs.Rules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using BankCategoryIconEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.BankTransactionCategoryIcon;
 using ComponentEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategoryComponent;
 using CategoryEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory;
 using EntityDescriptionMatchType = KMLabs.ZakaInsights.DataAccess.Rules.DescriptionMatchType;
@@ -64,6 +65,80 @@ namespace KMLabs.ZakaInsights.Application.Services
             _serviceProvider = serviceProvider;
             _logger = logger;
             _mapper = mapper;
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<BankTransactionCategoryIcon>> GetBankCategoryIconsAsync(CancellationToken ct = default)
+        {
+            var icons = await _categorizationDb.BankTransactionCategoryIcons
+                .AsNoTracking()
+                .Where(selection => selection.UserId == _currentUser.UserId)
+                .OrderBy(selection => selection.Category)
+                .ToListAsync(ct);
+
+            return _mapper.Map<List<BankTransactionCategoryIcon>>(icons);
+        }
+
+        /// <inheritdoc />
+        public async Task<BankTransactionCategoryIcon> SaveBankCategoryIconAsync(
+            SaveBankTransactionCategoryIconRequest request,
+            CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            var icon = Utilities.TransactionCategoryIcon.Validate(request.Icon);
+            if (string.IsNullOrWhiteSpace(request.Category))
+            {
+                throw new InvalidOperationException("Bank category is required.");
+            }
+
+            var categoryKey = request.Category.Trim().ToUpperInvariant();
+            var userId = _currentUser.UserId;
+            var selection = await _categorizationDb.BankTransactionCategoryIcons
+                .SingleOrDefaultAsync(item => item.UserId == userId && item.CategoryKey == categoryKey, ct);
+
+            if (icon is null && selection is not null)
+            {
+                _categorizationDb.BankTransactionCategoryIcons.Remove(selection);
+                await _categorizationDb.SaveChangesAsync(ct);
+                return _mapper.Map<BankTransactionCategoryIcon>(request with { Category = selection.Category });
+            }
+
+            var capitecCategories = await _capitecBankService.GetTransactionCategoriesAsync(ct);
+            var discoveryCategories = await _discoveryBankService.GetTransactionCategoriesAsync(ct);
+            var category = capitecCategories
+                .Concat(discoveryCategories)
+                .Select(name => name.Trim())
+                .FirstOrDefault(name => name.ToUpperInvariant() == categoryKey);
+
+            if (category is null)
+            {
+                throw new InvalidOperationException("Bank category not found.");
+            }
+
+            if (icon is null)
+            {
+                return _mapper.Map<BankTransactionCategoryIcon>(request with { Category = category });
+            }
+
+            if (selection is null)
+            {
+                selection = new BankCategoryIconEntity
+                {
+                    UserId = userId,
+                    CategoryKey = categoryKey,
+                    Category = category,
+                    Icon = icon
+                };
+                _categorizationDb.BankTransactionCategoryIcons.Add(selection);
+            }
+            else
+            {
+                selection.Icon = icon;
+            }
+
+            await _categorizationDb.SaveChangesAsync(ct);
+            return _mapper.Map<BankTransactionCategoryIcon>(selection);
         }
 
         /// <inheritdoc />
@@ -479,6 +554,10 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             await _categorizationDb.CustomTransactionCategories
                 .Where(category => category.UserId == userId)
+                .ExecuteDeleteAsync(ct);
+
+            await _categorizationDb.BankTransactionCategoryIcons
+                .Where(selection => selection.UserId == userId)
                 .ExecuteDeleteAsync(ct);
         }
 

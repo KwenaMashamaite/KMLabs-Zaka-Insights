@@ -48,8 +48,9 @@ export function BudgetRuleSheet({ model, onClose }: { model: BudgetItemFormViewM
     setStage('rule');
   }
 
+  // Closing a picker returns to the editor. Give the new stage its own dismissal state.
   return (
-    <BottomSheet visible title={stage === 'rule' ? (edit ? 'Edit matching rule' : 'Add matching rule') : titles[stage]}
+    <BottomSheet key={stage} visible title={stage === 'rule' ? (edit ? 'Edit matching rule' : 'Add matching rule') : titles[stage]}
       subtitle={stage === 'rule' ? 'Match imported transactions to this budget item.' : undefined} onClose={close}
       footer={<SheetActionFooter>
         {stage === 'rule' ? (

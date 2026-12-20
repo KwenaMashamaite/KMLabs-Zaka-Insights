@@ -868,6 +868,23 @@ public sealed class FinancialDataServiceTests
     }
 
     [Test]
+    public async Task UpdateCustomTransactionCategoryAsync_IconOnlyDoesNotTouchProviderRecords()
+    {
+        var timestamp = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var existing = new CustomTransactionCategory(1, "Household", timestamp, timestamp);
+        var request = new SaveCustomTransactionCategoryRequest("Household", "custom-car-wash");
+        var updated = existing with { Icon = request.Icon };
+        _categoryService.GetCategoryAsync(1, Arg.Any<CancellationToken>()).Returns(existing);
+        _categoryService.UpdateCategoryAsync(1, request, Arg.Any<CancellationToken>()).Returns(updated);
+
+        var result = await _service.UpdateCustomTransactionCategoryAsync(1, request);
+
+        Assert.That(result.Icon, Is.EqualTo("custom-car-wash"));
+        await _capitec.DidNotReceive().GetCustomProviderCategoriesAsync(Arg.Any<CancellationToken>());
+        await _discovery.DidNotReceive().GetCustomProviderCategoriesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public void UpdateCustomTransactionCategoryAsync_WithNullRequest_Throws()
     {
         Assert.ThrowsAsync<ArgumentNullException>(

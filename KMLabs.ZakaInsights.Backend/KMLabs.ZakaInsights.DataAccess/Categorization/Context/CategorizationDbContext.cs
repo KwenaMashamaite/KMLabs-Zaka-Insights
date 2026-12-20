@@ -12,6 +12,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Context
 
         public DbSet<TransactionCategory> TransactionCategories => Set<TransactionCategory>();
 
+        /// <summary>Presentation preferences for imported bank categories.</summary>
+        public DbSet<BankTransactionCategoryIcon> BankTransactionCategoryIcons => Set<BankTransactionCategoryIcon>();
+
         public DbSet<CustomTransactionCategory> CustomTransactionCategories => Set<CustomTransactionCategory>();
 
         public DbSet<TransactionCategoryRule> TransactionCategoryRules => Set<TransactionCategoryRule>();

@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
-import { ControlIcon } from '../../../../shared/components/ControlIcon';
+import { UploadProviderArtwork } from './UploadProviderArtwork';
 import { SelectionMark } from '../../../../shared/components/SelectionMark';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
@@ -21,8 +21,8 @@ export function UploadProviderSheet({ visible, mode, selectedProviderId, provide
   const details = uploadTypeDetails[mode];
 
   return (
-    <BottomSheet visible={visible} title={details.chooserTitle} subtitle="Supported for this upload type." onClose={onClose}>
-      <View style={styles.list}>
+    <BottomSheet visible={visible} title={details.chooserTitle} onClose={onClose}>
+      <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel={details.providerLabel}>
         {providers.map((provider) => {
           const selected = provider.id === selectedProviderId;
           return (
@@ -30,10 +30,10 @@ export function UploadProviderSheet({ visible, mode, selectedProviderId, provide
               accessibilityLabel={`${provider.name}, ${details.format}`}
               onPress={() => { onClose(); if (!selected) onSelect(provider.id); }}
               style={({ pressed }) => [styles.row, {
-                backgroundColor: pressed || selected ? colors.surfaceRaised : colors.surface,
-                borderColor: selected ? colors.border : colors.softBorder,
+                backgroundColor: pressed ? colors.surfaceRaised : selected ? colors.informationSurface : colors.surface,
+                borderColor: selected ? colors.feedback.info.border : colors.softBorder,
               }]}>
-              <ControlIcon name={mode === 'payslips' ? 'receipt' : 'bank'} color={colors.muted} />
+              <UploadProviderArtwork providerId={provider.id} />
               <View style={styles.copy}>
                 <Text style={[typography.contentHeading, { color: colors.text }]}>{provider.name}</Text>
                 <Text style={[typography.caption, { color: colors.muted }]}>{details.format}</Text>
@@ -50,5 +50,5 @@ export function UploadProviderSheet({ visible, mode, selectedProviderId, provide
 const styles = StyleSheet.create({
   list: { gap: spacing.sm },
   row: { borderRadius: radius.md, borderWidth: 1, minHeight: 54, padding: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  copy: { flex: 1 },
+  copy: { flex: 1, minWidth: 0, gap: spacing.xs },
 });
