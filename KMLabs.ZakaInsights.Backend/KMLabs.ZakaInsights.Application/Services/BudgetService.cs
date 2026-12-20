@@ -435,16 +435,11 @@ namespace KMLabs.ZakaInsights.Application.Services
             var normalizedBudgetMonth = AsUtcMonth(budgetMonth);
             var requiredPaySlipMonth = normalizedBudgetMonth.AddMonths(-1);
             var paySlip = await _salaryService.GetPaySlipAsync(requiredPaySlipMonth, ct);
-            if (paySlip == null)
-            {
-                throw new InvalidOperationException(
-                    $"No payslip was found for {requiredPaySlipMonth:MMMM yyyy}. " +
-                    $"Upload that payslip before creating the {normalizedBudgetMonth:MMMM yyyy} budget period.");
-            }
+            var salaryIncome = paySlip?.NettPay ?? 0m;
 
             return new BudgetPeriodProposal(
                 normalizedBudgetMonth,
-                paySlip.NettPay);
+                Math.Max(0m, salaryIncome));
         }
 
         /// <inheritdoc />
@@ -463,7 +458,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                     "Create one budget period at a time.");
             }
 
-            await GetBudgetPeriodProposalAsync(fromMonth, ct);
             if (!request.Confirmed)
             {
                 throw new InvalidOperationException("Confirm the budget before saving it.");

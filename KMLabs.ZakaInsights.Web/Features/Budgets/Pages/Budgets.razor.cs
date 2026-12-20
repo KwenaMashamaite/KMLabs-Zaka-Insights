@@ -1273,7 +1273,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                     $"api/budgets/proposal?budgetMonth={budgetMonth:yyyy-MM-dd}");
 
                 editingBudgetPeriodId = null;
-                salaryAmount = proposal.SalaryIncome;
+                salaryAmount = proposal.SalaryIncome > 0m ? proposal.SalaryIncome : null;
                 salaryPayDay = null;
                 salaryFromMonth = proposal.BudgetMonth;
                 salaryToMonth = proposal.BudgetMonth;

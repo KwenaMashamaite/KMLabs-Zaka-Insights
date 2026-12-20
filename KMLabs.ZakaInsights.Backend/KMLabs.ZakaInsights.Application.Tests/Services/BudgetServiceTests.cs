@@ -144,18 +144,18 @@ public sealed class BudgetServiceTests
     }
 
     [Test]
-    public void GetBudgetPeriodProposalAsync_WhenPayslipIsMissing_ThrowsActionableError()
+    public async Task GetBudgetPeriodProposalAsync_WhenPayslipIsMissing_ReturnsNoSuggestedAmount()
     {
         _salaryService.GetPaySlipAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns((PaySlip?)null);
 
-        var exception = Assert.ThrowsAsync<InvalidOperationException>(
-            () => _service.GetBudgetPeriodProposalAsync(new DateTime(2026, 7, 1)));
+        var proposal = await _service.GetBudgetPeriodProposalAsync(new DateTime(2026, 7, 26));
 
-        Assert.That(
-            exception!.Message,
-            Is.EqualTo(
-                "No payslip was found for June 2026. Upload that payslip before creating the July 2026 budget period."));
+        Assert.Multiple(() =>
+        {
+            Assert.That(proposal.BudgetMonth, Is.EqualTo(new DateTime(2026, 7, 1, 0, 0, 0, DateTimeKind.Utc)));
+            Assert.That(proposal.SalaryIncome, Is.Zero);
+        });
     }
 
     [TestCase(0, PayDay, "Budget amount must be greater than zero.")]
@@ -207,11 +207,11 @@ public sealed class BudgetServiceTests
     }
 
     [Test]
-    public void CreateBudgetAsync_WhenNotConfirmed_ThrowsAfterValidatingPayslip()
+    public void CreateBudgetAsync_WhenNotConfirmed_ThrowsWithoutRequiringPayslip()
     {
         var month = new DateTime(2026, 7, 1);
         _salaryService.GetPaySlipAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
-            .Returns(CreatePaySlip(month.AddMonths(-1), 1000m));
+            .Returns((PaySlip?)null);
 
         var exception = Assert.ThrowsAsync<InvalidOperationException>(
             () => _service.CreateBudgetAsync(
@@ -227,7 +227,7 @@ public sealed class BudgetServiceTests
         _budgetsDb.Budgets.Add(CreateBudgetEntity(1, CurrentUserId, month));
         await _budgetsDb.SaveChangesAsync();
         _salaryService.GetPaySlipAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
-            .Returns(CreatePaySlip(month.AddMonths(-1), 1000m));
+            .Returns((PaySlip?)null);
 
         var exception = Assert.ThrowsAsync<InvalidOperationException>(
             () => _service.CreateBudgetAsync(
@@ -244,11 +244,11 @@ public sealed class BudgetServiceTests
     }
 
     [Test]
-    public async Task CreateBudgetAsync_PersistsConfirmedBudgetForCurrentUser()
+    public async Task CreateBudgetAsync_PersistsConfirmedManualAmountWithoutPayslipForCurrentUser()
     {
         var month = GetActiveSalaryMonth(PayDay);
-        _salaryService.GetPaySlipAsync(month.AddMonths(-1), Arg.Any<CancellationToken>())
-            .Returns(CreatePaySlip(month.AddMonths(-1), 4_000m));
+        _salaryService.GetPaySlipAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns((PaySlip?)null);
 
         var result = await _service.CreateBudgetAsync(
             new CreateBudgetRequest(4_000m, PayDay, month, month, true));
@@ -258,6 +258,7 @@ public sealed class BudgetServiceTests
         {
             Assert.That(entity.UserId, Is.EqualTo(CurrentUserId));
             Assert.That(entity.IsCommitted, Is.True);
+            Assert.That(entity.Amount, Is.EqualTo(4_000m));
             Assert.That(result.Single().Amount, Is.EqualTo(4_000m));
             Assert.That(
                 _budgetsDb.BudgetItems.Count(item => item.IsSystemGenerated),
