@@ -58,6 +58,19 @@ export function formatOverrideHistoryTime(value: string): string {
   return Number.isNaN(date.getTime()) ? 'Time unavailable' : timeFormat.format(date);
 }
 
+export function formatOverrideHistoryTimestamp(value: string, transactionDate: string, now = new Date()): string {
+  const changed = new Date(value);
+  if (Number.isNaN(changed.getTime())) return 'Date unavailable';
+
+  const today = calendarDateFormat.format(now);
+  // Bank dates represent a calendar day; override timestamps represent an instant.
+  const transactionDay = new Date(transactionDate.slice(0, 10) + 'T12:00:00');
+  const changedDay = calendarDateFormat.format(changed);
+  return !Number.isNaN(transactionDay.getTime()) && calendarDateFormat.format(transactionDay) === today && changedDay === today
+    ? timeFormat.format(changed)
+    : changedDay;
+}
+
 export function groupOverrideHistory(entries: readonly TransactionOverrideHistoryEntry[]) {
   const groups: { day: string; entries: TransactionOverrideHistoryEntry[] }[] = [];
   for (const entry of entries) {

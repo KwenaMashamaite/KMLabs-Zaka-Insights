@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import ts from 'typescript';
 import { LoadController } from '../src/shared/feedback/LoadController.ts';
-import { describeOverrideHistory, formatOverrideHistoryDate, formatOverrideHistoryTime, groupOverrideHistory, loadOverrideHistory, overrideHistoryKey } from '../src/features/transactions/viewmodels/transactionOverrideHistory.ts';
+import { describeOverrideHistory, formatOverrideHistoryDate, formatOverrideHistoryTime, formatOverrideHistoryTimestamp, groupOverrideHistory, loadOverrideHistory, overrideHistoryKey } from '../src/features/transactions/viewmodels/transactionOverrideHistory.ts';
 
 const source = await readFile(new URL('../src/features/transactions/services/TransactionsApiClient.ts', import.meta.url), 'utf8');
 const compiled = ts.transpileModule(source, {
@@ -16,7 +16,7 @@ const rows = [
   { id: 8, field: 'Category', previousValue: 'Household', newValue: null, changedAtUtc: '2026-12-14T15:42:00Z' },
   { id: 4, field: 'Description', previousValue: 'Coffee', newValue: 'Black coffee', changedAtUtc: '2025-12-13T09:10:00Z' },
 ];
-const record = { originalDescription: 'WOOLWORTHS FOOD', originalCategory: 'Groceries' };
+const record = { date: '2026-12-14', originalDescription: 'WOOLWORTHS FOOD', originalCategory: 'Groceries' };
 
 test('history uses the selected provider and record without changing server chronology or values', async () => {
   const signal = new AbortController().signal;
@@ -94,7 +94,7 @@ const screenJs = ts.transpileModule(screenSource, {
 }).outputText;
 const jsx = (type, props) => ({ type, props });
 const ui = (name) => ({ [name]: name });
-function renderHistory(data, onBack) {
+function renderHistory(data, onBack, transaction = record) {
   const module = { exports: {} };
   const mocks = {
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
@@ -108,7 +108,7 @@ function renderHistory(data, onBack) {
     '../../../../shared/feedback/useLoadRefreshControl': { useLoadRefreshControl: () => 'RefreshControl' },
     '../../../../theme/AppThemeProvider': { useAppTheme: () => ({ colors: {} }) },
     '../../../../theme/layoutTokens': { radius: { pill: 999 }, spacing: { xs: 4, sm: 8, md: 12 }, typography: {} },
-    '../../viewmodels/transactionOverrideHistory': { describeOverrideHistory, formatOverrideHistoryDate, formatOverrideHistoryTime, groupOverrideHistory },
+    '../../viewmodels/transactionOverrideHistory': { describeOverrideHistory, formatOverrideHistoryDate, formatOverrideHistoryTime, formatOverrideHistoryTimestamp, groupOverrideHistory },
     '../../viewmodels/useOverrideHistoryViewModel': { useOverrideHistoryViewModel: () => ({ data, refresh: () => {} }) },
     '../components/TransactionSummaryCard': ui('TransactionSummaryCard'),
   };
@@ -116,7 +116,7 @@ function renderHistory(data, onBack) {
     assert.ok(name in mocks, name);
     return mocks[name];
   }, module, module.exports);
-  return module.exports.OverrideHistoryView({ client: {}, navigation: { goBack: onBack }, transaction: record });
+  return module.exports.OverrideHistoryView({ client: {}, navigation: { goBack: onBack }, transaction });
 }
 
 function* walkHistory(node) {
@@ -141,4 +141,20 @@ test('history presents the compact summary and dated timeline with Back and no C
   assert.deepEqual(nodes.filter((node) => node.type === 'ControlIcon').map(({ props }) => props.name), ['edit', 'undo', 'edit']);
   assert.ok(nodes.some((node) => node.props.accessibilityLabel === 'Previous value: Household. New value: Groceries.'));
   assert.equal([...walkHistory(renderHistory([], () => {}))].find((node) => node.type === 'LoadBoundary').props.empty, true);
+});
+
+test('override timestamps show time only for a current-day transaction and override', () => {
+  const now = new Date(2026, 11, 14, 12);
+  const today = new Date(2026, 11, 14, 0, 15).toISOString();
+  const yesterday = new Date(2026, 11, 13, 23, 45).toISOString();
+  assert.equal(formatOverrideHistoryTimestamp(today, '2026-12-14T00:00:00Z', now), '00:15');
+  assert.equal(formatOverrideHistoryTimestamp(today, '2026-12-13', now), '14 Dec 2026');
+  assert.equal(formatOverrideHistoryTimestamp(yesterday, '2026-12-14', now), '13 Dec 2026');
+  assert.equal(formatOverrideHistoryTimestamp('invalid', '2026-12-14', now), 'Date unavailable');
+});
+
+test('history renders the date of each older change instead of a standalone time', () => {
+  const screen = renderHistory(rows, () => {}, { ...record, date: '2025-12-13' });
+  const timestamps = [...walkHistory(screen)].filter(({ props }) => /202[56]/.test(props.accessibilityLabel ?? ''));
+  assert.deepEqual(timestamps.map(({ props }) => props.children), ['14 Dec 2026', '14 Dec 2026', '13 Dec 2025']);
 });
