@@ -1,3 +1,4 @@
+import { InformationHelp, type InformationDocument } from 'kmlabs.components.reactnative';
 import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { usePreventRemove } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -21,6 +22,7 @@ import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../theme/layoutTokens';
+import { toggleHelp } from '../../settings/presentation/SettingsHelpFormats';
 import { TransactionCategoryArtwork } from '../../transactions/presentation/components/TransactionCategoryBadge';
 import type { Budget } from '../models/Budget';
 import type { BudgetItem } from '../models/BudgetItem';
@@ -57,6 +59,20 @@ interface NewBudgetItemWizardProps {
   navigation: NativeStackNavigationProp<BudgetStackParamList, 'BudgetItemForm'>;
 }
 
+const minimumTargetHelp = toggleHelp(
+  'minimum target',
+  'Choose whether the budget amount is a target to reach or a spending limit.',
+  'The amount is a minimum target. Aim to reach or exceed it.',
+  'The amount is a spending limit. Aim to stay at or below it.',
+);
+
+const recurringItemHelp = toggleHelp(
+  'recurring item',
+  'Choose whether this item should carry over to the next budget month.',
+  'The item carries over when the next consecutive budget period is created. It does not carry over if a month is skipped.',
+  'The item stays in this budget period only.',
+);
+
 export function NewBudgetItemWizard({ budget, client, items, navigation }: NewBudgetItemWizardProps) {
   const { colors } = useAppTheme();
   const [matching, setMatching] = useState(false);
@@ -66,7 +82,6 @@ export function NewBudgetItemWizard({ budget, client, items, navigation }: NewBu
   const [componentDraft, setComponentDraft] = useState<number[]>([]);
   const [rulesExpanded, setRulesExpanded] = useState(true);
   const [query, setQuery] = useState('');
-  const [showHelp, setShowHelp] = useState<'minimum' | 'recurring' | null>(null);
   const month = canonicalBudgetMonth(budget.month);
   const periodLabel = formatLongMonth(budget.month);
   const loadItems = useCallback((signal: AbortSignal) => client.getBudgetItems(budget.id, month, signal), [client, budget.id, month]);
@@ -286,12 +301,10 @@ export function NewBudgetItemWizard({ budget, client, items, navigation }: NewBu
             leading={<BudgetItemIcon icon={model.icon} size={28} />} onPress={() => setPicker('icon')} />
           <Panel style={styles.choices}>
             <WizardToggle label="Minimum target" description={minimumHelp} enabled={model.isMinimumAmount} onChange={model.setIsMinimumAmount}
-              onHelp={() => setShowHelp(showHelp === 'minimum' ? null : 'minimum')} />
-            {showHelp === 'minimum' ? <Text style={[typography.caption, { color: colors.informationText }]}>Turn this on for an amount you want to reach or exceed.</Text> : null}
+              information={minimumTargetHelp} />
             <View style={[styles.divider, { backgroundColor: colors.softBorder }]} />
             <WizardToggle label="Recurring item" description={recurringHelp} enabled={model.isRecurring} onChange={model.setIsRecurring}
-              onHelp={() => setShowHelp(showHelp === 'recurring' ? null : 'recurring')} />
-            {showHelp === 'recurring' ? <Text style={[typography.caption, { color: colors.informationText }]}>The item carries forward when the next salary month is created.</Text> : null}
+              information={recurringItemHelp} />
           </Panel>
         </>}
       </View>
@@ -311,17 +324,15 @@ function WizardStep({ label, number, active, complete = false }: { label: string
   </View>;
 }
 
-function WizardToggle({ label, description, enabled, onChange, onHelp }: {
-  label: string; description: string; enabled: boolean; onChange: (value: boolean) => void; onHelp: () => void;
+function WizardToggle({ label, description, enabled, onChange, information }: {
+  label: string; description: string; enabled: boolean; onChange: (value: boolean) => void; information: InformationDocument;
 }) {
   const { colors } = useAppTheme();
   return <View style={styles.row}>
     <View style={styles.fill}>
       <View style={styles.row}>
         <Text style={[typography.body, styles.strong, { color: colors.text }]}>{label}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel={`About ${label.toLowerCase()}`} hitSlop={10} onPress={onHelp}>
-          <ControlIcon name="info" color={colors.muted} size={16} />
-        </Pressable>
+        <InformationHelp document={information} subject={label} />
       </View>
       <Text style={[typography.caption, { color: colors.muted }]}>{description}</Text>
     </View>
