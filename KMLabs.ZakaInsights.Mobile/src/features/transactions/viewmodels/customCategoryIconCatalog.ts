@@ -41,7 +41,30 @@ const generalIcons: CustomCategoryIconOption[] = budgetIconOptions.map((option) 
   return option;
 });
 
-export const customCategoryIcons: readonly CustomCategoryIconOption[] = [...granularIcons, ...generalIcons];
+const moneyFlowIcons: CustomCategoryIconOption[] = [
+  { key: 'money-in', label: 'Money in', group: 'Money flow', keywords: 'inflow incoming credit received deposit income',
+    source: require('../../../../assets/budget-icons/income.webp') },
+  { key: 'money-out', label: 'Money out', group: 'Money flow', keywords: 'outflow outgoing debit paid expense withdrawal spending',
+    source: require('../../../../assets/budget-icons/shopping.webp') },
+  { key: 'bank-transfer', label: 'Bank transfer', group: 'Money flow', keywords: 'eft payment transfer between accounts send receive',
+    source: require('../../../../assets/about/transfer.webp') },
+  { key: 'cash-withdrawal', label: 'Cash withdrawal', group: 'Money flow', keywords: 'atm cash out notes cash machine',
+    source: require('../../../../assets/feature-icons/wallet.webp') },
+  { key: 'refund', label: 'Refund', group: 'Money flow', keywords: 'reversal returned purchase merchant refund',
+    source: require('../../../../assets/feature-icons/refresh.webp') },
+  { key: 'reimbursement', label: 'Reimbursement', group: 'Money flow', keywords: 'expense claim repayment receipt',
+    source: require('../../../../assets/feature-icons/receipt.webp') },
+  { key: 'interest-earned', label: 'Interest earned', group: 'Money flow', keywords: 'interest savings yield bank earnings',
+    source: require('../../../../assets/feature-icons/chart.webp') },
+  { key: 'debit-order', label: 'Debit order', group: 'Money flow', keywords: 'direct debit recurring automatic scheduled payment',
+    source: require('../../../../assets/feature-icons/calendar.webp') },
+  { key: 'employee-benefits', label: 'Employee benefits', group: 'Money', keywords: 'work employer allowance perks compensation',
+    source: require('../../../../assets/about/benefits.webp') },
+  { key: 'savings-goal', label: 'Savings goal', group: 'Money', keywords: 'saving target set aside goal contribution',
+    source: require('../../../../assets/about/goal.webp') },
+];
+
+export const customCategoryIcons: readonly CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...generalIcons];
 
 const iconsByKey = new Map(customCategoryIcons.map((option) => [option.key, option]));
 function normalize(value: string): string {

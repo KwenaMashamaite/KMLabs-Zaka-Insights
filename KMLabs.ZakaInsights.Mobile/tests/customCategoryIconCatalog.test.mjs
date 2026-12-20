@@ -37,3 +37,33 @@ test('sprite coordinates are unique and bounded, and granular keywords work afte
   assert.ok(search('wi-fi').some(({ key }) => key === 'custom-broadband'));
   assert.ok(search('Craft BEER').some(({ key }) => key === 'custom-beer'));
 });
+
+test('Money in and Money out are searchable category icons with distinct existing artwork', () => {
+  const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  const incoming = find('money-in');
+  const outgoing = find('money-out');
+  assert.equal(incoming.label, 'Money in');
+  assert.equal(outgoing.label, 'Money out');
+  assert.equal(incoming.group, 'Money flow');
+  assert.equal(outgoing.group, incoming.group);
+  assert.equal(incoming.source, budget.findBudgetIcon('income').source);
+  assert.equal(outgoing.source, budget.findBudgetIcon('shopping').source);
+  assert.notEqual(incoming.source, outgoing.source);
+  assert.ok(search('money in').some(({ key }) => key === 'money-in'));
+  assert.ok(search('outflow').some(({ key }) => key === 'money-out'));
+  assert.equal(budget.findBudgetIcon('money-in'), undefined);
+  assert.equal(budget.findBudgetIcon('money-out'), undefined);
+});
+
+test('additional category choices resolve by saved key and common search terms', () => {
+  const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  for (const [key, query] of [
+    ['bank-transfer', 'eft'], ['cash-withdrawal', 'atm'], ['refund', 'merchant refund'],
+    ['reimbursement', 'expense claim'], ['interest-earned', 'savings yield'],
+    ['debit-order', 'direct debit'], ['employee-benefits', 'employer allowance'],
+    ['savings-goal', 'saving target'],
+  ]) {
+    assert.ok(find(key)?.source, key);
+    assert.ok(search(query).some((option) => option.key === key), query);
+  }
+});
