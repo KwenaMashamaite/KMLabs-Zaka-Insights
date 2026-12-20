@@ -33,6 +33,33 @@ export function applyComponentTreatment(id: number, treatment: ComponentTreatmen
   };
 }
 
+export const budgetRuleCategoryKey = (name: string) => name.trim().toLowerCase();
+
+export function sharedBankRuleCategories(
+  providers: readonly string[],
+  options: readonly { provider: string; categories: readonly string[] }[],
+): string[] {
+  const [first, ...rest] = [...new Set(providers)];
+  if (!first) return [];
+  const categoriesFor = (provider: string) => options.find((option) => option.provider === provider)?.categories ?? [];
+  const common = new Map(categoriesFor(first).filter((name) => name.trim()).map((name) => [budgetRuleCategoryKey(name), name.trim()]));
+  for (const provider of rest) {
+    const available = new Set(categoriesFor(provider).map(budgetRuleCategoryKey));
+    for (const key of common.keys()) {
+      if (!available.has(key)) common.delete(key);
+    }
+  }
+  return [...common.values()];
+}
+
+export function isBudgetRuleCategoryAvailable(
+  name: string, bankCategories: readonly string[], customCategories: readonly { name: string }[],
+): boolean {
+  const key = budgetRuleCategoryKey(name);
+  return !key || bankCategories.some((category) => budgetRuleCategoryKey(category) === key)
+    || customCategories.some((category) => budgetRuleCategoryKey(category.name) === key);
+}
+
 export function isBudgetRuleValid(providers: string[], category: string, description: string, match: number | null, exactOptions: string[]): boolean {
   const value = description.trim();
   if (!providers.length || (!category.trim() && !value)) return false;
