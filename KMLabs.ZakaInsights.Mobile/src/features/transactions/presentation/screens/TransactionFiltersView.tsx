@@ -13,6 +13,7 @@ import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
 import { SelectField } from '../../../../shared/components/SelectField';
+import { TextLink } from '../../../../shared/components/TextLink';
 import { TextField } from '../../../../shared/components/TextField';
 import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { LoadingSkeleton } from '../../../../shared/feedback/LoadingSkeleton';
@@ -24,7 +25,7 @@ import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { useTransactionFiltersViewModel } from '../../viewmodels/useTransactionFiltersViewModel';
 import {
   accountKey, availableAccounts, measureBounds, MeasureField, selectedAccountKeys,
-  normalizeTransactionSort, transactionMonthOptions, withAccountKeys, withProviders,
+  normalizeTransactionSort, transactionFilterActivity, transactionMonthOptions, withAccountKeys, withProviders,
 } from '../../viewmodels/transactionFilterDraft';
 import { formatTransactionPeriod } from '../../viewmodels/transactionFormatting';
 import { TransactionFilterCategorySheet } from '../components/TransactionFilterCategorySheet';
@@ -32,6 +33,7 @@ import { TransactionAmountBounds } from '../components/TransactionAmountBounds';
 import { TransactionFilterSelectionSheet } from '../components/TransactionFilterSelectionSheet';
 import { TransactionFilterGroupRow } from '../components/TransactionFilterGroupRow';
 import { useCategoryIconPreferences } from '../CategoryIconPreferences';
+import { GroupingHint } from '../components/GroupingCategoryFields';
 import { TransactionCategoryArtwork } from '../components/TransactionCategoryBadge';
 import { TransactionPeriodSheet } from '../components/TransactionPeriodSheet';
 
@@ -89,7 +91,20 @@ export function TransactionScopeView({ client, filter, title = 'Filter transacti
   const clearBalance = () => viewModel.setFilter(normalizeTransactionSort({
     ...draft, minimumBalance: '', maximumBalance: '',
   }, viewModel.accounts));
-  const advancedErrors = measureBounds.slice(1).some(([min, max]) => viewModel.errors[min] || viewModel.errors[max]);
+  const activity = transactionFilterActivity(draft, viewModel.defaultMonth ?? filter.month);
+  const balanceRestriction = !viewModel.singleAccount && Boolean(draft.minimumBalance?.trim() || draft.maximumBalance?.trim());
+  const advancedErrors = measureBounds.slice(1).some(([min, max]) => viewModel.errors[min] || viewModel.errors[max]) || balanceRestriction;
+  const expanded = advanced || advancedErrors;
+  const advancedFields = measureBounds.slice(1).map(([minimum, maximum, label]) => (
+    <View key={minimum} style={[styles.advancedField, { borderTopColor: colors.softBorder, borderTopWidth: StyleSheet.hairlineWidth }]}>
+      {label === 'Balance' && !viewModel.singleAccount ? <>
+        <Text style={[typography.compactLabel, { color: colors.muted }]}>{label}</Text>
+        <GroupingHint>Select one account to filter by balance.</GroupingHint>
+        {balanceRestriction ? <TextLink label="Clear balance filters" onPress={clearBalance} /> : null}
+      </> : <TransactionAmountBounds label={label} compact minimum={minimum} maximum={maximum}
+        values={draft} errors={viewModel.errors} onChange={changeMeasure} />}
+    </View>
+  ));
 
   const fields = (
       <View style={styles.fields}>
@@ -121,7 +136,8 @@ export function TransactionScopeView({ client, filter, title = 'Filter transacti
               onPress={() => setSheet('category')} />
             <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.softBorder }}>
               <SearchField appearance="embedded" accessibilityLabel="Search transaction descriptions"
-                placeholder="Search transaction descriptions" value={draft.description} onChangeText={(description) => update({ description })} />
+                placeholder="Search transaction descriptions" value={draft.description} onChangeText={(description) => update({ description })}
+                onClear={() => update({ description: '' })} clearAccessibilityLabel="Clear transaction description" />
             </View>
           </Panel>
         </> : <>
@@ -146,8 +162,10 @@ export function TransactionScopeView({ client, filter, title = 'Filter transacti
         <TransactionAmountBounds label="Amount" compact={isSheet} minimum="minimumAmount" maximum="maximumAmount"
           values={draft} errors={viewModel.errors} onChange={changeMeasure} />
         {isSheet ? <Panel style={styles.groupCard}>
-          <TransactionFilterGroupRow label="Advanced filters" icon={<AppArtwork name="filter" size={26} />} expanded={advanced || advancedErrors}
-            onPress={() => setAdvanced(!(advanced || advancedErrors))} disabled={advancedErrors} />
+          <TransactionFilterGroupRow label="Advanced filters" icon={<AppArtwork name="filter" size={26} />}
+            value={activity.advanced ? activity.advanced + ' active' : undefined} highlightValue={activity.advanced > 0} expanded={expanded}
+            onPress={() => setAdvanced(!expanded)} disabled={advancedErrors} />
+          {expanded ? <View style={styles.advancedBody}>{advancedFields}</View> : null}
         </Panel> : <View style={styles.actions}>
           <ActionButton label={advanced || advancedErrors ? 'Hide advanced' : 'Advanced'} variant="secondary" style={styles.secondary}
             onPress={() => setAdvanced(!(advanced || advancedErrors))} disabled={advancedErrors} />
@@ -157,12 +175,12 @@ export function TransactionScopeView({ client, filter, title = 'Filter transacti
             setAdvanced(false);
           }} />
         </View>}
-        {viewModel.errors.scope ? (
+        {viewModel.errors.scope && !(isSheet && balanceRestriction && viewModel.errors.scope.startsWith('Select one account')) ? (
           <FeedbackNotice title="Check the account selection" message={viewModel.errors.scope} tone="warning"
             actionLabel={draft.minimumBalance || draft.maximumBalance ? 'Clear balance filters' : undefined}
             onAction={clearBalance} />
         ) : null}
-        {advanced || advancedErrors ? (
+        {!isSheet && expanded ? (
           <View style={styles.fields}>
             <Text accessibilityRole="header" style={[typography.compactLabel, { color: colors.muted }]}>Advanced filters</Text>
             {measureBounds.slice(1).map(([minimum, maximum, label]) =>
@@ -205,7 +223,7 @@ export function TransactionScopeView({ client, filter, title = 'Filter transacti
   const count = viewModel.resultCount;
   const canApply = ready && Object.keys(viewModel.errors).length === 0;
   const sheetActions = <View style={[styles.actions, (width < 355 || fontScale > 1.3) && { flexDirection: 'column' }]}>
-    <ActionButton label="Reset" icon="undo" variant="secondary" onPress={reset} style={styles.secondary} />
+    <ActionButton label="Reset" icon="undo" variant="secondary" disabled={!activity.total} onPress={reset} style={styles.secondary} />
     <ActionButton label="Apply filters" accessibilityLabel={count === undefined ? 'Apply filters' : 'Apply filters, ' + count + ' transactions'}
       trailingContent={count === undefined ? undefined : (color) => <View style={[styles.count, { backgroundColor: color + '18' }]}>
         <Text style={[typography.caption, { color, fontWeight: '700' }]}>{count}</Text>
@@ -236,5 +254,7 @@ const styles = StyleSheet.create({
   secondary: { flex: 1, minWidth: 0 },
   primary: { flex: 2, minWidth: 0 },
   groupCard: { paddingVertical: 0, gap: 0 },
+  advancedBody: { paddingBottom: spacing.sm },
+  advancedField: { paddingVertical: spacing.sm, gap: spacing.xs },
   count: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radius.lg },
 });

@@ -5,8 +5,8 @@ import { useSessionInteraction } from '../../../../shared/interaction/SessionAct
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
 
-export function TransactionFilterGroupRow({ label, value, icon, onPress, disabled = false, separator = false, expanded }: {
-  label: string; value?: string; icon: ReactNode; onPress: () => void; disabled?: boolean; separator?: boolean; expanded?: boolean;
+export function TransactionFilterGroupRow({ label, value, icon, onPress, disabled = false, separator = false, expanded, highlightValue = false }: {
+  label: string; value?: string; icon: ReactNode; onPress: () => void; disabled?: boolean; separator?: boolean; expanded?: boolean; highlightValue?: boolean;
 }) {
   const { colors } = useAppTheme();
   const interact = useSessionInteraction();
@@ -16,7 +16,7 @@ export function TransactionFilterGroupRow({ label, value, icon, onPress, disable
       (disabled || pressed) && { opacity: disabled ? 0.5 : 0.75 }]}>
     {icon}
     <Text style={[typography.body, styles.label, { color: colors.text, fontWeight: '700' }]}>{label}</Text>
-    {value ? <Text style={[typography.caption, styles.value, { color: colors.muted }]}>{value}</Text> : null}
+    {value ? <Text style={[typography.caption, styles.value, { color: highlightValue ? colors.informationText : colors.muted }]}>{value}</Text> : null}
     <View style={expanded ? { transform: [{ rotate: '180deg' }] } : undefined}>
       <ControlIcon name={expanded === undefined ? 'chevron-right' : 'chevron-down'} color={colors.muted} size={16} />
     </View>
