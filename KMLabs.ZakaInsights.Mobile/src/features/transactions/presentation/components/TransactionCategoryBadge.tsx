@@ -1,4 +1,5 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
+import { useCategoryIconPreferences } from '../CategoryIconPreferences';
 import { AppArtwork, type AppArtworkName } from '../../../../shared/components/AppArtwork';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
@@ -36,12 +37,13 @@ export function TransactionCategoryArtwork({ category, icon, size = 34 }: { cate
     : <AppArtwork name={artwork ?? 'category'} size={size} />;
 }
 
-export function TransactionCategoryBadge({ category }: { category: string }) {
+export function TransactionCategoryBadge({ category, icon }: { category: string; icon?: string }) {
   const { colors } = useAppTheme();
   const label = category.trim() || 'Uncategorised';
+  const { iconFor } = useCategoryIconPreferences();
   return (
     <View style={[styles.badge, { backgroundColor: colors.informationSurface }]}>
-      <TransactionCategoryArtwork category={label} size={19} />
+      <TransactionCategoryArtwork category={label} icon={icon ?? iconFor(label)} size={19} />
       <Text style={[styles.label, { color: colors.informationText }]}>{label}</Text>
     </View>
   );

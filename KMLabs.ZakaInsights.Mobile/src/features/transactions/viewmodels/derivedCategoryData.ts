@@ -2,6 +2,7 @@ import type { TransactionAccount, TransactionFilter, TransactionRecord } from '.
 import type { ITransactionsApiClient } from '../services/ITransactionsApiClient';
 import { buildProviderTransactionQueries, deriveSummaries, formatMonth, monthEnd, monthKey, monthStart, uniqueProviders } from './transactionFormatting';
 
+import type { BankCategoryIcon } from '../models/BankCategoryIcon';
 import type { CustomTransactionCategory } from '../models/CustomTransactionCategory';
 import type { TransactionCategoryRuleOptions } from '../models/TransactionCategoryRuleOptions';
 
@@ -113,12 +114,16 @@ export function summarizeCategoryBreakdown(transactions: TransactionRecord[]) {
   };
 }
 
-type TransactionCategoryPeriodClient = CategoryClient & Pick<ITransactionsApiClient, 'getCustomCategories' | 'getCategoryOptions'>;
+type TransactionCategoryPeriodClient = CategoryClient & Pick<ITransactionsApiClient, 'getCustomCategories' | 'getCategoryOptions' | 'getBankCategoryIcons'>;
 
 export async function loadTransactionCategoryPeriod(client: TransactionCategoryPeriodClient, selected: string | undefined,
   previous: string | undefined, signal: AbortSignal) {
-  const [accounts, custom, options] = await Promise.all([
+  const [accounts, custom, options, bankIcons] = await Promise.all([
     client.getAccounts(signal), client.getCustomCategories(signal), client.getCategoryOptions(signal),
+    client.getBankCategoryIcons(signal).catch((failure: unknown) => {
+      if (signal.aborted) throw failure;
+      return undefined;
+    }),
   ]);
   if (!Array.isArray(accounts) || !Array.isArray(custom) || !Array.isArray(options)) {
     throw new Error('The category response is incomplete.');
@@ -126,7 +131,7 @@ export async function loadTransactionCategoryPeriod(client: TransactionCategoryP
   const months = categoryStatementMonths(accounts);
   const valid = (value: string | undefined): value is string => value === allCategoryPeriod || Boolean(value && months.includes(value));
   const month = valid(selected) ? selected : valid(previous) ? previous : months[0] ?? allCategoryPeriod;
-  return { month, months, custom, options, transactions: await loadCategoryRecords(client, accounts, month, null, signal) };
+  return { month, months, custom, options, bankIcons, transactions: await loadCategoryRecords(client, accounts, month, null, signal) };
 }
 
 export interface TransactionCategoryListItem {
@@ -135,20 +140,22 @@ export interface TransactionCategoryListItem {
   amount: number;
   providers: string[];
   custom?: CustomTransactionCategory;
+  bankIcon?: string | null;
   matches: TransactionCategoryMatch[];
 }
 
 const categoryKey = (name: string) => name.trim().toLowerCase();
 
 export function transactionCategoryLists(transactions: readonly TransactionRecord[], custom: readonly CustomTransactionCategory[],
-  options: readonly TransactionCategoryRuleOptions[], period: string) {
+  options: readonly TransactionCategoryRuleOptions[], period: string, bankIcons?: readonly BankCategoryIcon[]) {
+  const bankIconsByName = new Map((bankIcons ?? []).map((entry) => [categoryKey(entry.category), entry.icon]));
   const customByName = new Map(custom.map((category) => [categoryKey(category.name), category]));
   const bank = new Map<string, TransactionCategoryListItem>();
   const own = new Map<string, TransactionCategoryListItem>();
   const ensure = (name: string, category?: CustomTransactionCategory) => {
     const key = categoryKey(name);
     const map = category ? own : bank;
-    const item = map.get(key) ?? { name: category?.name ?? name, transactionCount: 0, amount: 0, providers: [], matches: [], custom: category };
+    const item = map.get(key) ?? { name: category?.name ?? name, transactionCount: 0, amount: 0, providers: [], matches: [], custom: category, bankIcon: category || !bankIcons ? undefined : bankIconsByName.get(key) ?? null };
     map.set(key, item);
     return item;
   };

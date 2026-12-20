@@ -51,13 +51,13 @@ export function GroupingPickerField({ label, value, icon, provider, hint, disabl
   );
 }
 
-export function GroupingChoiceRow({ option, selected, multiple, onPress }: {
-  option: GroupingChoiceOption; selected: boolean; multiple?: boolean; onPress: () => void;
+export function GroupingChoiceRow({ option, selected, multiple, disabled = false, onPress }: {
+  option: GroupingChoiceOption; selected: boolean; multiple?: boolean; disabled?: boolean; onPress: () => void;
 }) {
   const { colors } = useAppTheme();
   const recordInteraction = useSessionInteraction();
   return (
-    <Pressable accessibilityRole={multiple ? 'checkbox' : 'radio'} accessibilityState={{ checked: selected }}
+    <Pressable accessibilityRole={multiple ? 'checkbox' : 'radio'} accessibilityState={{ checked: selected, disabled }} disabled={disabled}
       onPress={() => { recordInteraction(); onPress(); }} style={({ pressed }) => pressed && styles.pressed}>
       <Panel style={[styles.row, selected && { backgroundColor: colors.informationSurface, borderColor: colors.informationText }]}>
         {option.provider ? <BankProviderIcon provider={option.provider} /> : option.controlIcon ? <ControlIcon name={option.controlIcon} color={colors.muted} size={28} /> : option.icon ? (

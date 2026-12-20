@@ -19,7 +19,7 @@ export type TransactionStackParamList = {
   Split: { transaction: TransactionRecord; originRouteKey: string; split?: TransactionSplit };
   OverrideHistory: { transaction: TransactionRecord };
   DerivedCategories: { month?: string } | undefined;
-  CategoryBreakdown: { category: string; month: string; customCategory?: CustomTransactionCategory; matches?: TransactionCategoryMatch[] };
+  CategoryBreakdown: { category: string; month: string; customCategory?: CustomTransactionCategory; bankIcon?: string | null; matches?: TransactionCategoryMatch[] };
   TransferRuleForm: { rule?: PersonalTransferRule } | undefined;
   TransferRules: { deletedRuleId?: number; deletedRuleName?: string; savedRule?: boolean } | undefined;
   TransferRuleDetail: { kind: 'system'; rule: SystemTransferRule } | { kind: 'personal'; rule: PersonalTransferRule };

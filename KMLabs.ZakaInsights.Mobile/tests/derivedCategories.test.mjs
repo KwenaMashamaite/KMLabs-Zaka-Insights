@@ -115,13 +115,13 @@ test('all-time includes unused bank and custom definitions, while months show on
   const calls = [];
   const client = {
     getAccounts: async () => [bankA, bankB], getCustomCategories: async () => own,
-    getCategoryOptions: async () => options,
+    getCategoryOptions: async () => options, getBankCategoryIcons: async () => [{ category: 'fees', icon: 'custom-car-wash' }],
     queryTransactions: async (queries) => { calls.push(queries); return { transactions: scopedRows }; },
   };
   const load = await loadTransactionCategoryPeriod(client, 'all', undefined, new AbortController().signal);
   assert.equal(load.month, 'all');
   assert.ok(calls[0].every(({ filter }) => filter.fromDate === null && filter.toDate === null));
-  const all = transactionCategoryLists(load.transactions, load.custom, load.options, load.month);
+  const all = transactionCategoryLists(load.transactions, load.custom, load.options, load.month, load.bankIcons);
   assert.deepEqual(all.custom.map(({ name, transactionCount, amount }) => [name, transactionCount, amount]), [
     ['Groceries', 3, 95], ['Unused', 0, 0],
   ]);
@@ -130,6 +130,9 @@ test('all-time includes unused bank and custom definitions, while months show on
     ['Fees', 2], ['Other', 0], ['Travel', 0],
   ]);
   assert.equal(all.bank.some(({ name }) => name === 'Groceries'), false);
+  assert.equal(all.bank.find(({ name }) => name === 'Fees').bankIcon, 'custom-car-wash');
+  assert.equal(all.bank.find(({ name }) => name === 'Travel').bankIcon, null);
+  assert.equal(all.custom[0].bankIcon, undefined);
   const monthly = transactionCategoryLists(scopedRows, own, options, '2026-12');
   assert.deepEqual(monthly.custom.map(({ name }) => name), ['Groceries']);
   assert.equal(monthly.bank.length, 1);
@@ -146,4 +149,15 @@ test('bank category details use exact spelling per provider rather than losing m
   ]);
   assert.deepEqual(calls[0].map(({ provider, filter }) => [provider, filter.category, filter.fromDate]),
     [['Bank A', 'Fees', null], ['Bank B', 'fees', null]]);
+});
+
+test('optional bank icon metadata failure never blocks real transaction category data', async () => {
+  const custom = [{ id: 1, name: 'Groceries', icon: 'custom-tea' }];
+  const result = await loadTransactionCategoryPeriod({
+    getAccounts: async () => [bankA, bankB], getCustomCategories: async () => custom,
+    getCategoryOptions: async () => [], getBankCategoryIcons: async () => { throw new Error('Offline icon metadata'); },
+    queryTransactions: async () => ({ transactions: rows }),
+  }, 'all', undefined, new AbortController().signal);
+  assert.equal(result.bankIcons, undefined);
+  assert.equal(transactionCategoryLists(result.transactions, result.custom, result.options, result.month).custom[0].transactionCount, 3);
 });

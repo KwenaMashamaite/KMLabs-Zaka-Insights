@@ -15,13 +15,14 @@ import { TransactionCategoryBadge } from './TransactionCategoryBadge';
 
 interface LedgerTransactionRowProps {
   transaction: TransactionRecord;
+  categoryIcon?: string;
   onPress?: () => void;
   rowRef?: Ref<View>;
   showBalance?: boolean;
   showDate?: boolean;
 }
 
-export function LedgerTransactionRow({ transaction, onPress, rowRef, showBalance = false, showDate = false }: LedgerTransactionRowProps) {
+export function LedgerTransactionRow({ transaction, categoryIcon, onPress, rowRef, showBalance = false, showDate = false }: LedgerTransactionRowProps) {
   const { themeMode } = useAppTheme();
   const { amount, direction } = ledgerAmount(transaction);
   const description = transaction.nameOverride?.trim() || transaction.descriptionOverride || transaction.description || 'Transaction';
@@ -29,7 +30,7 @@ export function LedgerTransactionRow({ transaction, onPress, rowRef, showBalance
   const match = transferMatchPresentation(transaction, themeMode);
   const splitLabel = transaction.isSplitParent ? 'Split' : transaction.parentTransactionId != null ? 'Split item' : undefined;
 
-  return <LedgerTransactionCard description={description} category={category} provider={transaction.provider}
+  return <LedgerTransactionCard description={description} category={category} categoryIcon={categoryIcon} provider={transaction.provider}
     accountNumber={transaction.accountNumber} amount={amount} direction={direction}
     date={showDate ? transaction.date : undefined} balance={showBalance ? transaction.balance : undefined}
     splitLabel={splitLabel} transferLabel={match?.label} transferColor={match && 'foreground' in match ? match.foreground : undefined}
@@ -40,6 +41,7 @@ export function LedgerTransactionRow({ transaction, onPress, rowRef, showBalance
 interface LedgerTransactionCardProps {
   description: string;
   category: string;
+  categoryIcon?: string;
   provider: string;
   accountNumber?: string | null;
   amount: number | null;
@@ -55,7 +57,7 @@ interface LedgerTransactionCardProps {
 }
 
 /** Shared transaction presentation. Without an action it is a read-only card, not a button. */
-export function LedgerTransactionCard({ description, category, provider, accountNumber, amount, direction, date, balance,
+export function LedgerTransactionCard({ description, category, categoryIcon, provider, accountNumber, amount, direction, date, balance,
   splitLabel, transferLabel, transferColor, emphasis, rowRef, onPress }: LedgerTransactionCardProps) {
   const { colors } = useAppTheme();
   const metadata = [bankProviderPresentation(provider).label, ledgerAccountSuffix(accountNumber ?? '')].filter(Boolean).join(' · ');
@@ -75,7 +77,7 @@ export function LedgerTransactionCard({ description, category, provider, account
       </View>
       <View style={styles.details}>
         <Text style={[styles.title, { color: colors.text }]}>{description}</Text>
-        <TransactionCategoryBadge category={category} />
+        <TransactionCategoryBadge category={category} icon={categoryIcon} />
       </View>
       {date ? <Text style={[typography.caption, { color: colors.muted }]}>{ledgerDateLabel(date.slice(0, 10))}</Text> : null}
       {balance != null ? <Text style={[typography.caption, { color: colors.muted }]}>Balance · {formatMoney(balance)}</Text> : null}

@@ -8,19 +8,22 @@ import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
 import type { TransactionCategoryListItem } from '../../viewmodels/derivedCategoryData';
 import { formatMoney } from '../../viewmodels/transactionFormatting';
+import { useCategoryIconPreferences } from '../CategoryIconPreferences';
 import { TransactionCategoryArtwork } from './TransactionCategoryBadge';
 
 export function TransactionCategoryListCard({ item, onPress }: { item: TransactionCategoryListItem; onPress: () => void }) {
   const { colors } = useAppTheme();
   const recordInteraction = useSessionInteraction();
   const count = item.transactionCount;
+  const { iconFor } = useCategoryIconPreferences();
+  const icon = item.custom ? item.custom.icon : item.bankIcon === undefined ? iconFor(item.name) : item.bankIcon;
   const countLabel = count === 0 ? 'No transactions' : count + (count === 1 ? ' transaction' : ' transactions');
   const bankLabels = item.providers.map((provider) => bankProviderPresentation(provider).label);
   return <Pressable accessibilityRole="button" accessibilityLabel={[item.name, ...bankLabels, countLabel,
     count > 0 ? formatMoney(item.amount) : undefined].filter(Boolean).join(', ')}
     onPress={() => { recordInteraction(); onPress(); }} style={({ pressed }) => pressed && styles.pressed}>
     <Panel style={styles.row}>
-      <TransactionCategoryArtwork category={item.name} icon={item.custom?.icon ?? undefined} />
+      <TransactionCategoryArtwork category={item.name} icon={icon ?? undefined} />
       <View style={styles.copy}>
         <Text style={[typography.body, styles.strong, { color: colors.text }]}>{item.name}</Text>
         <View style={styles.metadata}>

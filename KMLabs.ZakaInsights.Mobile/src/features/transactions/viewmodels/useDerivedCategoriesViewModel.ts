@@ -17,6 +17,6 @@ export function useDerivedCategoriesViewModel(client: ITransactionsApiClient, in
   const state = useLoadBoundary(selectedMonth ?? 'default', load);
   const month = state.data?.month ?? selectedMonth;
   const items = useMemo(() => transactionCategoryLists(state.data?.transactions ?? [],
-    state.data?.custom ?? [], state.data?.options ?? [], month ?? ''), [state.data, month]);
+    state.data?.custom ?? [], state.data?.options ?? [], month ?? '', state.data?.bankIcons), [state.data, month]);
   return { state, items, month, months: state.data?.months ?? knownMonths, selectMonth };
 }

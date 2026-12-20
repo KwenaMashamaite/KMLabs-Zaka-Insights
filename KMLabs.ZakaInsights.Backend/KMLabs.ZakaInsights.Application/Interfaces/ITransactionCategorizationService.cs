@@ -9,6 +9,24 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
     public interface ITransactionCategorizationService
     {
         /// <summary>
+        /// Gets the signed-in user's selected icons for imported bank categories.
+        /// </summary>
+        /// <param name="ct">Stops the read when requested.</param>
+        /// <returns>The user's assigned icons.</returns>
+        Task<IReadOnlyList<BankTransactionCategoryIcon>> GetBankCategoryIconsAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// Changes the signed-in user's icon for an imported bank category without modifying bank data.
+        /// </summary>
+        /// <param name="request">The category name and optional icon. Null clears the preference.</param>
+        /// <param name="ct">Stops the operation when requested.</param>
+        /// <returns>The resulting selection.</returns>
+        /// <exception cref="InvalidOperationException">The icon is invalid or the user does not have the category.</exception>
+        Task<BankTransactionCategoryIcon> SaveBankCategoryIconAsync(
+            SaveBankTransactionCategoryIconRequest request,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Transaction categories owned by the signed-in user.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>

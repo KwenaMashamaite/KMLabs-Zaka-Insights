@@ -28,10 +28,12 @@ test('bank and custom categories are peer views inside Transaction categories, n
 
 test('custom-category add/edit follows one staged sheet, with saving restricted to valid changes', async () => {
   const editor = await read('presentation/components/CustomCategoryEditor.tsx');
-  assert.match(editor, /key=\{selecting \? 'custom-icon-picker' : 'custom-category-form'\}/);
-  assert.match(editor, /title=\{selecting \? 'Category icon' : category \? 'Edit custom category' : 'New custom category'\}/);
-  assert.match(editor, /searchCustomCategoryIcons\(search\)/);
-  assert.match(editor, /<GroupingChoiceRow/);
+  assert.match(editor, /if \(selecting\) return <CategoryIconPicker key="custom-icon-picker"/);
+  assert.match(editor, /<BottomSheet key="custom-category-form"/);
+  assert.match(editor, /title=\{category \? 'Edit custom category' : 'New custom category'\}/);
+  const picker = await read('presentation/components/CategoryIconPicker.tsx');
+  assert.match(picker, /searchCustomCategoryIcons\(search\)/);
+  assert.match(picker, /<GroupingChoiceRow/);
   assert.match(editor, /name.trim\(\) !== category.name \|\| icon !== initialIcon/);
   assert.match(editor, /if \(!canSave \|\| flight.current\) return;/);
   assert.match(editor, /icon !== initialIcon \? icon : undefined/);

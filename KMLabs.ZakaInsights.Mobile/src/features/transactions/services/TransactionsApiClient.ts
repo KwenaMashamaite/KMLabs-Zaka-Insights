@@ -1,3 +1,4 @@
+import type { BankCategoryIcon } from '../models/BankCategoryIcon';
 import type { SaveTransferRuleRequest } from '../models/SaveTransferRuleRequest';
 import type { UpdateNameRuleRequest } from '../models/UpdateNameRuleRequest';
 import type { PersonalTransferRule } from '../models/PersonalTransferRule';
@@ -191,6 +192,21 @@ export class TransactionsApiClient implements ITransactionsApiClient {
 
   public async getCategoryRuleOptions(signal: AbortSignal): Promise<TransactionCategoryRuleOptions[]> {
     return this.requireData(await this.request<TransactionCategoryRuleOptions[]>('/api/transaction-categories/rule-options', 'GET', undefined, signal), 'Category rule options were not returned by the API.');
+  }
+
+  public async getBankCategoryIcons(signal: AbortSignal): Promise<BankCategoryIcon[]> {
+    const icons = this.requireData(await this.request<BankCategoryIcon[]>('/api/transaction-categories/bank-icons', 'GET', undefined, signal),
+      'Bank category icons were not returned by the API.');
+    if (!Array.isArray(icons) || icons.some((entry) => !entry || typeof entry.category !== 'string' ||
+      (entry.icon !== null && typeof entry.icon !== 'string'))) {
+      throw new TransactionsApiError('The bank category icon response is incomplete.', 200);
+    }
+    return icons;
+  }
+
+  public async saveBankCategoryIcon(category: string, icon: string | null, signal: AbortSignal): Promise<BankCategoryIcon> {
+    return this.requireData(await this.request<BankCategoryIcon>('/api/transaction-categories/bank-icons', 'PUT', { category, icon }, signal),
+      'The bank category icon was not saved.');
   }
 
   public async getCustomCategories(signal: AbortSignal): Promise<CustomTransactionCategory[]> {

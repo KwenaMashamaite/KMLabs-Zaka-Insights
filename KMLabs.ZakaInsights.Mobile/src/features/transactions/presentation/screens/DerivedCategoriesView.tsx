@@ -1,5 +1,5 @@
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { IconButton, UnderlineTabs } from 'kmlabs.components.reactnative';
 import { useWorkspacePosition } from '../../../../application/navigation/useWorkspacePosition';
@@ -11,6 +11,7 @@ import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import { TextField } from '../../../../shared/components/TextField';
+import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
 import { useSessionInteraction } from '../../../../shared/interaction/SessionActivity';
@@ -23,6 +24,7 @@ import { useDerivedCategoriesViewModel } from '../../viewmodels/useDerivedCatego
 import { categoryWorkspaceTabs, categorySubpanels } from '../components/TransactionTabs';
 import { GroupingChoiceRow } from '../components/GroupingCategoryFields';
 import { CustomCategoryEditor } from '../components/CustomCategoryEditor';
+import { useCategoryIconPreferences } from '../CategoryIconPreferences';
 import { TransactionCategoryListCard } from '../components/TransactionCategoryListCard';
 
 interface DerivedCategoriesViewProps {
@@ -45,6 +47,8 @@ export function DerivedCategoriesView({ client, navigation, initialMonth }: Deri
   const [pendingMonth, setPendingMonth] = useState<string>();
   const [adding, setAdding] = useState(false);
   const { state, month, months, items } = viewModel;
+  const { acceptSnapshot } = useCategoryIconPreferences();
+  useEffect(() => { if (state.data) acceptSnapshot(state.data.bankIcons, state.data.custom); }, [state.data, acceptSnapshot]);
   const search = source === 'custom' ? customSearch : bankSearch;
   const setSearch = source === 'custom' ? setCustomSearch : setBankSearch;
   const shown = items[source].filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()));
@@ -68,7 +72,7 @@ export function DerivedCategoriesView({ client, navigation, initialMonth }: Deri
           <ControlIcon name="info" color={colors.informationText} size={18} />
           <Text style={[typography.body, styles.copy, { color: colors.informationText }]}>{source === 'custom'
             ? 'Create a category once and use it across all your banks. For example, assign Car Wash to payments from both Capitec and Discovery.'
-            : 'Your bank assigns these categories on import. You can change a transaction’s category, but you can’t rename a bank category.'}</Text>
+            : 'Your bank assigns these categories on import. You can choose their icons and change a transaction’s category, but you can’t rename a bank category.'}</Text>
         </View>
         <View style={styles.row}>
           <Pressable accessibilityRole="button" accessibilityLabel={'Choose a period, ' + (month ? formatCategoryPeriod(month) : 'Choose period')}
@@ -90,6 +94,8 @@ export function DerivedCategoriesView({ client, navigation, initialMonth }: Deri
           placeholder={source === 'custom' ? 'Search custom categories' : 'Search bank categories'} autoCapitalize="none" autoCorrect={false}
           value={search} onChangeText={setSearch} trailing={search ? <IconButton accessibilityLabel="Clear category search" appearance="compact"
             icon="close" onPress={() => { recordInteraction(); setSearch(''); }} /> : undefined} /> : null}
+        {source === 'bank' && state.data && state.data.bankIcons === undefined ? <FeedbackNotice
+          title="Couldn’t refresh bank category icons" tone="info" compact actionLabel="Try again" onAction={refresh} /> : null}
         <LoadBoundary state={state} loadingLabel="Loading transaction categories" failureTitle="Couldn’t load categories"
           empty={shown.length === 0} emptyTitle={search.trim() ? 'No matching categories' : source === 'custom' ? 'No custom categories in this period' : 'No bank categories in this period'}
           emptyMessage={search.trim() ? 'Try another category name.' : source === 'custom'
@@ -99,7 +105,7 @@ export function DerivedCategoriesView({ client, navigation, initialMonth }: Deri
           <View style={styles.rows}>
             {shown.map((item) => <TransactionCategoryListCard key={item.custom ? 'custom-' + item.custom.id : item.name.toLowerCase()} item={item}
               onPress={() => { if (month) navigation.navigate('CategoryBreakdown', {
-                category: item.name, month, customCategory: item.custom, matches: item.custom ? undefined : item.matches,
+                category: item.name, month, customCategory: item.custom, bankIcon: item.bankIcon, matches: item.custom ? undefined : item.matches,
               }); }} />)}
           </View>
         </LoadBoundary>
