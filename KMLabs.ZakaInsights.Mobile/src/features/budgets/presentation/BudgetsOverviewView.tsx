@@ -79,7 +79,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
 
   useEffect(() => {
     if (!success) return;
-    const timeout = setTimeout(() => setSuccess(null), 3500);
+    const timeout = setTimeout(() => setSuccess(null), 2000);
     return () => clearTimeout(timeout);
   }, [success]);
   const addPeriod = () => navigation.navigate('BudgetPeriodForm', { budgets });

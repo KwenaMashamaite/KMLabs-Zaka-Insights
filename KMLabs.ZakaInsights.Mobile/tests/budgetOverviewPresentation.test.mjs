@@ -311,7 +311,9 @@ test('budget success lives in a short bottom overlay and is consumed rather than
   assert.equal(find(visible, 'FeedbackNotice').some(({ tone }) => tone === 'success'), false);
   assert.equal(savedPeriod.savedItemName, undefined);
   assert.equal(savedPeriod.itemBudgetKey, '1');
-  context.mock.timers.tick(3500);
+  context.mock.timers.tick(1999);
+  assert.equal(draw().props.overlay.props.message.title, 'Budget item saved');
+  context.mock.timers.tick(1);
   assert.equal(draw().props.overlay, null);
   slots = [];
   effects = [];
