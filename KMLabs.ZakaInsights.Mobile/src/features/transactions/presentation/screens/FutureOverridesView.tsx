@@ -53,7 +53,7 @@ export function FutureOverridesView({ client, navigation, cancelledRule, month }
         }} />
         <PanelTabs level="nested" label="Category views" options={categorySubpanels} value="importRules" onChange={(value) => {
           if (value === 'derived') navigation.replace('DerivedCategories', { month });
-          if (value === 'managed') navigation.replace('TransactionCategories', { month });
+          if (value === 'managed') navigation.replace('TransactionCategories', { month: month === 'all' ? undefined : month });
         }} />
         <View style={styles.hint}>
           <ControlIcon name="info" color={colors.informationText} size={18} />

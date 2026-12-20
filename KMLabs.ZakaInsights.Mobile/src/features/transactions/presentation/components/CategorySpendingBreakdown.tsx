@@ -1,6 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { ChartTrack } from '../../../../shared/charts/ChartTrack';
+import { BankProviderIcon } from '../../../../shared/components/BankProviderIcon';
+import { bankProviderPresentation } from '../../../../shared/components/bankProviderPresentation';
 import { Panel } from '../../../../shared/components/Panel';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
@@ -47,7 +49,7 @@ export function CategorySpendingBreakdown({ items, total, mode, onModeChange }: 
           })}
         </View> : null}
       </View>
-      {items.length === 0 ? <Text style={[typography.body, { color: colors.muted }]}>No money went out in this category for this month.</Text> : null}
+      {items.length === 0 ? <Text style={[typography.body, { color: colors.muted }]}>No money went out in this category for the selected period.</Text> : null}
       {items.length > 0 && mode === 'pie' ? <View style={styles.ring}>
         <Svg width="100%" height="100%" viewBox="0 0 172 172" accessible={false} importantForAccessibility="no">
           {items.map((item, index) => {
@@ -62,7 +64,7 @@ export function CategorySpendingBreakdown({ items, total, mode, onModeChange }: 
           })}
         </Svg>
         <View pointerEvents="none" style={styles.ringCentre}>
-          <Text style={[typography.caption, { color: colors.muted, textAlign: 'center' }]}>Money out</Text>
+          <Text style={[typography.caption, { color: colors.muted, textAlign: 'center' }]}>Total</Text>
           <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.ringAmount, { color: colors.text }]}>{formatMoney(total)}</Text>
         </View>
       </View> : null}
@@ -72,7 +74,13 @@ export function CategorySpendingBreakdown({ items, total, mode, onModeChange }: 
             {mode === 'pie' ? <View accessible={false} style={[styles.swatch, { backgroundColor: palette[index % palette.length] }]} /> : null}
             <View style={styles.copy}>
               <Text style={[styles.name, { color: colors.text }]}>{item.name}</Text>
-              {item.cardLabel ? <Text style={[typography.caption, { color: colors.muted }]}>{item.cardLabel}</Text> : null}
+              {item.provider || item.cardLabel ? <View style={styles.provider}>
+                {item.provider ? <BankProviderIcon provider={item.provider} size={20} /> : null}
+                <Text style={[typography.caption, styles.providerLabel, { color: colors.muted }]}>
+                  {item.provider ? [bankProviderPresentation(item.provider).label, item.cardLabel?.replace(/^Card /, '')].filter(Boolean).join(' · ')
+                    : item.cardLabel}
+                </Text>
+              </View> : null}
             </View>
             <View style={styles.metrics}>
               <Text style={[styles.amount, { color: colors.text }]}>{formatMoney(item.amount)}</Text>
@@ -99,6 +107,8 @@ const styles = StyleSheet.create({
   item: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm, gap: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   copy: { flex: 1, minWidth: 0, gap: spacing.xs },
+  provider: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  providerLabel: { flexShrink: 1 },
   name: { ...typography.body, fontWeight: '700' },
   metrics: { alignItems: 'flex-end', maxWidth: '48%', gap: spacing.xs },
   amount: { ...typography.body, fontWeight: '800', fontVariant: ['tabular-nums'], textAlign: 'right' },

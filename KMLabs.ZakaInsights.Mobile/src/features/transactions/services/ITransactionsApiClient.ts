@@ -1,3 +1,4 @@
+import type { BankCategoryIcon } from '../models/BankCategoryIcon';
 import type { SaveTransferRuleRequest } from '../models/SaveTransferRuleRequest';
 import type { UpdateNameRuleRequest } from '../models/UpdateNameRuleRequest';
 import type { PersonalTransferRule } from '../models/PersonalTransferRule';
@@ -56,8 +57,10 @@ export interface ITransactionsApiClient {
   queryGroupingCategory(id: number, filter: TransactionFilter, signal: AbortSignal): Promise<TransactionQueryResult>;
   getCategoryOptions(signal: AbortSignal, provider?: string): Promise<TransactionCategoryRuleOptions[]>;
   getCategoryRuleOptions(signal: AbortSignal): Promise<TransactionCategoryRuleOptions[]>;
+  getBankCategoryIcons(signal: AbortSignal): Promise<BankCategoryIcon[]>;
+  saveBankCategoryIcon(category: string, icon: string | null, signal: AbortSignal): Promise<BankCategoryIcon>;
   getCustomCategories(signal: AbortSignal): Promise<CustomTransactionCategory[]>;
-  createCustomCategory(name: string, signal: AbortSignal): Promise<CustomTransactionCategory>;
-  renameCustomCategory(id: number, name: string, signal: AbortSignal): Promise<CustomTransactionCategory>;
+  createCustomCategory(name: string, signal: AbortSignal, icon?: string): Promise<CustomTransactionCategory>;
+  renameCustomCategory(id: number, name: string, signal: AbortSignal, icon?: string): Promise<CustomTransactionCategory>;
   deleteCustomCategory(id: number, signal: AbortSignal): Promise<void>;
 }

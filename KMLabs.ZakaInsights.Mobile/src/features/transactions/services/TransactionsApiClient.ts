@@ -1,3 +1,4 @@
+import type { BankCategoryIcon } from '../models/BankCategoryIcon';
 import type { SaveTransferRuleRequest } from '../models/SaveTransferRuleRequest';
 import type { UpdateNameRuleRequest } from '../models/UpdateNameRuleRequest';
 import type { PersonalTransferRule } from '../models/PersonalTransferRule';
@@ -193,16 +194,31 @@ export class TransactionsApiClient implements ITransactionsApiClient {
     return this.requireData(await this.request<TransactionCategoryRuleOptions[]>('/api/transaction-categories/rule-options', 'GET', undefined, signal), 'Category rule options were not returned by the API.');
   }
 
+  public async getBankCategoryIcons(signal: AbortSignal): Promise<BankCategoryIcon[]> {
+    const icons = this.requireData(await this.request<BankCategoryIcon[]>('/api/transaction-categories/bank-icons', 'GET', undefined, signal),
+      'Bank category icons were not returned by the API.');
+    if (!Array.isArray(icons) || icons.some((entry) => !entry || typeof entry.category !== 'string' ||
+      (entry.icon !== null && typeof entry.icon !== 'string'))) {
+      throw new TransactionsApiError('The bank category icon response is incomplete.', 200);
+    }
+    return icons;
+  }
+
+  public async saveBankCategoryIcon(category: string, icon: string | null, signal: AbortSignal): Promise<BankCategoryIcon> {
+    return this.requireData(await this.request<BankCategoryIcon>('/api/transaction-categories/bank-icons', 'PUT', { category, icon }, signal),
+      'The bank category icon was not saved.');
+  }
+
   public async getCustomCategories(signal: AbortSignal): Promise<CustomTransactionCategory[]> {
     return this.requireData(await this.request<CustomTransactionCategory[]>('/api/transaction-categories/custom', 'GET', undefined, signal), 'Custom categories were not returned by the API.');
   }
 
-  public async createCustomCategory(name: string, signal: AbortSignal): Promise<CustomTransactionCategory> {
-    return this.requireData(await this.request<CustomTransactionCategory>('/api/transaction-categories/custom', 'POST', { name }, signal), 'The custom category was not created.');
+  public async createCustomCategory(name: string, signal: AbortSignal, icon?: string): Promise<CustomTransactionCategory> {
+    return this.requireData(await this.request<CustomTransactionCategory>('/api/transaction-categories/custom', 'POST', { name, ...(icon ? { icon } : {}) }, signal), 'The custom category was not created.');
   }
 
-  public async renameCustomCategory(id: number, name: string, signal: AbortSignal): Promise<CustomTransactionCategory> {
-    return this.requireData(await this.request<CustomTransactionCategory>(`/api/transaction-categories/custom/${id}`, 'PUT', { name }, signal), 'The custom category was not renamed.');
+  public async renameCustomCategory(id: number, name: string, signal: AbortSignal, icon?: string): Promise<CustomTransactionCategory> {
+    return this.requireData(await this.request<CustomTransactionCategory>(`/api/transaction-categories/custom/${id}`, 'PUT', { name, ...(icon ? { icon } : {}) }, signal), 'The custom category was not updated.');
   }
 
   public async deleteCustomCategory(id: number, signal: AbortSignal): Promise<void> {

@@ -17,6 +17,8 @@ function renderSection(themeMode, mode, items, onModeChange) {
     'react-native-svg': { default: 'Svg', Circle: 'Circle', Path: 'Path' },
     AppThemeProvider: { useAppTheme: () => ({ themeMode, colors: getAppColors(themeMode) }) },
     ChartTrack: { ChartTrack: 'ChartTrack' }, Panel: { Panel: 'Panel' },
+    BankProviderIcon: { BankProviderIcon: 'BankProviderIcon' },
+    bankProviderPresentation: { bankProviderPresentation: (provider) => ({ label: provider + ' Bank' }) },
     layoutTokens: { radius: {}, spacing: {}, typography: {} },
     transactionFormatting: { formatMoney },
   };
@@ -33,7 +35,7 @@ function nodes(value) {
 }
 
 const items = [
-  { key: 'shop-1', name: 'Corner shop', cardLabel: 'Card 1234', amount: 45, percentage: 0.75 },
+  { key: 'shop-1', name: 'Corner shop', cardLabel: 'Card 1234', provider: 'Capitec', amount: 45, percentage: 0.75 },
   { key: 'shop-2', name: 'Corner shop', amount: 15, percentage: 0.25 },
 ];
 
@@ -50,14 +52,27 @@ for (const theme of ['light', 'dark']) {
     assert.equal(pie.filter(({ type }) => type === 'ChartTrack').length, 0);
     for (const tree of [bars, pie]) {
       const labels = tree.filter(({ type }) => type === 'Text').map(({ props }) => props.children);
-      for (const label of [formatMoney(45), formatMoney(15), '75%', '25%', 'Card 1234']) assert.ok(labels.includes(label), label);
+      for (const label of [formatMoney(45), formatMoney(15), '75%', '25%', 'Capitec Bank · 1234']) assert.ok(labels.includes(label), label);
     }
+    assert.equal(pie.find(({ type }) => type === 'BankProviderIcon').props.size, 20);
     assert.ok(pie.some(({ props }) => props.children === formatMoney(60)));
   });
 }
 
 test('income-only categories do not plot zero shares or offer an empty chart switch', () => {
   const tree = nodes(renderSection('light', 'pie', []));
-  assert.ok(tree.some(({ props }) => props.children === 'No money went out in this category for this month.'));
+  assert.ok(tree.some(({ props }) => props.children === 'No money went out in this category for the selected period.'));
   assert.ok(!tree.some(({ type }) => type === 'Circle' || type === 'Pressable'));
+});
+
+test('custom category management remains available on empty details and uses confirmed deletion', () => {
+  const detail = readFileSync(new URL('../src/features/transactions/presentation/screens/CategoryBreakdownView.tsx', import.meta.url), 'utf8');
+  assert.match(detail, /empty=\{false\}/);
+  assert.match(detail, /month === 'all' \? 'All time'/);
+  assert.match(detail, /customCategory \? 'Custom category' : 'Bank category'/);
+  assert.match(detail, /customCategory \? <ActionButton label="Edit"/);
+  assert.match(detail, /customCategory \? <ActionButton label="Delete category".*setManagement\('delete'\)/);
+  assert.match(detail, /management === 'delete' && customCategory \? <ConfirmationSheet/);
+  assert.match(detail, /if \(!customCategory \|\| management !== 'delete' \|\| deleteFlight.current\) return/);
+  assert.match(detail, /navigation.setParams\(\{ category: saved.name, customCategory: saved \}\)/);
 });

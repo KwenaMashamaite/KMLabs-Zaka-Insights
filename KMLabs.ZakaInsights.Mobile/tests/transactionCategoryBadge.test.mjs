@@ -29,13 +29,20 @@ for (const mode of ['light', 'dark']) {
         'react/jsx-runtime': { jsx, jsxs: jsx },
         'react-native': { StyleSheet: { create: (styles) => styles }, View: 'View', Text: 'Text', Image: 'Image' },
         AppArtwork: { AppArtwork: 'AppArtwork' },
+        CategoryIconPreferences: { useCategoryIconPreferences: () => ({ iconFor: (category) => category === 'Preferred category' ? 'custom-car-wash' : undefined }) },
         AppThemeProvider: { useAppTheme: () => ({ colors }) },
         layoutTokens: { radius: {}, spacing: {}, typography: {} },
         budgetIconCatalog: { findBudgetIcon },
+        customCategoryIconCatalog: { customCategoryAtlasColumns: 4, findCustomCategoryIcon: (key) => key === 'custom-car-wash' ? { source: 'granular.webp', sprite: { column: 1, row: 2 } } : undefined },
       };
       return modules[path] ?? modules[path.split('/').at(-1)];
     });
     assert.equal(TransactionCategoryArtwork({ category: 'Custom label', icon: 'clothes' }).props.source, 'clothing.webp');
+    const sprite = TransactionCategoryArtwork({ category: 'My car', icon: 'custom-car-wash', size: 20 });
+    assert.equal(sprite.props.style.overflow, 'hidden');
+    assert.deepEqual(sprite.props.children.props.style, { position: 'absolute', width: 80, height: 80, left: -20, top: -40 });
+    const preferred = render({ category: 'Preferred category' });
+    assert.equal(preferred.props.children[0].props.icon, 'custom-car-wash');
     for (const [label, expected] of [
       ['Fees', 'bank-fees.webp'], ['Home Support', 'home.webp'], ['Cellphone', 'phone.webp'],
       ['E‑hailing', 'ride-hailing.webp'], ['Public Transport', 'public-transport.webp'],

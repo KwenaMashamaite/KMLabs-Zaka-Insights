@@ -754,6 +754,8 @@ internal sealed class TransactionCategoriesControllerIntegrationTests :
             .Returns(Task.CompletedTask);
     }
 
+    [TestCase("GET", "/api/transaction-categories/bank-icons")]
+    [TestCase("PUT", "/api/transaction-categories/bank-icons")]
     [TestCase("GET", "/api/transaction-categories/custom")]
     [TestCase("POST", "/api/transaction-categories/custom")]
     [TestCase("PUT", "/api/transaction-categories/custom/31")]
@@ -769,6 +771,55 @@ internal sealed class TransactionCategoriesControllerIntegrationTests :
     {
         var response = await Client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task GetBankCategoryIcons_WhenAuthorized_ReturnsSelectedIcons()
+    {
+        BankTransactionCategoryIcon[] icons = [new("Fuel", "fuel")];
+        Factory.TransactionCategorizationService.GetBankCategoryIconsAsync(Arg.Any<CancellationToken>())
+            .Returns(icons);
+
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/transaction-categories/bank-icons");
+        using var response = await Client.SendAsync(request);
+        var result = await ReadAsync<BankTransactionCategoryIcon[]>(response);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(result.Data, Is.EqualTo(icons));
+    }
+
+    [TestCase("fuel")]
+    [TestCase(null)]
+    public async Task SaveBankCategoryIcon_WhenAuthorized_ForwardsSelection(string? icon)
+    {
+        var requestBody = new SaveBankTransactionCategoryIconRequest("Fuel", icon);
+        var expected = new BankTransactionCategoryIcon("Fuel", icon);
+        Factory.TransactionCategorizationService.SaveBankCategoryIconAsync(requestBody, Arg.Any<CancellationToken>())
+            .Returns(expected);
+
+        using var request = AuthorizedRequest(HttpMethod.Put, "/api/transaction-categories/bank-icons", requestBody);
+        using var response = await Client.SendAsync(request);
+        var result = await ReadAsync<BankTransactionCategoryIcon>(response);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(result.Data, Is.EqualTo(expected));
+        await Factory.TransactionCategorizationService.Received(1)
+            .SaveBankCategoryIconAsync(requestBody, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task SaveBankCategoryIcon_WhenUnknown_ReturnsBadRequest()
+    {
+        var requestBody = new SaveBankTransactionCategoryIconRequest("Unknown", "fuel");
+        Factory.TransactionCategorizationService.SaveBankCategoryIconAsync(requestBody, Arg.Any<CancellationToken>())
+            .Returns<BankTransactionCategoryIcon>(_ => throw new InvalidOperationException("Bank category not found."));
+
+        using var request = AuthorizedRequest(HttpMethod.Put, "/api/transaction-categories/bank-icons", requestBody);
+        using var response = await Client.SendAsync(request);
+        var result = await ReadAsync<object>(response);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(result.Message, Is.EqualTo("Bank category not found."));
     }
 
     [Test]

@@ -32,6 +32,44 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Gets the user's assigned icons for imported bank categories.
+        /// </summary>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The user's assigned category icons.</returns>
+        [HttpGet("bank-icons")]
+        public async Task<IActionResult> GetBankCategoryIcons(CancellationToken ct)
+        {
+            var icons = await _categorizationService.GetBankCategoryIconsAsync(ct);
+            return Ok(ApiResponse<IReadOnlyList<BankTransactionCategoryIcon>>.SuccessResponse(
+                "Bank category icons retrieved successfully.",
+                icons));
+        }
+
+        /// <summary>
+        /// Assigns or clears an icon without modifying the imported bank category.
+        /// </summary>
+        /// <param name="request">The imported category name and optional artwork identifier.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The updated icon selection.</returns>
+        [HttpPut("bank-icons")]
+        public async Task<IActionResult> SaveBankCategoryIcon(
+            [FromBody] SaveBankTransactionCategoryIconRequest request,
+            CancellationToken ct)
+        {
+            try
+            {
+                var icon = await _categorizationService.SaveBankCategoryIconAsync(request, ct);
+                return Ok(ApiResponse<BankTransactionCategoryIcon>.SuccessResponse(
+                    "Bank category icon updated successfully.",
+                    icon));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
+            }
+        }
+
+        /// <summary>
         /// Gets custom transaction categories shared across financial providers.
         /// </summary>
         /// <param name="ct">Stops the request when the client disconnects.</param>

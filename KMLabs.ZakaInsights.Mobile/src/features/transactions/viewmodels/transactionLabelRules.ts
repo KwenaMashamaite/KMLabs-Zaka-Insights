@@ -20,17 +20,18 @@ export function suppliedTransactionLabels(options: TransactionCategoryRuleOption
 
 export function validateTransactionLabel(name: string, custom: CustomTransactionCategory[], supplied: string[], ignoreId?: number) {
   const normalized = key(name);
-  if (!normalized) return 'Enter a label name.';
+  if (!normalized) return 'Enter a category name.';
+  if (name.trim().length > 150) return 'Use 150 characters or fewer.';
   if (custom.some((label) => label.id !== ignoreId && key(label.name) === normalized) || supplied.some((label) => key(label) === normalized)) {
-    return 'A transaction label with that name already exists.';
+    return 'A transaction category with that name already exists.';
   }
 }
 
 export function transactionLabelFailure(error: unknown, operation: 'save' | 'delete') {
   const message = error instanceof Error ? error.message.toLowerCase() : '';
-  if (message.includes('already exists')) return 'A transaction label with that name already exists.';
+  if (message.includes('already exists')) return 'A transaction category with that name already exists.';
   if (operation === 'delete' && (message.includes('in use') || message.includes('used') || message.includes('assigned'))) {
-    return 'This label is in use and can’t be deleted.';
+    return 'This category is in use and can’t be deleted.';
   }
-  return operation === 'delete' ? 'Couldn’t delete the label. Try again.' : 'Couldn’t save the label. Try again.';
+  return operation === 'delete' ? 'Couldn’t delete the category. Try again.' : 'Couldn’t save the category. Try again.';
 }

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BankProviderIcon } from '../../../../shared/components/BankProviderIcon';
 import { bankProviderPresentation } from '../../../../shared/components/bankProviderPresentation';
-import { ControlIcon } from '../../../../shared/components/ControlIcon';
+import { ControlIcon, type ControlIconName } from '../../../../shared/components/ControlIcon';
 import { FieldFrame } from '../../../../shared/components/FieldFrame';
 import { Panel } from '../../../../shared/components/Panel';
 import { SelectionMark } from '../../../../shared/components/SelectionMark';
@@ -20,6 +20,7 @@ export interface GroupingChoiceOption {
   hint?: string;
   provider?: string;
   icon?: string;
+  controlIcon?: ControlIconName;
 }
 
 export function GroupingPickerField({ label, value, icon, provider, hint, disabled = false, onPress }: {
@@ -50,16 +51,16 @@ export function GroupingPickerField({ label, value, icon, provider, hint, disabl
   );
 }
 
-export function GroupingChoiceRow({ option, selected, multiple, onPress }: {
-  option: GroupingChoiceOption; selected: boolean; multiple?: boolean; onPress: () => void;
+export function GroupingChoiceRow({ option, selected, multiple, disabled = false, onPress }: {
+  option: GroupingChoiceOption; selected: boolean; multiple?: boolean; disabled?: boolean; onPress: () => void;
 }) {
   const { colors } = useAppTheme();
   const recordInteraction = useSessionInteraction();
   return (
-    <Pressable accessibilityRole={multiple ? 'checkbox' : 'radio'} accessibilityState={{ checked: selected }}
+    <Pressable accessibilityRole={multiple ? 'checkbox' : 'radio'} accessibilityState={{ checked: selected, disabled }} disabled={disabled}
       onPress={() => { recordInteraction(); onPress(); }} style={({ pressed }) => pressed && styles.pressed}>
       <Panel style={[styles.row, selected && { backgroundColor: colors.informationSurface, borderColor: colors.informationText }]}>
-        {option.provider ? <BankProviderIcon provider={option.provider} /> : option.icon ? (
+        {option.provider ? <BankProviderIcon provider={option.provider} /> : option.controlIcon ? <ControlIcon name={option.controlIcon} color={colors.muted} size={28} /> : option.icon ? (
           <TransactionCategoryArtwork category={option.label} icon={option.icon} />
         ) : null}
         <View style={styles.copy}>

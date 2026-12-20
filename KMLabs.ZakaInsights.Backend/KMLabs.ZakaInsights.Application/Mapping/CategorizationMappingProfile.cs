@@ -1,3 +1,4 @@
+using BankCategoryIconEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.BankTransactionCategoryIcon;
 using AutoMapper;
 using KMLabs.ZakaInsights.DTOs.Categorization;
 using KMLabs.ZakaInsights.DTOs.Rules;
@@ -13,6 +14,9 @@ namespace KMLabs.ZakaInsights.Application.Mapping
     {
         public CategorizationMappingProfile()
         {
+            CreateMap<BankCategoryIconEntity, BankTransactionCategoryIcon>();
+            CreateMap<SaveBankTransactionCategoryIconRequest, BankTransactionCategoryIcon>();
+
             CreateMap<CustomCategoryEntity, CustomTransactionCategory>();
 
             CreateMap<CategoryEntity, TransactionCategory>()

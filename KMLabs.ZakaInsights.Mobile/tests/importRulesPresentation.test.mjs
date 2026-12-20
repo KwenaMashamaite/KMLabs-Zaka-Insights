@@ -31,7 +31,7 @@ test('all three category subpanels share exactly the same navigation and import 
     'react/jsx-runtime': jsx, PanelTabs: { PanelTabs: 'PanelTabs' },
   });
   assert.deepEqual(categoryWorkspaceTabs.map(({ label }) => label), ['Ledger', 'Categories']);
-  assert.deepEqual(categorySubpanels.map(({ label }) => label), ['From statements', 'My categories', 'Import rules']);
+  assert.deepEqual(categorySubpanels.map(({ label }) => label), ['Transaction categories', 'Category groups', 'Import rules']);
   assert.deepEqual(TransactionTabs({ active: 'transactions' }).props.options.map(({ label }) => label), ['Ledger', 'Categories', 'Transfers']);
   for (const name of ['DerivedCategoriesView', 'TransactionCategoriesView', 'FutureOverridesView']) {
     const source = read(screens + name + '.tsx');
@@ -40,7 +40,7 @@ test('all three category subpanels share exactly the same navigation and import 
   }
   assert.match(read(screens + 'DerivedCategoriesView.tsx'), /navigation.replace\('FutureOverrides', \{ month \}\)/);
   assert.match(read(screens + 'TransactionCategoriesView.tsx'), /navigation.replace\('FutureOverrides', \{ month \}\)/);
-  assert.match(read(screens + 'FutureOverridesView.tsx'), /navigation.replace\('TransactionCategories', \{ month \}\)/);
+  assert.match(read(screens + 'FutureOverridesView.tsx'), /navigation.replace\('TransactionCategories', \{ month: month === 'all' \? undefined : month \}\)/);
   assert.doesNotMatch(read(screens + 'TransactionsLedgerView.tsx'), /replace\('FutureOverrides'/);
 });
 

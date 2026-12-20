@@ -23,6 +23,29 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Categorization.Entities.BankTransactionCategoryIcon", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("CategoryKey")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Icon")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("UserId", "CategoryKey");
+
+                    b.ToTable("BankTransactionCategoryIcons", "categorization");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Categorization.Entities.CustomTransactionCategory", b =>
                 {
                     b.Property<int>("Id")
@@ -33,6 +56,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Migrations
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Icon")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<string>("Name")
                         .IsRequired()

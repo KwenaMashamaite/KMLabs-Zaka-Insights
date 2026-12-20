@@ -10,8 +10,8 @@ const tabs: Array<{ value: TransactionView; label: string }> = [
 
 export const categoryWorkspaceTabs = [{ value: 'ledger', label: 'Ledger' }, { value: 'categories', label: 'Categories' }] as const;
 export const categorySubpanels = [
-  { value: 'derived', label: 'From statements' },
-  { value: 'managed', label: 'My categories' },
+  { value: 'derived', label: 'Transaction categories' },
+  { value: 'managed', label: 'Category groups' },
   { value: 'importRules', label: 'Import rules' },
 ] as const;
 
