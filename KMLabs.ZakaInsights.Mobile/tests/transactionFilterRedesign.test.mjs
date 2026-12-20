@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
 import { createTransactionFilter } from '../src/features/transactions/viewmodels/transactionFormatting.ts';
+import * as accountPortfolio from '../src/features/accounts/viewmodels/accountPortfolio.ts';
 import * as formatting from '../src/features/transactions/viewmodels/transactionFormatting.ts';
 import * as draft from '../src/features/transactions/viewmodels/transactionFilterDraft.ts';
 import * as period from '../src/features/transactions/viewmodels/transactionPeriodPicker.ts';
@@ -30,7 +31,7 @@ function harness(file, component, initial, supplied = {}) {
     useEffect() {}, useCallback: (fn) => fn,
   };
   const modules = {
-    react, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
+    react, accountPortfolio, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
     'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', StyleSheet: { create: (v) => v, hairlineWidth: 1 },
       useWindowDimensions: () => ({ width: 390, fontScale: 1 }) },
     'kmlabs.components.reactnative': { UnderlineTabs: 'UnderlineTabs' },
@@ -59,8 +60,8 @@ const label = (tree, type, value) => find(tree, type).find((props) => props.labe
 test('filters switch one sheet at a time, retain draft, use exact provider/account identity and only commit from root', () => {
   const initial = createTransactionFilter('2026-12');
   const accounts = [
-    { provider: 'Capitec', accountNumber: '12345678', name: 'Main', statementMonths: ['2026-12-01'] },
-    { provider: 'Discovery', accountNumber: '12345678', name: 'Credit', statementMonths: ['2026-11-01'] },
+    { provider: 'Capitec', accountNumber: '12345678', kind: 1, name: 'Main', statementMonths: ['2026-12-01'] },
+    { provider: 'Discovery', accountNumber: '12345678', kind: 'Credit', name: 'Credit', statementMonths: ['2026-11-01'] },
   ];
   let vm = { filter: initial, accounts, providers: ['Capitec', 'Discovery'], state: { data: accounts, activity: 'idle' }, errors: {},
     categoryScopeReady: true, resultCount: 33, setFilter(next) { vm.filter = next; },
@@ -84,6 +85,7 @@ test('filters switch one sheet at a time, retain draft, use exact provider/accou
   label(tree, 'TransactionFilterGroupRow', 'Accounts').onPress();
   const [accountPicker] = find(render(), 'TransactionFilterSelectionSheet');
   assert.deepEqual(accountPicker.options.map((option) => option.group), ['Capitec']);
+  assert.deepEqual(accountPicker.options.map((option) => option.accountSection), ['Transaction']);
   accountPicker.onConfirm([draft.accountKey(accounts[0])]);
   tree = render();
   assert.equal(label(tree, 'TransactionFilterGroupRow', 'Accounts').value, '•••• 5678');
@@ -119,6 +121,31 @@ test('bank/account multi-selection commits only on Apply and searches provider g
   assert.deepEqual(find(tree, 'FilterChoiceRow').map(({ label }) => label), [options[1].label]);
   label(tree, 'ActionButton', 'Apply').onPress();
   assert.deepEqual(events, [['b']]);
+});
+
+test('account choices show only populated title-case headings under each bank', () => {
+  const options = [
+    { value: 'credit-a', label: 'Card A', group: 'Capitec', accountSection: 'Credit' },
+    { value: 'txn-a', label: 'Main A', group: 'Capitec', accountSection: 'Transaction' },
+    { value: 'credit-b', label: 'Card B', group: 'Discovery', accountSection: 'Credit' },
+    { value: 'savings-b', label: 'Reserve', group: 'Discovery', accountSection: 'Savings' },
+    { value: 'other-b', label: 'Unclassified', group: 'Discovery' },
+  ];
+  const saved = [];
+  const render = harness('components/TransactionFilterSelectionSheet.tsx', 'TransactionFilterSelectionSheet',
+    { title: 'Select accounts', options, selected: [], allLabel: 'All accounts', searchable: true,
+      onConfirm: (value) => saved.push(value), onClose() {} });
+  const headings = (tree) => find(tree, 'Text').filter((props) => props.accessibilityRole === 'header').map((props) => props.children);
+  const tree = render();
+  assert.deepEqual(headings(tree), ['Capitec', 'Transaction', 'Credit', 'Discovery', 'Credit', 'Savings']);
+  assert.deepEqual(find(tree, 'FilterChoiceRow').map((props) => props.label),
+    ['All accounts', 'Main A', 'Card A', 'Card B', 'Reserve', 'Unclassified']);
+  label(tree, 'FilterChoiceRow', 'Card A').onPress();
+  find(tree, 'SearchField')[0].onChangeText('savings');
+  assert.deepEqual(headings(render()), ['Discovery', 'Savings']);
+  label(render(), 'FilterChoiceRow', 'Reserve').onPress();
+  label(render(), 'ActionButton', 'Apply').onPress();
+  assert.deepEqual(saved, [['credit-a', 'savings-b']]);
 });
 
 test('period year grid replaces the repeated month list and custom calendar uses exact inclusive dates', () => {
