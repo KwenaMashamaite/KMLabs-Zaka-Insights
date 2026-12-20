@@ -1,30 +1,72 @@
-## Release overview
+## Welcome to ZakaInsights
 
-This release makes it easier to plan, review and understand your finances. Start a budget before your payslip arrives, see how your spending compares with your plan, and manage transaction categories and transfer rules in the redesigned Android app.
+This is the **first official release of ZakaInsights** for Web and Android. It brings supported bank statements, transaction exports, payslips and petrol-card statements into one place so you can see where your money went, plan the next pay period, and follow your progress. The figures come from the records you import, not live banking feeds. ZakaInsights does not make bank payments or move money between your accounts.
+
+**In this release:** Backend **2.1.0**, Web **1.5.0**, and Mobile **2.2.0** (Android **Build 32**).
 
 ### Backend — v2.1.0
 
-- **Budget on your schedule.** Enter your own amount and pay day without waiting for a payslip. When one is available, the previous month’s net pay is still suggested. Uploading a payslip later does not change a budget you’ve already created.
-- **Keep your financial records even when originals aren’t stored.** Imports still keep the extracted transactions, payslip or benefit information when document storage is turned off. Budget reports can still be generated and downloaded. The document-password requirement is unchanged.
-- **Use Mashankura for practical financial tasks.** The assistant can explain what it is checking and, with your permission, help make supported changes. Review proposed changes and open the affected record directly from the conversation.
+#### Bring your financial records together
+
+- Import **Capitec Bank and Discovery Bank PDF statements**, **Discovery Bank CSV transaction exports**, **Sage PDF payslips**, and **Standard Bank PDF petrol-card benefit statements**. For a protected source PDF, enter the password for that file if prompted. It may differ from your ZakaInsights document password.
+- Use imported transaction dates, amounts, fees, balances and account details throughout the app. Rename accounts and organise transactions without changing your original bank records. Eligible same-bank and cross-bank transfers can be matched so movements between your own accounts don’t inflate income or spending totals.
+- Correct transaction names, descriptions or categories, split eligible payments, and use category and transfer rules to organise recurring activity. Transaction splits preserve the original source record.
+
+#### Plan, track and report
+
+- Create a budget for a selected pay period, even if you’re paid early and the payslip hasn’t arrived. Enter your planned amount and pay day yourself. When available, the previous month’s net pay is an editable suggestion. Uploading a payslip later won’t overwrite a budget you’ve already created.
+- Use spending limits, minimum targets and recurring items. Match actual activity using category groups, rule conditions and included or excluded budget items. Unallocated activity stays visible, and finalizing makes the period read-only.
+- Track savings goals and monthly targets against eligible accounts. Allocate recorded savings to a goal or target; this records progress in ZakaInsights and does not transfer money.
+- Generate password-protected budget reports and, where available, choose report sections or schedule delivery to your registered email. When original-file storage is disabled, imports still keep the extracted records and budget reports can still be generated and downloaded. The app tells you when files won’t be retained.
+
+#### Get help while staying in control
+
+- Ask **Mashankura**, the financial assistant, about spending, balances, budgets, salary or other supported records. It can link you to the underlying records and propose supported changes to transactions, rules, categories, budgets, savings and other eligible areas.
+- Decide which data and actions the assistant can access. Review and approve or reject proposed changes, including grouped changes where supported. Important actions still require review. You can manage conversation history and context, and public web search is opt-in and intended for public questions, not private records.
+- Sign in with email verification where required and recover access through the password reset flow. A separate document password protects eligible PDFs. Personal access tokens are available for supported integrations where enabled.
 
 ### Web — v1.5.0
 
-- Create a budget from a blank amount field when no payslip is available, or adjust the suggested amount when one is found.
-- Budget screens load only the information needed for the view you’re using. The existing totals and matching rules are unchanged.
-- Uploads and Documents explain when original files won’t be retained, so you know what will be available to open later.
+#### Explore and organise your finances
 
-### Mobile — v2.2.0 (Android build 32)
+- Start from Home or the financial overview to see balances, money in and out, fees, net movement and trends. Filter by period or account, compare category breakdowns, and open the transactions behind a total.
+- In **Accounts**, browse imported transaction, savings and credit accounts, review masked account details and the latest available statement information, and compare credit usage over time.
+- In **Transactions**, review and sort the ledger, split an eligible payment across categories, and correct or revert transaction changes. Build category groups by combining or excluding categories, and use matching and future-import rules to organise similar activity. Configure transfer matching in Settings.
 
-**Budgets**
-- Create budget items in two steps: enter the amount and dates, then choose which transactions count. Dates outside the budget period are disabled. Use a category group, add matching rules, or include and exclude other budget items.
-- Check overspending and underspending in Budget Health, then explore spending in charts and transaction lists. Add items beside the list heading and finalize from the budget summary.
+#### Plan a pay period and follow progress
 
-**Transactions, accounts and uploads**
-- Find transactions with redesigned filters and sort controls. Choose accounts by type, and use bank categories or your own categories with illustrated icons. Exact-match rules let you choose a description from the selected banks and category.
-- Review category groups, import rules and transfers with clearer details and searchable pickers. Edit a transfer rule without accidentally applying a choice you dismissed.
-- See current balances, credit utilisation and statement history in the refreshed Accounts screens. Uploads show one progress view per batch, with failed file details on the result card.
+- In **Budgets**, create a period with your own amount or use the payslip suggestion, set minimum targets or spending limits, carry regular items forward, and see targets, actual spending, variances and unallocated transactions.
+- In **Salary**, open payslips, inspect earnings, deductions, employer contributions and net pay, and compare reported values across pay periods. In **Savings**, track account totals, goal progress and recorded contributions.
+- In **Reports**, read a budget snapshot, compare outcomes such as overspending and unmet targets, and trace totals to individual items. Use **Documents** to find and download available protected PDFs, or email eligible reports. **Uploads** explains the supported files and whether originals will be kept.
 
-**Salary, benefits and everyday use**
-- Find payslips by year and review salary history, increases and annual totals. Petrol-card benefits include transaction, vehicle, usage and statement views, including all-time usage history.
-- The app now has a dedicated light backdrop. Loading, empty and no-match views are easier to distinguish from warnings. After signing back in from an inactivity timeout, you can return to the same screen and tab where available.
+#### Use chat and manage preferences
+
+- Follow Mashankura’s progress in Chat, dictate a question where available, queue a follow-up or interrupt an active reply, and open the records in its answer. Review proposed changes before they’re applied, and manage saved conversations and chat preferences.
+- Adjust transfer matching, reminders, report delivery and document security in Settings. The illustrated **About** guide explains how imports, accounts, transactions, budgets, savings, reports and chat fit together.
+
+### Mobile — v2.2.0
+
+#### Home, navigation and accessibility
+
+- The Android app opens with a financial snapshot: swipe between reported account balances, expand the balance breakdown, see cash flow and recent activity, and jump to common tasks. **Home, Chat, Transactions and Budgets** have their own places in the main navigation; the other workspaces are under **More**.
+- Choose Light, Dark or your device’s theme. Light and Dark have their own backdrops. Loading, empty lists and no search results now have distinct displays, separate from warnings and action feedback. The searchable **About** guide covers the app and its settings.
+
+#### Budgets and your transaction ledger
+
+- Create a budget item in two steps: set its name, dates and amount or percentage, then choose what counts. Dates outside the period are disabled. Apply a category group, include or exclude budget items, and edit matching rules. An exact-match rule lets you pick a real imported description for the selected banks and category.
+- Use **Budget Health** to see whether the period is over or under plan. Open an item to see its transactions, daily spend, breakdown and history. Recurring and system items are marked in the same list, and unallocated activity remains easy to find. Finalize from the budget summary.
+- Search, filter and sort the ledger, including custom dates and accounts grouped by type. Set transaction names and descriptions, change categories, split a payment, and review override history. Browse bank and custom categories with illustrated icons; create category groups and manage future **Import rules** from Categories.
+- Review built-in and personal **Transfer rules**, and choose which outgoing and incoming records match. For personal rules, choose whether they apply to existing transactions, future imports, or both.
+
+#### Accounts, pay, savings and reports
+
+- Browse **Accounts** with provider logos, masked numbers and reported balances. View individual and combined **credit utilisation**, compare monthly values and update eligible targets. Statement history indicates which months have a retained PDF. **Loans & credit** shows supported imported debt and credit card figures; it is not a live balance.
+- Browse **Payslips** by year and compare individual pay periods, salary increases and annual totals for the months imported. Open **Benefits** for petrol-card transactions, vehicle details, fuel and distance comparisons, all-time usage history, and supported company-limit tracking.
+- In **Savings**, track eligible accounts, contributions, goals and monthly targets. In **Insights**, explore your net position, spending and cash flow. In **Reports** and **Documents**, review budget performance, open available PDFs and share or email eligible reports.
+- **Uploads** shows one progress view per batch, with status and error details on the individual file cards. You can tell which records imported and which files need attention without opening a second screen.
+
+#### Chat, sign-in and control
+
+- Use the dedicated **Chat** tab to ask Mashankura questions, attach supported images, dictate when enabled, follow record links, and review proposed changes. Manage tool permissions, approval behaviour, public web search, opening preferences and saved-chat retention in Settings.
+- Use biometric sign-in on a supported device if you opt in. Choose an inactivity timeout and see why the app signed you out. After signing back in to the same account, the app restores the supported screen and tab you were using rather than sending you back to Home.
+- Search Settings for appearance, security, financial preferences, reminders and report delivery. In **Profile**, update your name, manage sign-in and sign-out, or start account deletion with an explicit confirmation.
