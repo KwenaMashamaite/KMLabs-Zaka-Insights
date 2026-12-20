@@ -37,7 +37,8 @@ export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudg
       freshSavedPeriod.current = true;
     }
   }
-  const finalizing = useRef(false);
+  const mutating = useRef(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [workspaceView, setWorkspaceView] = useWorkspacePosition<BudgetWorkspaceView>('budgetPanel', 'budgets');
   const [search, setSearch] = useWorkspacePosition('budgetSearch', '');
   const [isFinalizing, setIsFinalizing] = useState(false);
@@ -102,8 +103,8 @@ export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudg
   }
 
   async function finalize(key: string): Promise<boolean> {
-    if (!selectedBudget || getBudgetKey(selectedBudget) !== key || !canFinalizeBudget(selectedBudget) || finalizing.current) return false;
-    finalizing.current = true;
+    if (!selectedBudget || getBudgetKey(selectedBudget) !== key || !canFinalizeBudget(selectedBudget) || mutating.current) return false;
+    mutating.current = true;
     setIsFinalizing(true);
     setActionError(null);
     try {
@@ -122,12 +123,43 @@ export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudg
       setActionError(errorMessageOf(error, 'Couldn’t finalize the budget. Try again.'));
       return false;
     } finally {
-      finalizing.current = false;
+      mutating.current = false;
       setIsFinalizing(false);
     }
   }
 
-  return { state, selectedBudget, selectBudget, refresh, workspaceView, setWorkspaceView, search, setSearch, isFinalizing, actionError, clearActionError: () => setActionError(null), finalize };
+  async function deletePeriod(key: string): Promise<boolean> {
+    if (!selectedBudget || getBudgetKey(selectedBudget) !== key || selectedBudget.isFinalized || mutating.current) return false;
+    mutating.current = true;
+    setIsDeleting(true);
+    setActionError(null);
+    try {
+      const { id } = selectedBudget;
+      await client.deleteBudget(id, new AbortController().signal);
+      periodCatalog.current = { client };
+      exactLink.current = undefined;
+      requestedKey.current = '';
+      rememberPeriod(undefined);
+      state.updateData(data => ({
+        ...data,
+        budgets: data.budgets.filter(period => period.id !== id),
+        budget: data.budget?.id === id ? null : data.budget,
+        items: data.budget?.id === id ? [] : data.items,
+      }));
+      await state.refresh();
+      return true;
+    } catch (error) {
+      const message = errorMessageOf(error, 'Couldn’t delete the budget. Try again.');
+      if (message.toLowerCase().includes('finalized')) await state.refresh();
+      setActionError(message);
+      return false;
+    } finally {
+      mutating.current = false;
+      setIsDeleting(false);
+    }
+  }
+
+  return { state, selectedBudget, selectBudget, refresh, workspaceView, setWorkspaceView, search, setSearch, isFinalizing, isDeleting, actionError, clearActionError: () => setActionError(null), finalize, deletePeriod };
 }
 
 export function getBudgetKey(budget: BudgetPeriodOption): string {

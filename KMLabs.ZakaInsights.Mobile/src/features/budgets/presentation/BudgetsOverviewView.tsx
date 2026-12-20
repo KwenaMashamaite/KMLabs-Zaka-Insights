@@ -42,11 +42,13 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
   const { colors } = useAppTheme();
   const [periodSheetVisible, setPeriodSheetVisible] = useState(false);
   const [finalizeKey, setFinalizeKey] = useState<string | null>(null);
+  const [deleteKey, setDeleteKey] = useState<string | null>(null);
   const [spendView, setSpendView] = useWorkspacePosition<SpendView>('breakdownMode', 'budgeted');
   const [chartType, setChartType] = useWorkspacePosition<BudgetChartType>('breakdownChart', 'bar');
   const model = useBudgetsOverviewViewModel(client, savedPeriod?.savedBudgetKey ?? savedPeriod?.itemBudgetKey, savedPeriod?.linkedBudgetKey, savedPeriod?.linkedBudgetRequestId, savedPeriod?.savedBudgetKey ? savedPeriod : undefined);
   const { state, selectedBudget: budget } = model;
-  usePreventRemove(model.isFinalizing, () => {});
+  const isMutating = model.isFinalizing || model.isDeleting;
+  usePreventRemove(isMutating, () => {});
   const refresh = () => { void model.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
   const budgets = state.data?.budgets ?? [];
@@ -74,7 +76,8 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
         onRetry={refresh} emptyActionLabel="Create budget period" onEmptyAction={addPeriod}>
         {budget ? (
           <View style={styles.stack}>
-            <BudgetPeriodCard budget={budget} inline={model.workspaceView === 'health'} disabled={state.activity !== 'idle' || model.isFinalizing}
+            {deleteKey !== null && budget.isFinalized && model.actionError ? <FeedbackNotice title={model.actionError} compact /> : null}
+            <BudgetPeriodCard budget={budget} inline={model.workspaceView === 'health'} disabled={state.activity !== 'idle' || isMutating}
               expanded={periodSheetVisible} onChoose={() => setPeriodSheetVisible(true)}
               onCreate={model.workspaceView === 'budgets' ? addPeriod : undefined}
               onEdit={model.workspaceView === 'budgets' && !isBudgetPeriodReadOnly(budget)
@@ -99,10 +102,15 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
                 onModeChange={setSpendView} onChartTypeChange={setChartType} onShowItems={() => model.setWorkspaceView('budgets')} />
             ) : (
               <>
-                <BudgetAllocationCard budget={budget} items={items} finalizeDisabled={state.activity !== 'idle' || model.isFinalizing}
+                <BudgetAllocationCard budget={budget} items={items} finalizeDisabled={state.activity !== 'idle' || isMutating}
                   onFinalize={canFinalize ? () => {
                     model.clearActionError();
                     setFinalizeKey(getBudgetKey(budget));
+                  } : undefined}
+                  deleteDisabled={state.activity !== 'idle' || isMutating}
+                  onDelete={!budget.isFinalized ? () => {
+                    model.clearActionError();
+                    setDeleteKey(getBudgetKey(budget));
                   } : undefined} />
                 <View style={styles.heading}>
                   <Text accessibilityRole="header" style={[typography.contentHeading, styles.headingLabel, { color: colors.text }]}>Budget items</Text>
@@ -131,6 +139,14 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
         onConfirm={async () => { if (finalizeKey && await model.finalize(finalizeKey)) setFinalizeKey(null); }}
         summary={amounts ? [{ label: 'Budgeted', value: formatCurrency(amounts.budgeted) }, { label: 'Remaining', value: formatCurrency(amounts.remaining) }] : undefined}
         title="Finalize budget" styles={budgetStyles} visible={finalizeKey !== null && budget !== null && getBudgetKey(budget) === finalizeKey} />
+      {deleteKey !== null ? <BudgetConfirmationSheet busy={model.isDeleting} error={model.actionError}
+        pendingTitle="Deleting budget…" danger confirmLabel="Delete budget" title="Delete budget" eyebrow="Budget"
+        copy="This removes the budget period and all its items. Your imported transactions aren’t deleted."
+        summary={budget ? [{ label: 'Budget period', value: budget.fromMonth === budget.toMonth
+          ? formatLongMonth(budget.month) : `${formatLongMonth(budget.fromMonth)} – ${formatLongMonth(budget.toMonth)}` }] : undefined}
+        onCancel={() => { setDeleteKey(null); model.clearActionError(); }}
+        onConfirm={async () => { if (await model.deletePeriod(deleteKey)) setDeleteKey(null); }}
+        styles={budgetStyles} visible={budget !== null && !budget.isFinalized && getBudgetKey(budget) === deleteKey} /> : null}
     </Screen>
   );
 }
