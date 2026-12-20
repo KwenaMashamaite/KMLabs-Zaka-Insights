@@ -269,6 +269,82 @@ public sealed class BudgetServiceTests
             Arg.Any<CancellationToken>());
     }
 
+    [TestCase(1, true)]
+    [TestCase(2, false)]
+    public async Task CreateBudgetAsync_WhenPeriodHasEnded_CopiesOnlyImmediatelyPreviousRecurringItems(
+        int monthsBetweenBudgets,
+        bool shouldCarryOver)
+    {
+        var month = GetActiveSalaryMonth(PayDay).AddMonths(-1);
+        var sourceMonth = month.AddMonths(-monthsBetweenBudgets);
+        var source = CreateBudgetEntity(1, CurrentUserId, sourceMonth);
+        var food = CreateBudgetItemEntity(1, CurrentUserId, source, sourceMonth);
+        food.IsRecurring = true;
+        food.Rules.Add(new BudgetRuleEntity
+        {
+            UserId = CurrentUserId,
+            Provider = "Capitec",
+            Category = "Groceries",
+            DescriptionValue = "Supermarket",
+            DescriptionMatchType = EntityDescriptionMatchType.Equals
+        });
+        var other = CreateBudgetItemEntity(2, CurrentUserId, source, sourceMonth);
+        other.Name = "Other recurring";
+        other.IsRecurring = true;
+        food.Components.Add(new BudgetComponentEntity
+        {
+            UserId = CurrentUserId,
+            ChildBudgetItemId = other.Id,
+            ChildBudgetItem = other,
+            IsExcluded = true
+        });
+        source.BudgetItems.Add(food);
+        source.BudgetItems.Add(other);
+        var nonRecurring = CreateBudgetItemEntity(3, CurrentUserId, source, sourceMonth);
+        nonRecurring.Name = "One-time expense";
+        source.BudgetItems.Add(nonRecurring);
+        _budgetsDb.Budgets.Add(source);
+        await _budgetsDb.SaveChangesAsync();
+
+        var proposal = await _service.GetBudgetPeriodProposalAsync(month);
+        await _service.CreateBudgetAsync(new CreateBudgetRequest(4_000m, PayDay, month, month, true));
+        var items = await _budgetsDb.BudgetItems.AsNoTracking()
+            .Include(item => item.Rules)
+            .Include(item => item.Components)
+            .Where(item => item.BudgetMonth == month)
+            .ToListAsync();
+        var copied = items.Where(item => !item.IsSystemGenerated).ToList();
+        Assert.Multiple(() =>
+        {
+            Assert.That(proposal.HasRecurringBudgetGap, Is.EqualTo(!shouldCarryOver));
+            Assert.That(items.Count(item => item.IsSystemGenerated), Is.EqualTo(2));
+            Assert.That(copied.Count, Is.EqualTo(shouldCarryOver ? 2 : 0));
+        });
+        if (shouldCarryOver)
+        {
+            var carriedFood = copied.Single(item => item.Name == food.Name);
+            var carriedOther = copied.Single(item => item.Name == other.Name);
+            Assert.Multiple(() =>
+            {
+                Assert.That(carriedFood.IsRecurring, Is.True);
+                Assert.That(carriedFood.Rules.Single().DescriptionValue, Is.EqualTo("Supermarket"));
+                Assert.That(carriedFood.Components.Single().ChildBudgetItemId, Is.EqualTo(carriedOther.Id));
+                Assert.That(carriedFood.Components.Single().IsExcluded, Is.True);
+            });
+        }
+    }
+
+    [Test]
+    public async Task CreateBudgetAsync_WhenFuturePeriodHasNotStarted_LeavesInitializationScheduled()
+    {
+        var month = GetActiveSalaryMonth(PayDay).AddMonths(2);
+        var proposal = await _service.GetBudgetPeriodProposalAsync(month);
+        await _service.CreateBudgetAsync(new CreateBudgetRequest(4_000m, PayDay, month, month, true));
+
+        Assert.That(proposal.HasRecurringBudgetGap, Is.False);
+        Assert.That(await _budgetsDb.BudgetItems.AnyAsync(), Is.False);
+    }
+
     [Test]
     public void UpdateBudgetAsync_WhenBudgetDoesNotExist_Throws()
     {

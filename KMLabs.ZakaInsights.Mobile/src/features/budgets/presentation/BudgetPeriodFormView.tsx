@@ -114,6 +114,10 @@ export function BudgetPeriodFormView({ budget, budgets, client, navigation }: Bu
         busy={isSaving} confirmLabel="Confirm and create" onCancel={() => setConfirm(false)} onConfirm={() => { void save(); }}>
         <View style={styles.stack}>
           <PeriodSummary amount={parseBudgetPeriodAmount(model.amount)} payDay={Number(model.payDay)} />
+          {proposal.data?.hasRecurringBudgetGap ? (
+            <FeedbackNotice title="Recurring items won’t carry over"
+              message="There’s no budget for the previous month. You can still create this budget and add items yourself." tone="warning" />
+          ) : null}
           <FeedbackNotice title="This period can’t be changed once saved" message="The unallocated transactions item is added when the period starts." tone="warning" />
           {model.error ? <FeedbackNotice title={model.error} /> : null}
         </View>

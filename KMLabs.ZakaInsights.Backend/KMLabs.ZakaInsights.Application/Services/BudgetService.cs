@@ -437,9 +437,18 @@ namespace KMLabs.ZakaInsights.Application.Services
             var paySlip = await _salaryService.GetPaySlipAsync(requiredPaySlipMonth, ct);
             var salaryIncome = paySlip?.NettPay ?? 0m;
 
+            var latestEarlierBudgetMonth = await _budgetsDb.Budgets
+                .AsNoTracking()
+                .Where(budget => budget.UserId == _currentUser.UserId &&
+                    budget.IsCommitted && budget.FromMonth < normalizedBudgetMonth)
+                .OrderByDescending(budget => budget.ToMonth)
+                .Select(budget => (DateTime?)budget.ToMonth)
+                .FirstOrDefaultAsync(ct);
+
             return new BudgetPeriodProposal(
                 normalizedBudgetMonth,
-                Math.Max(0m, salaryIncome));
+                Math.Max(0m, salaryIncome),
+                latestEarlierBudgetMonth.HasValue && latestEarlierBudgetMonth.Value < requiredPaySlipMonth);
         }
 
         /// <inheritdoc />
@@ -479,7 +488,10 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             _budgetsDb.Budgets.Add(budget);
             await _budgetsDb.SaveChangesAsync(ct);
-            var createdPeriod = await CreateStartedBudgetPeriodsAsync(budget, GetCurrentBudgetDate(), ct);
+            var period = GetBudgetPeriod(fromMonth, budget.PayDay);
+            var createdPeriod = period.Start <= GetCurrentBudgetDate()
+                ? await CreateBudgetPeriodItemsAsync(budget, fromMonth, ct)
+                : null;
             await _budgetsDb.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             if (createdPeriod != null)
@@ -2548,24 +2560,29 @@ namespace KMLabs.ZakaInsights.Application.Services
             CancellationToken ct)
         {
             var activeMonth = GetActiveBudgetMonth(budget, today);
-            if (!activeMonth.HasValue)
-            {
-                return null;
-            }
+            return activeMonth.HasValue
+                ? await CreateBudgetPeriodItemsAsync(budget, activeMonth.Value, ct)
+                : null;
+        }
 
-            var unallocatedSystemBudgetCreated = await CreateSystemBudgetAsync(budget, activeMonth.Value, SystemBudgetName, "budget", ct);
-            await CreateSystemBudgetAsync(budget, activeMonth.Value, IncomeSystemBudgetName, "income", ct);
+        private async Task<CreatedBudgetPeriod?> CreateBudgetPeriodItemsAsync(
+            BudgetEntity budget,
+            DateTime month,
+            CancellationToken ct)
+        {
+            var unallocatedSystemBudgetCreated = await CreateSystemBudgetAsync(budget, month, SystemBudgetName, "budget", ct);
+            await CreateSystemBudgetAsync(budget, month, IncomeSystemBudgetName, "income", ct);
 
             if (!unallocatedSystemBudgetCreated)
             {
                 return null;
             }
 
-            var recurringBudgetCount = await CreateRecurringBudgetsAsync(budget, activeMonth.Value, ct);
-            var period = GetBudgetPeriod(AsUtcMonth(activeMonth.Value), budget.PayDay);
+            var recurringBudgetCount = await CreateRecurringBudgetsAsync(budget, month, ct);
+            var period = GetBudgetPeriod(month, budget.PayDay);
             return new CreatedBudgetPeriod(
                 budget.UserId,
-                AsUtcMonth(activeMonth.Value),
+                month,
                 period.Start,
                 period.End,
                 1 + recurringBudgetCount);

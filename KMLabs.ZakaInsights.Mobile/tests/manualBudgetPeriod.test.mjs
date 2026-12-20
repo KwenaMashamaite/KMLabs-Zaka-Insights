@@ -16,11 +16,11 @@ function load(path, libraries) {
   return exports;
 }
 
-function setup(initialSalaryIncome) {
+function setup(initialSalaryIncome, hasRecurringBudgetGap = false) {
   let index = 0;
   const states = [];
   const writes = [];
-  let proposal = { data: { salaryIncome: initialSalaryIncome }, activity: 'idle' };
+  let proposal = { data: { salaryIncome: initialSalaryIncome, hasRecurringBudgetGap }, activity: 'idle' };
   const client = { createBudget: async (draft) => {
     writes.push(draft);
     return [{ id: 12, month: draft.fromMonth, isCommitted: true }];
@@ -63,6 +63,16 @@ test('without a payslip Mobile accepts a typed amount and sends it only after co
   assert.deepEqual(h.writes, [{ amount: 2000.5, payDay: 25, fromMonth: form.fromMonth, toMonth: form.fromMonth, confirmed: true }]);
 });
 
+test('a skipped budget month does not prevent creating a budget', async () => {
+  const h = setup(0, true);
+  const draft = h.render();
+  draft.setAmount('2000');
+  draft.setPayDay('25');
+  const confirmed = h.render();
+  assert.equal(confirmed.canSave, true);
+  assert.equal((await confirmed.save(true)).id, 12);
+});
+
 test('a payslip suggests a value without locking the amount, and changing month clears the prior draft', () => {
   const h = setup(23000.75);
   let form = h.render();
@@ -89,7 +99,7 @@ test('a failed proposal is not silently treated as a missing payslip', async () 
   assert.deepEqual(h.writes, []);
 });
 
-test('the Mobile form shows the amount entry when a proposal has no salary suggestion', () => {
+function renderBudgetPeriodForm(hasRecurringBudgetGap = false) {
   const { BudgetPeriodFormView } = load('../src/features/budgets/presentation/BudgetPeriodFormView.tsx', {
     'react/jsx-runtime': { jsx: element, jsxs: element, Fragment: 'Fragment' },
     'react-native': { View: 'View', Text: 'Text', StyleSheet: { create: (v) => v } },
@@ -100,13 +110,26 @@ test('the Mobile form shows the amount entry when a proposal has no salary sugge
     budgetPeriodRules: periodRules,
     useBudgetPeriodViewModel: { useBudgetPeriodViewModel: () => ({
       fromMonth: '2028-06-01', amount: '', payDay: '', validation: {},
-      proposal: { data: { salaryIncome: 0 }, activity: 'idle' },
+      proposal: { data: { salaryIncome: 0, hasRecurringBudgetGap }, activity: 'idle' },
     }) },
     useLoadRefreshControl: { useLoadRefreshControl: () => undefined },
   });
   const tree = BudgetPeriodFormView({ budgets: [], client: {}, navigation: {} });
   const all = (node) => Array.isArray(node) ? node.flatMap(all) : !node?.props ? [] : [node, ...all(node.props.children)];
-  assert.ok(all(tree).some(({ type, props }) => type === 'TextField' && props.label === 'Budget amount' && props.value === '' && props.editable));
-  assert.ok(all(tree).some(({ type, props }) => type === 'Text' && /Enter the amount/.test(props.children)));
-  assert.ok(!all(tree).some(({ type, props }) => type === 'FeedbackNotice' && /payslip/.test(props.title)));
+  return all(tree);
+}
+
+test('a gap warning explains the consequence before confirmation', () => {
+  const warning = ({ type, props }) => type === 'FeedbackNotice' && props.title === 'Recurring items won’t carry over';
+  assert.equal(renderBudgetPeriodForm(false).some(warning), false);
+  const notice = renderBudgetPeriodForm(true).find(warning);
+  assert.equal(notice?.props.tone, 'warning');
+  assert.match(notice?.props.message ?? '', /still create this budget/);
+});
+
+test('the Mobile form shows the amount entry when a proposal has no salary suggestion', () => {
+  const all = renderBudgetPeriodForm();
+  assert.ok(all.some(({ type, props }) => type === 'TextField' && props.label === 'Budget amount' && props.value === '' && props.editable));
+  assert.ok(all.some(({ type, props }) => type === 'Text' && /Enter the amount/.test(props.children)));
+  assert.ok(!all.some(({ type, props }) => type === 'FeedbackNotice' && /payslip/.test(props.title)));
 });
