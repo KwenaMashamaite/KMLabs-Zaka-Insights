@@ -81,7 +81,24 @@ const entertainmentIcons: CustomCategoryIconOption[] = [
     source: require('../../../../assets/feature-icons/microphone.webp') },
 ];
 
-export const customCategoryIcons: readonly CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...entertainmentIcons, ...generalIcons];
+const miscellaneousIcons: CustomCategoryIconOption[] = [
+  { key: 'custom-uncategorised', label: 'Uncategorised', group: 'Miscellaneous', keywords: 'uncategorized unclassified unassigned unknown no category',
+    source: require('../../../../assets/about/tag.webp') },
+  { key: 'custom-other', label: 'Other', group: 'Miscellaneous', keywords: 'misc miscellaneous general catch all',
+    source: require('../../../../assets/feature-icons/more.webp') },
+  { key: 'custom-one-off-expense', label: 'One-off expense', group: 'Miscellaneous', keywords: 'one time irregular occasional special expense',
+    source: require('../../../../assets/feature-icons/calendar.webp') },
+  { key: 'custom-shared-expense', label: 'Shared expense', group: 'Miscellaneous', keywords: 'split bill shared costs group expense',
+    source: require('../../../../assets/feature-icons/split.webp') },
+  { key: 'custom-adjustment', label: 'Adjustment', group: 'Miscellaneous', keywords: 'correction reconciliation manual adjustment',
+    source: require('../../../../assets/feature-icons/edit.webp') },
+  { key: 'custom-cash-purchase', label: 'Cash purchase', group: 'Miscellaneous', keywords: 'cash payment notes coins cash purchase',
+    source: require('../../../../assets/feature-icons/wallet.webp') },
+  { key: 'custom-admin-and-paperwork', label: 'Admin and paperwork', group: 'Miscellaneous', keywords: 'administration forms paperwork filing document',
+    source: require('../../../../assets/about/documents.webp') },
+];
+
+export const customCategoryIcons: readonly CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...entertainmentIcons, ...generalIcons, ...miscellaneousIcons];
 
 const iconsByKey = new Map(customCategoryIcons.map((option) => [option.key, option]));
 function normalize(value: string): string {

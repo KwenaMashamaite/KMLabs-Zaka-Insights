@@ -85,3 +85,16 @@ test('Entertainment adds distinct searchable choices without changing existing a
   assert.equal(new Set(sources).size, pairs.length);
   assert.ok(find('custom-cinema').sprite);
 });
+
+test('Miscellaneous offers distinct optional icons and recognises both uncategorised spellings', () => {
+  const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  const options = search('miscellaneous').filter((option) => option.group === 'Miscellaneous');
+  assert.deepEqual(options.map(({ label }) => label), ["Uncategorised","Other","One-off expense","Shared expense","Adjustment","Cash purchase","Admin and paperwork"]);
+  assert.equal(new Set(options.map(({ source }) => source)).size, options.length);
+  for (const spelling of ['uncategorised', 'uncategorized', 'unassigned']) {
+    assert.ok(search(spelling).some(({ key }) => key === 'custom-uncategorised'));
+  }
+  assert.equal(find('custom-uncategorised').label, 'Uncategorised');
+  assert.equal(find(null), undefined);
+  assert.equal(budget.findBudgetIcon('custom-uncategorised'), undefined);
+});
