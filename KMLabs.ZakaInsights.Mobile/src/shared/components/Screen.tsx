@@ -18,6 +18,7 @@ interface ScreenProps {
   children: ReactNode;
   header?: ReactNode;
   footer?: ReactNode;
+  overlay?: ReactNode;
   backdrop?: ScreenBackdropMode;
   edges?: Edge[];
   scroll?: boolean;
@@ -29,6 +30,7 @@ export function Screen({
   children,
   header,
   footer,
+  overlay,
   backdrop = 'subtle',
   edges = ['top', 'right', 'bottom', 'left'],
   scroll = true,
@@ -37,7 +39,7 @@ export function Screen({
 }: ScreenProps) {
   const { colors, themeMode } = useAppTheme();
 
-  return (
+  const frame = (
     <ScreenFrame
       edges={edges}
       viewportStyle={styles.viewport}
@@ -56,6 +58,8 @@ export function Screen({
       {children}
     </ScreenFrame>
   );
+
+  return overlay !== undefined ? <View style={styles.viewport}>{frame}{overlay}</View> : frame;
 }
 
 const styles = StyleSheet.create({

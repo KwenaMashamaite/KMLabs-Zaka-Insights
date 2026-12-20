@@ -19,7 +19,7 @@ function loadView(name, overrides = {}) {
   const exports = {};
   const modules = {
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
-    react: { useState: (initial) => [initial, () => {}], Fragment: 'Fragment' },
+    react: { useState: (initial) => [initial, () => {}], useEffect() {}, Fragment: 'Fragment' },
     'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', StyleSheet: { create: (value) => value },
       useWindowDimensions: () => ({ width: 360, fontScale: 1 }) },
     '@react-navigation/native': { usePreventRemove: () => {} },
@@ -44,13 +44,13 @@ function loadView(name, overrides = {}) {
   return exports[name.split('/').at(-1)];
 }
 
-function render({ state, selectedBudget = null, workspaceView = 'budgets', search = '', navigation = {}, react, onFinalize, onDelete, clearActionError = () => {} }) {
+function render({ state, selectedBudget = null, workspaceView = 'budgets', search = '', navigation = {}, react, onFinalize, onDelete, clearActionError = () => {}, savedPeriod }) {
   const view = loadView('BudgetsOverviewView', {
-    ...(react ? { react } : {}),
+    ...(react ? { react: { useEffect() {}, ...react } } : {}),
     useBudgetsOverviewViewModel: { useBudgetsOverviewViewModel: () => ({ state, selectedBudget, workspaceView, search, clearActionError, finalize: onFinalize, deletePeriod: onDelete }),
       getBudgetKey: ({ id }) => String(id) },
   });
-  return view({ client: {}, navigation });
+  return view({ client: {}, navigation, savedPeriod });
 }
 
 function find(node, name) {
@@ -270,4 +270,62 @@ test('only confirming Delete budget triggers deletion of the selected period', a
   await getDialog().onConfirm();
   assert.deepEqual(writes, ['1']);
   assert.equal(getDialog(), undefined);
+});
+
+test('budget success lives in a short bottom overlay and is consumed rather than replayed', (context) => {
+  context.mock.timers.enable({ apis: ['setTimeout'] });
+  let slots = [];
+  let hook = 0;
+  let effects = [];
+  let effect = 0;
+  const react = {
+    useState(initial) {
+      const i = hook++;
+      if (!(i in slots)) slots[i] = initial;
+      return [slots[i], (value) => { slots[i] = value; }];
+    },
+    useEffect(fn, deps) {
+      const i = effect++;
+      const prior = effects[i];
+      if (prior && deps.every((dep, j) => Object.is(dep, prior.deps[j]))) return;
+      effects[i] = { deps, cleanup: prior?.cleanup, fn };
+    },
+  };
+  let savedPeriod = { savedItemId: 7, savedItemName: 'Groceries', itemBudgetKey: '1' };
+  const navigation = { setParams: (values) => { savedPeriod = { ...savedPeriod, ...values }; } };
+  const draw = () => {
+    hook = effect = 0;
+    const tree = render({ state: { activity: 'idle', data: { budgets: [budget], items: [] } }, selectedBudget: budget, savedPeriod, navigation, react });
+    for (const entry of effects) {
+      if (!entry.fn) continue;
+      entry.cleanup?.();
+      entry.cleanup = entry.fn();
+      entry.fn = undefined;
+    }
+    return tree;
+  };
+  draw();
+  const visible = draw();
+  assert.equal(visible.props.overlay.type, 'BudgetSuccessToast');
+  assert.deepEqual(visible.props.overlay.props.message, { title: 'Budget item saved', detail: 'Groceries' });
+  assert.equal(find(visible, 'FeedbackNotice').some(({ tone }) => tone === 'success'), false);
+  assert.equal(savedPeriod.savedItemName, undefined);
+  assert.equal(savedPeriod.itemBudgetKey, '1');
+  context.mock.timers.tick(1999);
+  assert.equal(draw().props.overlay.props.message.title, 'Budget item saved');
+  context.mock.timers.tick(1);
+  assert.equal(draw().props.overlay, null);
+  slots = [];
+  effects = [];
+  assert.equal(draw().props.overlay, null);
+
+  for (const [params, expected] of [
+    [{ savedBudgetKey: '1', savedBudgetMonth: '2026-10-01' }, 'Budget period created'],
+    [{ savedBudgetKey: '1', savedBudgetMonth: '2026-10-01', editedBudget: true }, 'Budget period updated'],
+    [{ removedItemName: 'Groceries', itemBudgetKey: '1' }, 'Budget item removed'],
+  ]) {
+    savedPeriod = params;
+    draw();
+    assert.equal(draw().props.overlay.props.message.title, expected);
+  }
 });
