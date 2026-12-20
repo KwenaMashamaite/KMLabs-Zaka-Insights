@@ -169,3 +169,36 @@ test('editing a two-bank custom rule replaces both provider entries and saves th
     ['Capitec', 'Coffee', 2, 'COFFEE'], ['Discovery', 'Coffee', 2, 'COFFEE'],
   ]);
 });
+
+test('bank categories are shared by every selected provider, but custom categories are global', () => {
+  const h = harness({
+    budgetItemFormRules: formRules,
+    budgetFormatting: { monthInputDate: (value) => value },
+    budgetIconCatalog: { defaultBudgetIconKey: 'budget' },
+    useLoadBoundary: { useLoadBoundary: (key) => ({ data: key.includes('options') ? [
+      { provider: 'Capitec', categories: ['Groceries', 'Capitec only'], descriptions: [], descriptionsByCategory: [] },
+      { provider: 'Discovery', categories: [' groceries ', 'Discovery only'], descriptions: [], descriptionsByCategory: [] },
+      { provider: 'Empty bank', categories: [], descriptions: [], descriptionsByCategory: [] },
+    ] : key.includes('custom') ? [{ name: 'Dog care' }] : [] }) },
+  });
+  const { useBudgetItemFormViewModel } = load('../src/features/budgets/viewmodels/useBudgetItemFormViewModel.ts', h.modules);
+  const period = { id: 1, month: '2026-11-01', availableAmount: 33000, periodStartDate: '2026-10-25', periodEndDate: '2026-11-24' };
+  const render = () => { h.reset(); return useBudgetItemFormViewModel({}, period, [], undefined, 'rule'); };
+
+  render().setRuleProviders(['Capitec']);
+  assert.deepEqual([...render().filteredCategories].sort(), ['Capitec only', 'Groceries']);
+  render().setRuleCategory('Capitec only');
+  render().setRuleProviders(['Capitec', 'Discovery']);
+  assert.deepEqual(render().filteredCategories, ['Groceries']);
+  assert.equal(render().ruleCategory, '');
+  render().setRuleCategory('Dog care');
+  render().setRuleProviders(['Capitec', 'Discovery', 'Empty bank']);
+  assert.deepEqual(render().filteredCategories, []);
+  assert.equal(render().ruleCategory, 'Dog care');
+  assert.equal(render().canAddRule, true);
+  assert.equal(render().addRule(), true);
+  assert.deepEqual(render().rules.map(({ category }) => category), ['Dog care', 'Dog care', 'Dog care']);
+  render().setRuleProviders(['Capitec', 'Discovery']);
+  render().setRuleCategory('Discovery only');
+  assert.equal(render().canAddRule, false);
+});
