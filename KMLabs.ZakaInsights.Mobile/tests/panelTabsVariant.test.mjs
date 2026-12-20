@@ -50,7 +50,7 @@ const require = createRequire(import.meta.url);
 const element = (type, props) => ({ type, props });
 const jsx = { jsx: element, jsxs: element, Fragment: 'Fragment' };
 const native = { View: 'View', ScrollView: 'ScrollView', Pressable: 'Pressable', Text: 'Text',
-  StyleSheet: { create: (styles) => styles }, useWindowDimensions: () => ({ fontScale: 2 }) };
+  StyleSheet: { create: (styles) => styles, hairlineWidth: 1 }, useWindowDimensions: () => ({ fontScale: 2 }) };
 const imports = { 'react/jsx-runtime': jsx, 'react-native': native };
 const dist = dirname(require.resolve('kmlabs.components.reactnative'));
 
@@ -65,32 +65,38 @@ function evaluate(js, modules) {
 
 function resolveTabs(themeMode) {
   const colors = { surfaceRaised: themeMode === 'light' ? '#fafafa' : '#222222', border: '#888888',
-    softBorder: '#444444', text: '#eeeeee', muted: '#cccccc', action: '#111111' };
+    softBorder: '#444444', cardSurface: '#333333', selectedSurface: '#29241f', accent: '#dec6a9', text: '#eeeeee', muted: '#cccccc', action: '#111111' };
   const controls = evaluate(readFileSync(join(dist, 'shared/components/Controls.js'), 'utf8'), {
     ...imports, '../../theme/designTokens': require('kmlabs.components.reactnative/designTokens'),
     '../../theme/AppThemeProvider': { useAppTheme: () => ({ colors, themeMode }) }, './Icon': {},
+  });
+  const navigation = evaluate(readFileSync(join(dist, 'shared/components/NavigationTabGroups.js'), 'utf8'), {
+    ...imports, react: { useEffect() {}, useRef: (current) => ({ current }) },
+    '../../theme/designTokens': require('kmlabs.components.reactnative/designTokens'),
+    '../../theme/AppThemeProvider': { useAppTheme: () => ({ colors, themeMode }) },
   });
   const source = readFileSync(new URL('../src/shared/components/PanelTabs.tsx', import.meta.url), 'utf8');
   const adapter = ts.transpileModule(source, { compilerOptions: {
     module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
   } }).outputText;
-  const { PanelTabs } = evaluate(adapter, { ...imports, 'kmlabs.components.reactnative': controls,
+  const { PanelTabs } = evaluate(adapter, { ...imports, 'kmlabs.components.reactnative': { ...controls, ...navigation },
+    '../../theme/AppThemeProvider': { useAppTheme: () => ({ colors: { ...colors, informationText: '#e0c6a9', actionText: '#111111' }, themeMode }) },
     react: { useState: () => [250, () => {}] }, './panelTabsVariant': { panelTabsVariant },
     './AppArtwork': { AppArtwork: 'AppArtwork' }, './primaryPanelArtwork': { primaryPanelArtwork } });
-  return { colors, controls, PanelTabs };
+  return { colors, controls, navigation, PanelTabs };
 }
 
-test('shared subtab render matches PerfRevMate compact styling while the primary row stays unfilled', () => {
+test('shared second level has a filled active tab while the primary row stays unfilled', () => {
   const options = [{ label: 'Overview', value: 'overview' }, { label: 'Budget vs actual', value: 'comparison' }];
   let chosen;
   const props = { label: 'Section', options, value: 'overview', onChange: (value) => { chosen = value; } };
   for (const themeMode of ['light', 'dark']) {
-    const { colors, controls, PanelTabs } = resolveTabs(themeMode);
-    const nested = PanelTabs({ ...props, level: 'nested' }).props.children;
+    const { colors, navigation, PanelTabs } = resolveTabs(themeMode);
+    const nested = PanelTabs({ ...props, level: 'nested' });
     const primary = PanelTabs(props).props.children;
     const rendered = nested.type(nested.props);
-    assert.equal(JSON.stringify(rendered), JSON.stringify(controls.ScrollableTabs({ ...props, compact: true })));
-    assert.equal(Object.assign({}, ...rendered.props.style).backgroundColor, colors.surfaceRaised);
+    assert.equal(nested.type, navigation.FilledTabs);
+    assert.equal(rendered.props.accessibilityRole, 'tablist');
     assert.equal(Object.assign({}, ...rendered.props.style).borderWidth, 1);
     assert.equal(Object.assign({}, ...primary.type(primary.props).props.style).backgroundColor, 'transparent');
     const scroll = rendered.props.children;
@@ -98,7 +104,8 @@ test('shared subtab render matches PerfRevMate compact styling while the primary
     const [first, second] = scroll.props.children;
     assert.equal(first.props.accessibilityState.selected, true);
     assert.equal(second.props.accessibilityState.selected, false);
-    assert.equal(second.props.children[0].props.children, 'Budget vs actual');
+    assert.equal(second.props.children.props.children, 'Budget vs actual');
+    assert.equal(first.props.style[1].backgroundColor, themeMode === 'dark' ? '#e0c6a9' : colors.action);
     second.props.onPress();
     assert.equal(chosen, 'comparison');
     chosen = undefined;
@@ -121,4 +128,27 @@ test('SettingsLayout keeps the nested child directly below the primary row and h
   assert.equal(packageSubtabs, null);
   assert.equal(children[0], subsections);
   assert.equal(SettingsLayout({ ...settings, query: 'history' }).props.children[2], null);
+});
+
+test('transaction category source uses the illustrated panel-linked third level', () => {
+  const source = readFileSync(new URL('../src/features/transactions/presentation/screens/DerivedCategoriesView.tsx', import.meta.url), 'utf8');
+  assert.match(source, /<ContentTabs accessibilityLabel="Transaction category source"/);
+  assert.match(source, /value=\{source\} onChange=\{setSource\}/);
+  assert.match(source, /<AppArtwork name="accounts"/);
+  assert.match(source, /<AppArtwork name="category"/);
+  const { navigation, colors } = resolveTabs('dark');
+  const content = element('Guidance', {});
+  const tabs = navigation.ContentTabs({ accessibilityLabel: 'Category source', options: [
+    { label: 'Bank categories', value: 'bank' }, { label: 'Custom categories', value: 'custom' },
+  ], value: 'custom', onChange() {}, children: content });
+  const [group, panel] = tabs.props.children;
+  const [bank, custom] = group.props.children.props.children;
+  assert.equal(group.props.accessibilityRole, 'tablist');
+  assert.equal(custom.props.accessibilityState.selected, true);
+  assert.equal(custom.props.style[2].backgroundColor, colors.selectedSurface);
+  assert.equal(panel.props.style[1].backgroundColor, colors.selectedSurface);
+  assert.equal(panel.props.children, content);
+  const accent = (tab) => tab.props.children[1].props.children[1];
+  assert.equal(accent(bank).props.style[1], false);
+  assert.equal(accent(custom).props.style[1].backgroundColor, colors.accent);
 });
