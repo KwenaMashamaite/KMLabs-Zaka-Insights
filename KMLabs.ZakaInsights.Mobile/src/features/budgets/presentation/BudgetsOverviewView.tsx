@@ -4,7 +4,7 @@ import { useWorkspacePosition } from '../../../application/navigation/useWorkspa
 import { BudgetItemListCard } from './components/BudgetItemListCard';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { Screen } from '../../../shared/components/Screen';
@@ -30,6 +30,7 @@ import { BudgetHealthView } from './components/BudgetHealthView';
 import { BudgetConfirmationSheet } from './components/BudgetConfirmationSheet';
 import { BudgetPeriodCard } from './components/BudgetPeriodCard';
 import { BudgetPeriodSheet } from './components/BudgetPeriodSheet';
+import { BudgetSuccessToast, type BudgetSuccessMessage } from './components/BudgetSuccessToast';
 import { BudgetWorkspaceTabs } from './components/BudgetWorkspaceTabs';
 
 interface BudgetsOverviewViewProps {
@@ -40,6 +41,7 @@ interface BudgetsOverviewViewProps {
 
 export function BudgetsOverviewView({ client, navigation, savedPeriod }: BudgetsOverviewViewProps) {
   const { colors } = useAppTheme();
+  const [success, setSuccess] = useState<BudgetSuccessMessage | null>(null);
   const [periodSheetVisible, setPeriodSheetVisible] = useState(false);
   const [finalizeKey, setFinalizeKey] = useState<string | null>(null);
   const [deleteKey, setDeleteKey] = useState<string | null>(null);
@@ -60,6 +62,26 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
   const canFinalize = budget && canFinalizeBudget(budget);
   const amounts = budget ? budgetAmounts(budget, items) : null;
   const budgetStyles = createBudgetStyles(colors);
+
+  useEffect(() => {
+    const next = savedPeriod?.savedBudgetMonth ? {
+      title: savedPeriod.editedBudget ? 'Budget period updated' : 'Budget period created',
+      detail: formatLongMonth(savedPeriod.savedBudgetMonth),
+    } : savedPeriod?.removedItemName ? {
+      title: 'Budget item removed', detail: savedPeriod.removedItemName,
+    } : savedPeriod?.savedItemName ? {
+      title: 'Budget item saved', detail: savedPeriod.savedItemName,
+    } : null;
+    if (!next) return;
+    setSuccess(next);
+    navigation.setParams({ savedBudgetMonth: undefined, removedItemName: undefined, savedItemName: undefined });
+  }, [navigation, savedPeriod]);
+
+  useEffect(() => {
+    if (!success) return;
+    const timeout = setTimeout(() => setSuccess(null), 3500);
+    return () => clearTimeout(timeout);
+  }, [success]);
   const addPeriod = () => navigation.navigate('BudgetPeriodForm', { budgets });
   const addItem = () => {
     if (budget && !budget.isFinalized) navigation.navigate('BudgetItemForm', { budget, items: allItems });
@@ -67,6 +89,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
 
   return (
     <Screen edges={['top', 'left', 'right']} refreshControl={refreshControl}
+      overlay={success ? <BudgetSuccessToast message={success} /> : null}
       header={<ScreenHeader title="Budgets" description="Plan your spending and compare it with actual transactions." />}>
       <View style={styles.workspaceTabs}>
         <BudgetWorkspaceTabs active={model.workspaceView} onChange={model.setWorkspaceView} />
@@ -82,21 +105,6 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
               onCreate={model.workspaceView === 'budgets' ? addPeriod : undefined}
               onEdit={model.workspaceView === 'budgets' && !isBudgetPeriodReadOnly(budget)
                 ? () => navigation.navigate('BudgetPeriodForm', { budget, budgets }) : undefined} />
-            {savedPeriod?.savedBudgetKey === getBudgetKey(budget) && savedPeriod?.savedBudgetMonth ? (
-              <FeedbackNotice title={savedPeriod.editedBudget ? 'Budget period updated' : 'Budget period created'}
-                message={formatLongMonth(savedPeriod.savedBudgetMonth)} tone="success" compact />
-            ) : null}
-            {savedPeriod?.itemBudgetKey === getBudgetKey(budget) && savedPeriod?.removedItemName ? (
-              <FeedbackNotice title="Budget item removed" message={savedPeriod.removedItemName} tone="success" compact />
-            ) : null}
-            {savedPeriod?.itemBudgetKey === getBudgetKey(budget) && savedPeriod.savedItemId && savedPeriod.savedItemName ? (
-              <FeedbackNotice title="Budget item saved" message={savedPeriod.savedItemName} tone="success" compact
-                actionLabel={items.some((item) => item.id === savedPeriod.savedItemId) ? 'View spending' : undefined}
-                onAction={() => {
-                  const item = items.find((entry) => entry.id === savedPeriod.savedItemId);
-                  if (item) navigation.navigate('BudgetItemDetail', { budget, budgetItem: item });
-                }} />
-            ) : null}
             {model.workspaceView === 'health' ? <BudgetHealthView key={getBudgetKey(budget)} items={items} /> : model.workspaceView === 'breakdown' ? (
               <BudgetBreakdownView budget={budget} items={items} mode={spendView} chartType={chartType}
                 onModeChange={setSpendView} onChartTypeChange={setChartType} onShowItems={() => model.setWorkspaceView('budgets')} />
