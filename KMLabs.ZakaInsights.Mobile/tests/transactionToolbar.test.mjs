@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
+import * as ledger from '../src/features/transactions/viewmodels/transactionLedgerPresentation.ts';
 import * as draft from '../src/features/transactions/viewmodels/transactionFilterDraft.ts';
 import { createTransactionFilter, latestStatementMonth } from '../src/features/transactions/viewmodels/transactionFormatting.ts';
 
@@ -37,14 +38,14 @@ function harness(loaded, overrides = {}, accounts = [{ provider: 'Discovery', ac
     useTransactionActionSheet: { useTransactionActionSheet: () => ({}) },
     useTransactionLedgerViewModel: { useTransactionLedgerViewModel: () => ({
       filter, summaries, search: 'Taxi', visibleTransactions: [], accounts, transactions: [],
-      state: { data: loaded ? {} : undefined }, setSearch: (value) => events.push(['search', value]),
+      state: { data: loaded ? {} : undefined }, setSearch: (value) => events.push(['search', value]), setSort: (value) => { events.push(['sort', value]); filter.sort = value; },
     }) },
     TransactionChanges: { useTransactionChangeListener() {} },
     useLoadRefreshControl: { useLoadRefreshControl() {} },
     SessionActivity: { useSessionInteraction: () => () => events.push(['interaction']) },
     transactionFormatting: { formatTransactionPeriod: () => 'December 2026', latestStatementMonth },
     transactionFilterDraft: draft,
-    transactionLedgerPresentation: { groupLedgerByDate: () => [] },
+    transactionLedgerPresentation: ledger,
   };
   const output = {};
   new Function('require', 'exports', js)((name) => {
@@ -67,7 +68,7 @@ test('ledger actions share a toolbar below the tabs, with existing search, artwo
   assert.equal(search.props.appearance, 'embedded');
   assert.equal(search.props.value, 'Taxi');
   search.props.onChangeText('Groceries');
-  assert.deepEqual(actions.map(({ label }) => label), ['Filters', 'Sort', 'Reset', 'Summary', 'Names']);
+  assert.deepEqual(actions.map(({ label }) => label), ['Filters', 'Newest first', 'Reset', 'Summary', 'Names']);
   assert.equal(actions[4].accessibilityLabel, 'Transaction names');
   assert.equal(actions[2].accessibilityLabel, 'Reset filters');
   assert.equal(actions[2].disabled, true);
@@ -77,7 +78,13 @@ test('ledger actions share a toolbar below the tabs, with existing search, artwo
     ['search', 'Groceries'], ['Summary', { filter, summaries, searchActive: true }],
     ['TransactionNames', { originRouteKey: 'ledger-1' }],
   ]);
-  assert.equal(find(render(), 'TransactionSortSheet').length, 1);
+  const [sortSheet] = find(render(), 'TransactionSortSheet');
+  assert.ok(sortSheet);
+  assert.equal(sortSheet.singleAccount, true);
+  sortSheet.onConfirm({ sortBy: 7, direction: 2 });
+  assert.deepEqual(events.at(-1), ['sort', { sortBy: 7, direction: 2 }]);
+  assert.equal(find(render(), 'SearchActionToolbar')[0].actions[1].label, 'Balance ↓');
+  assert.equal(find(render(), 'TransactionSortSheet').length, 0);
   const [filters] = find(render(), 'TransactionScopeView');
   assert.equal(filters.presentation, 'sheet');
   assert.equal(filters.filter, filter);

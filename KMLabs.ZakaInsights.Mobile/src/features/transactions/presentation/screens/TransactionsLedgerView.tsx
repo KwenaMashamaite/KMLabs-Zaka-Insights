@@ -22,7 +22,7 @@ import { useTransactionActionSheet } from '../../viewmodels/useTransactionAction
 import { useTransactionLedgerViewModel } from '../../viewmodels/useTransactionLedgerViewModel';
 import { formatTransactionPeriod, latestStatementMonth } from '../../viewmodels/transactionFormatting';
 import { hasSingleAccountScope, resetTransactionFilter, transactionFilterActivity } from '../../viewmodels/transactionFilterDraft';
-import { groupLedgerByDate, ledgerDateLabel, ledgerRowKey, ledgerSortLabel } from '../../viewmodels/transactionLedgerPresentation';
+import { groupLedgerByDate, ledgerDateLabel, ledgerRowKey, ledgerSortAccessibilityLabel, ledgerSortLabel } from '../../viewmodels/transactionLedgerPresentation';
 import { TransactionChangeKind, useTransactionChangeListener } from '../TransactionChanges';
 import { TransactionActionSheet } from '../components/TransactionActionSheet';
 import { LedgerTransactionRow } from '../components/LedgerTransactionRow';
@@ -99,7 +99,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
         )}
         renderItem={({ item }) => (
           <View style={local.row}>
-            <LedgerTransactionRow transaction={item} showBalance={singleAccount} showDate={!byDate}
+            <LedgerTransactionRow transaction={item} showBalance={singleAccount} showDate={!byDate} compactSortMetadata={!byDate}
               rowRef={(row) => { sheet.registerRow(ledgerRowKey(item), row); }}
               onPress={() => sheet.open(item)}
             />
@@ -119,7 +119,6 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
                 <Text style={[local.month, { color: colors.text }]}>{formatTransactionPeriod(viewModel.filter, true)}</Text>
                 {viewModel.state.data ? <Text style={[typography.caption, local.count, { color: colors.muted }]}>{viewModel.visibleTransactions.length + (viewModel.visibleTransactions.length === 1 ? ' transaction' : ' transactions')}</Text> : null}
               </View>
-              {!byDate ? <Text style={[typography.caption, { color: colors.muted }]}>{ledgerSortLabel(viewModel.filter.sort)}</Text> : null}
             </View>
             <SearchActionToolbar onInteraction={recordInteraction}
               search={<SearchField appearance="embedded" accessibilityLabel="Search descriptions"
@@ -132,7 +131,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
                     <ControlIcon name="filter" color={colors.informationText} size={size} />
                   </View> : <ControlIcon name="filter" color={color} size={size} />,
                   onPress: openFilters },
-                { id: 'sort', label: 'Sort',
+                { id: 'sort', label: ledgerSortLabel(viewModel.filter.sort), accessibilityLabel: ledgerSortAccessibilityLabel(viewModel.filter.sort),
                   renderIcon: (color, size) => <ControlIcon name="sort" color={color} size={size} />,
                   disabled: !viewModel.state.data, onPress: () => setSortOpen(true) },
                 { id: 'reset-filters', label: 'Reset', accessibilityLabel: 'Reset filters',

@@ -26,9 +26,9 @@ test('navigation, More, Home shortcuts and feature icons all use the same artwor
   assert.doesNotMatch(map, /\b(?:check|close|chevron|arrow-up|plus|stop)\b\s*:/);
 });
 
-test('the ledger Sort button keeps its label and sheet entry point and uses distinct decorative artwork', () => {
+test('the ledger Sort button displays the applied label, keeps its sheet entry point and uses distinct decorative artwork', () => {
   const ledger = read('features/transactions/presentation/screens/TransactionsLedgerView.tsx');
-  assert.match(ledger, /id: 'sort', label: 'Sort',[\s\S]*?<ControlIcon name="sort"[\s\S]*?disabled: !viewModel.state.data, onPress: \(\) => setSortOpen\(true\)/);
+  assert.match(ledger, /id: 'sort', label: ledgerSortLabel\(viewModel.filter.sort\),[\s\S]*?<ControlIcon name="sort"[\s\S]*?disabled: !viewModel.state.data, onPress: \(\) => setSortOpen\(true\)/);
   assert.match(ledger, /\{sortOpen \? <TransactionSortSheet/);
   assert.match(read('shared/components/ControlIcon.tsx'), /sort: 'sort'/);
   const asset = readFileSync(new URL('../assets/feature-icons/sort.webp', import.meta.url));

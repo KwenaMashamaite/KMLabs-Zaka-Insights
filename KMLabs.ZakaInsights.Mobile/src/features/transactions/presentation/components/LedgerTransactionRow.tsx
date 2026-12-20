@@ -10,7 +10,7 @@ import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { formatMoney } from '../../viewmodels/transactionFormatting';
 import { transferMatchPresentation } from '../../viewmodels/transferMatchPresentation';
-import { ledgerAccountSuffix, ledgerAmount, ledgerDateLabel, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
+import { ledgerAccountSuffix, ledgerAmount, ledgerCompactDateLabel, ledgerDateLabel, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 import { TransactionCategoryBadge } from './TransactionCategoryBadge';
 
 interface LedgerTransactionRowProps {
@@ -20,9 +20,10 @@ interface LedgerTransactionRowProps {
   rowRef?: Ref<View>;
   showBalance?: boolean;
   showDate?: boolean;
+  compactSortMetadata?: boolean;
 }
 
-export function LedgerTransactionRow({ transaction, categoryIcon, onPress, rowRef, showBalance = false, showDate = false }: LedgerTransactionRowProps) {
+export function LedgerTransactionRow({ transaction, categoryIcon, onPress, rowRef, showBalance = false, showDate = false, compactSortMetadata = false }: LedgerTransactionRowProps) {
   const { themeMode } = useAppTheme();
   const { amount, direction } = ledgerAmount(transaction);
   const description = transaction.nameOverride?.trim() || transaction.descriptionOverride || transaction.description || 'Transaction';
@@ -32,7 +33,7 @@ export function LedgerTransactionRow({ transaction, categoryIcon, onPress, rowRe
 
   return <LedgerTransactionCard description={description} category={category} categoryIcon={categoryIcon} provider={transaction.provider}
     accountNumber={transaction.accountNumber} amount={amount} direction={direction}
-    date={showDate ? transaction.date : undefined} balance={showBalance ? transaction.balance : undefined}
+    date={showDate ? transaction.date : undefined} balance={showBalance ? transaction.balance : undefined} compactSortMetadata={compactSortMetadata}
     splitLabel={splitLabel} transferLabel={match?.label} transferColor={match && 'foreground' in match ? match.foreground : undefined}
     emphasis={match?.style && { ...match.style, borderColor: match.style.borderStartColor }}
     rowRef={rowRef} onPress={onPress} />;
@@ -48,6 +49,7 @@ interface LedgerTransactionCardProps {
   direction: 'in' | 'out' | 'unknown';
   date?: string;
   balance?: number | null;
+  compactSortMetadata?: boolean;
   splitLabel?: string;
   transferLabel?: string;
   transferColor?: string;
@@ -57,7 +59,7 @@ interface LedgerTransactionCardProps {
 }
 
 /** Shared transaction presentation. Without an action it is a read-only card, not a button. */
-export function LedgerTransactionCard({ description, category, categoryIcon, provider, accountNumber, amount, direction, date, balance,
+export function LedgerTransactionCard({ description, category, categoryIcon, provider, accountNumber, amount, direction, date, balance, compactSortMetadata = false,
   splitLabel, transferLabel, transferColor, emphasis, rowRef, onPress }: LedgerTransactionCardProps) {
   const { colors } = useAppTheme();
   const metadata = [bankProviderPresentation(provider).label, ledgerAccountSuffix(accountNumber ?? '')].filter(Boolean).join(' · ');
@@ -79,8 +81,13 @@ export function LedgerTransactionCard({ description, category, categoryIcon, pro
         <Text style={[styles.title, { color: colors.text }]}>{description}</Text>
         <TransactionCategoryBadge category={category} icon={categoryIcon} />
       </View>
-      {date ? <Text style={[typography.caption, { color: colors.muted }]}>{ledgerDateLabel(date.slice(0, 10))}</Text> : null}
-      {balance != null ? <Text style={[typography.caption, { color: colors.muted }]}>Balance · {formatMoney(balance)}</Text> : null}
+      {compactSortMetadata && date ? <View style={[styles.sortMetadata, { borderTopColor: colors.softBorder }]}>
+        <Text style={[typography.caption, styles.metadataDate, { color: colors.muted }]}>{ledgerCompactDateLabel(date)}</Text>
+        {balance != null ? <Text style={[typography.caption, styles.metadataBalance, { color: colors.muted }]}>Balance {formatMoney(balance)}</Text> : null}
+      </View> : <>
+        {date ? <Text style={[typography.caption, { color: colors.muted }]}>{ledgerDateLabel(date.slice(0, 10))}</Text> : null}
+        {balance != null ? <Text style={[typography.caption, { color: colors.muted }]}>Balance · {formatMoney(balance)}</Text> : null}
+      </>}
       {splitLabel ? <View style={styles.flags}>
         <Text style={[styles.flag, { color: colors.muted, backgroundColor: colors.surfaceRaised }]}>{splitLabel}</Text>
       </View> : null}
@@ -117,6 +124,10 @@ const styles = StyleSheet.create({
   title: { ...typography.contentHeading, flexBasis: 130, flexGrow: 1, flexShrink: 1, minWidth: 0 },
   trailing: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginStart: 'auto', maxWidth: '100%' },
   amount: { ...typography.contentHeading, fontVariant: ['tabular-nums'], flexShrink: 1, textAlign: 'right' },
+  sortMetadata: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline',
+    gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm },
+  metadataDate: { flexShrink: 1 },
+  metadataBalance: { marginStart: 'auto', textAlign: 'right', flexShrink: 1, fontVariant: ['tabular-nums'] },
   flags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   flag: { ...typography.compactLabel, borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 2 },
   transfer: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm },
