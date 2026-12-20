@@ -62,7 +62,8 @@ jobs:
 
           const projects = new Map([
             ['mokwenathecroco', '17d76ffe-c574-4462-abb9-77442a74a0e7'],
-            ['zakainsights', 'e61f0075-0324-460b-bfac-99bba733cbb0']
+            ['zakainsights', 'e61f0075-0324-460b-bfac-99bba733cbb0'],
+            ['kmlabs-copy', '0e759344-0100-4f32-9fdc-494e9fd04fad']
           ]);
 
           const owner = process.env.EXPO_BUILD_TARGET;
