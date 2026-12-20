@@ -78,3 +78,29 @@ test('no-data and initial-loading screens do not regress to info notices', () =>
   }
   assert.deepEqual(offenders, []);
 });
+
+test('screens import the shared state components they render', () => {
+  const stateComponents = new Set(['EmptyState', 'ErrorState', 'LoadingSkeleton', 'StateText']);
+  const missing = [];
+  const root = fileURLToPath(src);
+  for (const path of readdirSync(root, { recursive: true }).filter((name) => name.endsWith('.tsx'))) {
+    const source = readFileSync(new URL(path, src), 'utf8');
+    const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const imported = new Set(file.statements.flatMap((statement) => {
+      if (!ts.isImportDeclaration(statement) || statement.importClause?.isTypeOnly) return [];
+      const bindings = statement.importClause?.namedBindings;
+      return bindings && ts.isNamedImports(bindings)
+        ? bindings.elements.filter(({ isTypeOnly }) => !isTypeOnly).map(({ name }) => name.text)
+        : [];
+    }));
+    function inspect(node) {
+      if ((ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) && ts.isIdentifier(node.tagName)) {
+        const component = node.tagName.text;
+        if (stateComponents.has(component) && !imported.has(component)) missing.push(path + ': ' + component);
+      }
+      ts.forEachChild(node, inspect);
+    }
+    inspect(file);
+  }
+  assert.deepEqual([...new Set(missing)].sort(), []);
+});
