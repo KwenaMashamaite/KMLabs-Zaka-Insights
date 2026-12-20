@@ -18,14 +18,14 @@ import { useTransactionCategoriesViewModel } from '../../viewmodels/useTransacti
 import { GroupingCategoryEditor } from '../components/GroupingCategoryEditor';
 import { GroupingCategoryRow } from '../components/GroupingCategoryRow';
 
+import { categoryWorkspaceTabs, categorySubpanels } from '../components/TransactionTabs';
+
 interface TransactionCategoriesViewProps {
   client: ITransactionsApiClient;
   navigation: NativeStackNavigationProp<TransactionStackParamList, 'TransactionCategories'>;
   initialMonth?: string;
 }
 
-const workspaces = [{ value: 'ledger', label: 'Ledger' }, { value: 'categories', label: 'Categories' }, { value: 'overrides', label: 'Overrides' }] as const;
-const tabs = [{ value: 'derived', label: 'From statements' }, { value: 'managed', label: 'My categories' }] as const;
 
 export function TransactionCategoriesView({ client, navigation, initialMonth }: TransactionCategoriesViewProps) {
   const { colors } = useAppTheme();
@@ -40,12 +40,12 @@ export function TransactionCategoriesView({ client, navigation, initialMonth }: 
     <Screen backdrop="home" edges={['top', 'left', 'right']} refreshControl={refreshControl}
       header={<ScreenHeader title="Categories" description="Organise transactions and budgets with categories." />}>
       <View style={styles.stack}>
-        <PanelTabs label="Transaction views" options={[...workspaces]} value="categories" onChange={(value) => {
+        <PanelTabs label="Transaction views" options={categoryWorkspaceTabs} value="categories" onChange={(value) => {
           if (value === 'ledger') navigation.replace('Ledger');
-          if (value === 'overrides') navigation.replace('FutureOverrides');
         }} />
-        <PanelTabs level="nested" label="Category views" options={[...tabs]} value="managed" onChange={(value) => {
+        <PanelTabs level="nested" label="Category views" options={categorySubpanels} value="managed" onChange={(value) => {
           if (value === 'derived') navigation.replace('DerivedCategories', { month });
+          if (value === 'importRules') navigation.replace('FutureOverrides', { month });
         }} />
         <View style={styles.hint}>
           <ControlIcon name="info" color={colors.informationText} size={18} />

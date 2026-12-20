@@ -85,3 +85,8 @@ test('the existing list endpoint distinguishes empty and malformed rule response
   assert.deepEqual(calls, [['/api/financial-data/transaction-override-rules', 'GET', undefined, signal]]);
   await assert.rejects(loadFutureOverrides({ getOverrideRules: async () => [null] }, signal), /incomplete/);
 });
+
+test('rules can be searched by the displayed bank name', () => {
+  const discovery = { ...fuel, provider: 'Discovery' };
+  assert.deepEqual(displayedFutureOverrides([discovery], 'Discovery Bank', defaultFutureOverrideSort), [discovery]);
+});

@@ -1,35 +1,36 @@
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ActionButton } from '../../../../shared/components/ActionButton';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
-import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../../shared/components/SearchField';
 import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
+import { useSessionInteraction } from '../../../../shared/interaction/SessionActivity';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import {
-  FutureOverrideIdentity, futureOverrideDate, futureOverrideKey, futureOverrideSortLabel, removeCancelledOverride,
+  FutureOverrideIdentity, futureOverrideKey, futureOverrideSortLabel, removeCancelledOverride,
 } from '../../viewmodels/futureOverrideRules';
 import { useFutureOverridesViewModel } from '../../viewmodels/useFutureOverridesViewModel';
 import { FutureOverrideSortSheet } from '../components/FutureOverrideSortSheet';
+import { ImportRuleListCard } from '../components/ImportRuleCards';
+import { categoryWorkspaceTabs, categorySubpanels } from '../components/TransactionTabs';
 
 interface FutureOverridesViewProps {
   client: ITransactionsApiClient;
   navigation: NativeStackNavigationProp<TransactionStackParamList, 'FutureOverrides'>;
   cancelledRule?: FutureOverrideIdentity;
+  month?: string;
 }
 
-const workspace = [{ value: 'ledger', label: 'Ledger' }, { value: 'categories', label: 'Categories' }, { value: 'overrides', label: 'Overrides' }] as const;
-
-export function FutureOverridesView({ client, navigation, cancelledRule }: FutureOverridesViewProps) {
+export function FutureOverridesView({ client, navigation, cancelledRule, month }: FutureOverridesViewProps) {
   const { colors } = useAppTheme();
+  const recordInteraction = useSessionInteraction();
   const vm = useFutureOverridesViewModel(client);
   const [sortOpen, setSortOpen] = useState(false);
   const { refresh, updateData } = vm.state;
@@ -45,40 +46,36 @@ export function FutureOverridesView({ client, navigation, cancelledRule }: Futur
 
   return (
     <Screen backdrop="home" edges={['top', 'left', 'right']} refreshControl={refreshControl}
-      header={<ScreenHeader title="Future overrides" description="See which category rules apply to future imports." />}>
+      header={<ScreenHeader title="Categories" description="Organise transactions and budgets with categories." />}>
       <View style={styles.stack}>
-        <PanelTabs label="Transaction views" options={[...workspace]} value="overrides" onChange={(value) => {
+        <PanelTabs label="Transaction views" options={categoryWorkspaceTabs} value="categories" onChange={(value) => {
           if (value === 'ledger') navigation.replace('Ledger');
-          if (value === 'categories') navigation.replace('DerivedCategories');
         }} />
-        <SearchField placeholder="Search future rules" value={vm.search} onChangeText={vm.setSearch} />
-        <ActionButton label={futureOverrideSortLabel(vm.sort)} accessibilityLabel={`Sort future overrides. ${futureOverrideSortLabel(vm.sort)}`}
-          variant="secondary" onPress={() => setSortOpen(true)} />
-        <LoadBoundary state={vm.state} loadingLabel="Loading future overrides" failureTitle="Couldn’t load future overrides"
+        <PanelTabs level="nested" label="Category views" options={categorySubpanels} value="importRules" onChange={(value) => {
+          if (value === 'derived') navigation.replace('DerivedCategories', { month });
+          if (value === 'managed') navigation.replace('TransactionCategories', { month });
+        }} />
+        <View style={styles.hint}>
+          <ControlIcon name="info" color={colors.informationText} size={18} />
+          <Text style={[typography.body, styles.copy, { color: colors.informationText }]}>On future imports, these rules replace your bank’s category for matching transactions.</Text>
+        </View>
+        <SearchField placeholder="Search rules" value={vm.search} onChangeText={vm.setSearch} />
+        <View style={styles.heading}>
+          <Text accessibilityRole="header" style={[typography.contentHeading, styles.copy, { color: colors.text }]}>Active rules</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={'Sort rules, ' + futureOverrideSortLabel(vm.sort)}
+            onPress={() => { recordInteraction(); setSortOpen(true); }} style={({ pressed }) => [styles.sort, pressed && styles.pressed]}>
+            <ControlIcon name="sort" color={colors.informationText} size={20} />
+            <Text style={[typography.caption, styles.sortLabel, { color: colors.informationText }]}>{futureOverrideSortLabel(vm.sort)}</Text>
+          </Pressable>
+        </View>
+        <LoadBoundary state={vm.state} loadingLabel="Loading import rules" failureTitle="Couldn’t load import rules"
           empty={vm.rules.length === 0}
-          emptyTitle={vm.search.trim() ? 'No matching future rules' : 'No future overrides'}
-          emptyMessage={vm.search.trim() ? 'Try another bank, description or category.' : 'Category overrides that apply to future imports will appear here.'}
+          emptyTitle={vm.search.trim() ? 'No matching rules' : 'No active import rules'}
+          emptyMessage={vm.search.trim() ? 'Try another bank, description or category.' : 'Rules you create when changing categories for future imports will appear here.'}
           onRetry={reload}>
-          <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Active rules</Text>
           <View style={styles.rows}>
-            {vm.rules.map((rule) => (
-              <Pressable key={futureOverrideKey(rule)} accessibilityRole="button"
-                accessibilityLabel={`${rule.description}, ${rule.provider}, ${rule.category} to ${rule.overrideCategory}`}
-                onPress={() => navigation.navigate('FutureOverrideDetail', { rule })}
-                style={({ pressed }) => pressed && styles.pressed}>
-                <Panel style={styles.panel}>
-                  <View style={styles.row}>
-                    <ControlIcon name="category" size={19} color={colors.muted} />
-                    <View style={styles.copy}>
-                      <Text style={[styles.title, { color: colors.text }]}>{rule.description}</Text>
-                      <Text style={[typography.caption, { color: colors.muted }]}>{rule.provider} · {futureOverrideDate(rule.createdAtUtc)}</Text>
-                    </View>
-                    <ControlIcon name="chevron-right" size={16} color={colors.muted} />
-                  </View>
-                  <Text style={[typography.caption, { color: colors.informationText }]}>{rule.category} → {rule.overrideCategory}</Text>
-                </Panel>
-              </Pressable>
-            ))}
+            {vm.rules.map((rule) => <ImportRuleListCard key={futureOverrideKey(rule)} rule={rule}
+              onPress={() => navigation.navigate('FutureOverrideDetail', { rule, month })} />)}
           </View>
         </LoadBoundary>
       </View>
@@ -91,9 +88,10 @@ export function FutureOverridesView({ client, navigation, cancelledRule }: Futur
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
   rows: { gap: spacing.sm },
-  panel: { gap: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  copy: { flex: 1, gap: spacing.xs },
-  title: { ...typography.body, fontWeight: '800' },
+  hint: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  copy: { flex: 1, minWidth: 0 },
+  sort: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, maxWidth: '60%' },
+  sortLabel: { fontWeight: '700', flexShrink: 1 },
   pressed: { opacity: 0.78 },
 });

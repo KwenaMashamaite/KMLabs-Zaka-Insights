@@ -1,3 +1,4 @@
+import { bankProviderPresentation } from '../../../shared/components/bankProviderPresentation.ts';
 import type { TransactionOverrideRule } from '../models/TransactionApiTypes';
 import type { ITransactionsApiClient } from '../services/ITransactionsApiClient';
 
@@ -42,7 +43,7 @@ export function cancelFutureOverride(
 export function displayedFutureOverrides(rules: readonly TransactionOverrideRule[], search: string, sort: FutureOverrideSort) {
   const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const filtered = rules.filter((rule) => {
-    const text = [rule.description, rule.provider, rule.category, rule.overrideCategory].join(' ').toLowerCase();
+    const text = [rule.description, rule.provider, bankProviderPresentation(rule.provider).label, rule.category, rule.overrideCategory].join(' ').toLowerCase();
     return words.every((word) => text.includes(word));
   });
   const direction = sort.direction === 'asc' ? 1 : -1;
@@ -57,7 +58,7 @@ export function displayedFutureOverrides(rules: readonly TransactionOverrideRule
       return direction * (first - second);
     }
     if (sort.field === 'bank') {
-      return direction * compareText(left.provider, right.provider);
+      return direction * compareText(bankProviderPresentation(left.provider).label, bankProviderPresentation(right.provider).label);
     }
     if (sort.field === 'description') {
       return direction * compareText(left.description, right.description);

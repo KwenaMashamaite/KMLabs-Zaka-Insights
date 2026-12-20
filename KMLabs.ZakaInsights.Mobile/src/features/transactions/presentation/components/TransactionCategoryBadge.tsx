@@ -5,12 +5,12 @@ import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import { findBudgetIcon } from '../../../budgets/viewmodels/budgetIconCatalog';
 
 const artworkByCategory = new Map<string, AppArtworkName>([
-  ['transfer', 'transfer'], ['transfers', 'transfer'],
+  ['transfer', 'transfer'], ['transfers', 'transfer'], ['samsung-wallet', 'wallet'],
   ['debit-order', 'receipt'], ['debit-orders', 'receipt'], ['account-payment-received', 'receipt'],
 ]);
 
 const illustrationByCategory = new Map([
-  ['salary', 'income'], ['car-ownership', 'car-maintenance'], ['fees', 'bank-fees'], ['bank-charges', 'bank-fees'], ['home-support', 'home'],
+  ['movies', 'entertainment'], ['salary', 'income'], ['car-ownership', 'car-maintenance'], ['fees', 'bank-fees'], ['bank-charges', 'bank-fees'], ['home-support', 'home'],
   ['cellphone', 'phone'], ['cell-phone', 'phone'], ['e-hailing', 'ride-hailing'], ['ehailing', 'ride-hailing'],
 ]);
 
