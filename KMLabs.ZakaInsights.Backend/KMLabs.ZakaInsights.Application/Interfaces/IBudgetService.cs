@@ -103,7 +103,7 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<IReadOnlyList<Budget>> GetBudgetsAsync(CancellationToken ct = default);
 
         /// <summary>
-        /// Prepares the payslip-backed values for a new budget period.
+        /// Prepares values for a new budget period, including a suggested amount if salary income is available.
         /// </summary>
         /// <param name="budgetMonth">The month represented by the budget period.</param>
         /// <param name="ct">A token used to cancel the request.</param>
