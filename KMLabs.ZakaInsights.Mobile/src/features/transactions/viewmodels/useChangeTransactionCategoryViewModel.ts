@@ -3,10 +3,12 @@ import { classifyLoadFailure, LoadFailure } from '../../../shared/feedback/LoadC
 import { TransactionRecord } from '../models/TransactionApiTypes';
 import { ITransactionsApiClient } from '../services/ITransactionsApiClient';
 import { hasTransactionCategoryChanges, providerCategoryOptions, saveTransactionCategory, selectedProviderCategory } from './transactionCategoryOperations';
+import { categoryPickerNames, partitionFilterCategories, type FilterCategoryChoices } from './transactionFilterCategories';
 import { useTransactionRequestState } from './useTransactionRequestState';
 
 export function useChangeTransactionCategoryViewModel(client: ITransactionsApiClient, transaction: TransactionRecord) {
-  const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
+  const [categoryChoices, setCategoryChoices] = useState<FilterCategoryChoices>({ bank: [], custom: [] });
+  const categoryOptions = categoryPickerNames(categoryChoices);
   const [categoriesLoaded, setCategoriesLoaded] = useState(false);
   const [draft, setDraft] = useState('');
   const [applyToMatching, setApplyToMatching] = useState(false);
@@ -27,9 +29,9 @@ export function useChangeTransactionCategoryViewModel(client: ITransactionsApiCl
     setLoadFailure(null);
     await loadRequest.run(async (signal) => {
       try {
-        const options = await client.getCategoryOptions(signal, transaction.provider);
+        const [options, custom] = await Promise.all([client.getCategoryOptions(signal, transaction.provider), client.getCustomCategories(signal)]);
         if (!signal.aborted) {
-          setCategoryOptions(providerCategoryOptions(transaction.provider, options));
+          setCategoryChoices(partitionFilterCategories(providerCategoryOptions(transaction.provider, options), custom));
           setCategoriesLoaded(true);
         }
       } catch (error) {
@@ -48,7 +50,7 @@ export function useChangeTransactionCategoryViewModel(client: ITransactionsApiCl
       return undefined;
     }
     if (!category) {
-      setValidationError('Choose a category available for this provider.');
+      setValidationError('Choose an available category.');
       return undefined;
     }
 
@@ -73,7 +75,7 @@ export function useChangeTransactionCategoryViewModel(client: ITransactionsApiCl
   };
 
   return {
-    category, categoryOptions, categoriesLoaded, applyToMatching, applyToFuture, canSave,
+    category, categoryOptions, categoryChoices, categoriesLoaded, applyToMatching, applyToFuture, canSave,
     isLoadingCategories: loadRequest.isLoading, isSaving: saveRequest.isLoading,
     loadFailure, saveFailure, validationError,
     loadCategories, setApplyToMatching, setApplyToFuture, save,

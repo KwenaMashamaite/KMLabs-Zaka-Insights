@@ -64,7 +64,7 @@ test('the overview uses the parent card, grouped Split lines and a Back-only Sav
 test('Add and Edit show the parent and allocation, with no Cancel or stale Apply action', () => {
   const { SplitLineEditor } = evaluate('components/SplitLineEditor.tsx');
   let applies = 0;
-  const props = { parent, parentAmount: 100, lines, options: ['Food'], lineFits: () => true,
+  const props = { parent, parentAmount: 100, lines, choices: { bank: [{ name: 'Food' }], custom: [] }, lineFits: () => true,
     onBack() {}, onConfirm() { applies++; }, onOpenFullSplit() {} };
   for (const [mode, line, title, action] of [
     ['add', { ...splitDraft.newSplitLine('new'), amount: '' }, 'Add split line', 'Add line'],
@@ -100,7 +100,7 @@ test('adding through the editor stages a valid line, while Back discards an unco
   const initial = { ...splitDraft.newSplitLine('new'), amount: '' };
   const render = () => {
     next = 0;
-    return SplitLineEditor({ mode: 'add', line: initial, lines, parent, parentAmount: 100, options: ['Food'],
+    return SplitLineEditor({ mode: 'add', line: initial, lines, parent, parentAmount: 100, choices: { bank: [{ name: 'Food' }], custom: [] },
       lineFits: () => true, onConfirm: (line) => changes.push(line), onBack: () => { backs++; }, onOpenFullSplit() {} });
   };
   let root = render();

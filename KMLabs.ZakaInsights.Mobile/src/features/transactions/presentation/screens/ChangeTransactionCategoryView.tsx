@@ -100,7 +100,7 @@ export function ChangeTransactionCategoryView({ client, navigation, transaction,
         <ProviderCategorySelector
           category={viewModel.category}
           provider={transaction.provider}
-          options={viewModel.categoryOptions}
+          choices={viewModel.categoryChoices}
           disabled={!viewModel.categoriesLoaded || viewModel.isLoadingCategories || Boolean(viewModel.loadFailure) || viewModel.isSaving}
           valueWhenEmpty={viewModel.loadFailure ? 'Categories unavailable'
             : !viewModel.categoriesLoaded ? 'Loading categories…' : 'Select a category'}
@@ -108,12 +108,12 @@ export function ChangeTransactionCategoryView({ client, navigation, transaction,
           onChange={viewModel.setCategory}
         />
         {viewModel.loadFailure ? (
-          <FeedbackNotice title="Couldn’t load provider categories" message={loadFailureCopy(viewModel.loadFailure, false)}
+          <FeedbackNotice title="Couldn’t load categories" message={loadFailureCopy(viewModel.loadFailure, false)}
             actionLabel="Try again" onAction={() => void viewModel.loadCategories()} />
         ) : null}
         {viewModel.categoriesLoaded && !viewModel.isLoadingCategories && !viewModel.loadFailure && viewModel.categoryOptions.length === 0 ? (
           <Text accessibilityLiveRegion="polite" style={[typography.caption, { color: colors.muted }]}>
-            No categories are available for this provider.
+            No bank or custom categories are available.
           </Text>
         ) : null}
         <View style={styles.scopeHeading}>

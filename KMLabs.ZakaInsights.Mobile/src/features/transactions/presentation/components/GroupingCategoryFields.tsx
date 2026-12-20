@@ -23,8 +23,8 @@ export interface GroupingChoiceOption {
   controlIcon?: ControlIconName;
 }
 
-export function GroupingPickerField({ label, value, icon, provider, hint, disabled = false, onPress }: {
-  label: string; value: string; icon?: string; provider?: string; hint?: string; disabled?: boolean; onPress: () => void;
+export function GroupingPickerField({ label, value, icon, categoryArtwork = false, provider, hint, disabled = false, onPress }: {
+  label: string; value: string; icon?: string; categoryArtwork?: boolean; provider?: string; hint?: string; disabled?: boolean; onPress: () => void;
 }) {
   const { colors } = useAppTheme();
   const [focused, setFocused] = useState(false);
@@ -42,7 +42,7 @@ export function GroupingPickerField({ label, value, icon, provider, hint, disabl
       ) : null}
       <FieldFrame label={hint ? undefined : label} focused={focused} disabled={disabled}>
         <View style={styles.row}>
-          {provider ? <BankProviderIcon provider={provider} /> : icon ? <TransactionCategoryArtwork category={value} icon={icon} /> : null}
+          {provider ? <BankProviderIcon provider={provider} /> : icon || categoryArtwork ? <TransactionCategoryArtwork category={value} icon={icon} /> : null}
           <Text style={[typography.input, styles.copy, { color: colors.text }]}>{value}</Text>
           <ControlIcon name="chevron-down" color={colors.muted} size={18} />
         </View>
