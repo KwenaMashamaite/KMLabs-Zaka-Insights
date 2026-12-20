@@ -107,6 +107,25 @@ test('Entertainment adds distinct searchable choices without changing existing a
   assert.ok(find('custom-cinema').sprite);
 });
 
+
+test('vehicle icon choices are distinct and searchable under Car and transport', () => {
+  const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  const pairs = [
+    ['car-tracker', 'gps'], ['tyres', 'puncture'], ['roadside-assistance', 'towing'],
+    ['licence-renewal', 'licence disc'], ['traffic-fines', 'speeding'], ['car-rental', 'vehicle hire'],
+  ];
+  const sources = pairs.map(([key, query]) => {
+    const savedKey = 'custom-' + key;
+    const option = find(savedKey);
+    assert.equal(option.group, 'Car and transport');
+    assert.ok(search(query).some(({ key }) => key === savedKey));
+    assert.equal(budget.findBudgetIcon(savedKey), undefined);
+    return option.source;
+  });
+  assert.equal(new Set(sources).size, pairs.length);
+  assert.ok(find('custom-car-wash').sprite);
+});
+
 test('Miscellaneous offers distinct optional icons and recognises both uncategorised spellings', () => {
   const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
   const options = search('miscellaneous').filter((option) => option.group === 'Miscellaneous');
