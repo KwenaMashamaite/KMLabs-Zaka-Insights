@@ -98,3 +98,18 @@ test('a blank name still displays the effective description and retains ledger-o
   assert.equal(rows[3].children.join(''), 'Balance · ' + formatMoney(230));
   assert.equal(find(card.children, 'Svg').length, 0);
 });
+
+test('non-date ledger sort shows the transaction date and available balance on one divided metadata row', () => {
+  const { LedgerTransactionRow } = load('transactions/presentation/components/LedgerTransactionRow.tsx', 'dark');
+  const record = { id: 1, provider: 'Capitec', description: 'Salary deposit', category: 'Salary',
+    date: '2026-12-19T00:00:00Z', moneyIn: 61319.84, balance: 431297.02 };
+  const card = LedgerTransactionRow({ transaction: record, showDate: true, showBalance: true, compactSortMetadata: true, onPress() {} });
+  const rows = find(card, 'View').filter(({ style }) => Array.isArray(style) && style[0]?.justifyContent === 'space-between');
+  assert.equal(rows.length, 1);
+  const [date, balance] = find(rows[0].children, 'Text');
+  assert.equal(date.children, '19 Dec 2026');
+  assert.equal(balance.children.join(''), 'Balance ' + formatMoney(record.balance));
+  assert.equal(balance.style[1].textAlign, 'right');
+  const multipleAccounts = LedgerTransactionRow({ transaction: record, showDate: true, compactSortMetadata: true, onPress() {} });
+  assert.ok(!find(multipleAccounts, 'Text').some(({ children }) => Array.isArray(children) && children[0] === 'Balance '));
+});
