@@ -1,3 +1,5 @@
+import { ErrorState } from '../../../shared/feedback/ErrorState';
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { SheetActionFooter } from '../../../shared/components/SheetActionFooter';
 import { useFocusEffect, usePreventRemove } from '@react-navigation/native';
 import { useCallback, useMemo, useState } from 'react';
@@ -109,11 +111,11 @@ export function UploadsView({ session }: UploadsViewProps) {
     >
       <View style={layout.stack}>
         {viewModel.passwordGate === 'checking' && !showWorkspace ? <LoadingSkeleton label="Checking document security" /> : null}
-        {viewModel.passwordGate === 'unavailable' ? <FeedbackNotice title="Couldn’t check document security"
-          message="Try again before importing documents." variant="panel" actionLabel="Try again"
-          onAction={() => { void viewModel.refreshPasswordStatus(); }} /> : null}
-        {viewModel.passwordGate === 'required' ? <FeedbackNotice title="Set a document password"
-          message="A separate password protects the documents you upload." variant="panel" tone="info"
+        {viewModel.passwordGate === 'unavailable' ? <ErrorState error={viewModel.passwordStatus.failure} title="Couldn’t check document security"
+          detail="Try again before importing documents." busy={viewModel.passwordStatus.activity !== 'idle'}
+          onRetry={() => { void viewModel.refreshPasswordStatus(); }} /> : null}
+        {viewModel.passwordGate === 'required' ? <EmptyState icon="lock" title="Set a document password"
+          message="A separate password protects the documents you upload."
           actionLabel="Set password" onAction={() => setShowPassword(true)} /> : null}
         {showWorkspace ? <>
           <UploadTabs active={viewModel.mode} onChange={(mode) => changeDestination({ kind: 'mode', mode })} disabled={busy} />

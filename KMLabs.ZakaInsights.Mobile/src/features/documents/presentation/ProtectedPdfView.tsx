@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import type { ReactNode } from 'react';
 import { usePreventRemove } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
@@ -87,7 +88,7 @@ export function ProtectedPdfView<T>({ scope, title, subtitle, fileName, password
       </View>}>
     <LoadBoundary state={state} loadingLabel="Loading the retained PDF" failureTitle="Couldn’t load the PDF" empty={state.data?.kind === 'missing'}
       emptyTitle="PDF unavailable" emptyMessage="This document no longer has an accessible retained PDF." onRetry={refresh}>
-      {state.data?.kind === 'password' ? <FeedbackNotice title="Document password required" message="Set a document password before opening this PDF."
+      {state.data?.kind === 'password' ? <EmptyState icon="lock" title="Document password required" message="Set a document password before opening this PDF."
         actionLabel="Set document password" onAction={() => setPassword(true)} /> : null}
       {file ? (presentation && file.preview !== undefined ? <View style={{ gap: spacing.md }}>
         {presentation.renderPreview(file.preview)}

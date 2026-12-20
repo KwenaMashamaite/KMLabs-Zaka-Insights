@@ -1,4 +1,5 @@
-import { ActionButton as SharedButton, SettingRow, SettingsNotice } from 'kmlabs.components.reactnative';
+import { StateText } from '../../../shared/feedback/StateText';
+import { ActionButton as SharedButton, SettingRow } from 'kmlabs.components.reactnative';
 import { SettingsPanelFrame } from './SettingsPanelFrame';
 import { settingsHelp } from './SettingsInformation';
 import { useRef, useState } from 'react';
@@ -50,7 +51,7 @@ export function AppTimeoutSettings({ onBack }: { onBack: () => void }) {
       <SharedButton label={ready ? inactivityTimeoutLabel(seconds) : 'Loading…'} variant="secondary"
         disabled={!ready || saving} onPress={() => { setFailed(false); setDraft(seconds); }} />
     </SettingRow>
-    <SettingsNotice text={ready ? status : ''} />
+    {ready ? <StateText>{status}</StateText> : null}
     <BottomSheet visible={draft !== undefined} title="Choose inactivity timeout" dismissible={!saving} onClose={close}
       footer={<SheetConfirmationAction confirmLabel="Save timeout" onConfirm={() => { void save(); }}
         busy={saving} confirmDisabled={draft === undefined} />}>

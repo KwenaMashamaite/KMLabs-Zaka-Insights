@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { SheetActionFooter } from '../../../shared/components/SheetActionFooter';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -52,8 +53,7 @@ export function SalaryDocumentView({ client, navigation, paySlip, passwordClient
         empty={state.data?.kind === 'missing'} emptyTitle="Payslip PDF unavailable"
         emptyMessage="Re-import the original payslip if the retained PDF is missing." onRetry={refresh}>
         {state.data?.kind === 'password' ? (
-          <FeedbackNotice title="Document password required" message="Set a document password before opening stored documents."
-            variant="panel" actionLabel="Set document password" onAction={() => setSheet('password')} />
+          <EmptyState icon="lock" title="Document password required" message="Set a document password before opening stored documents." actionLabel="Set document password" onAction={() => setSheet('password')} />
         ) : state.data?.kind === 'ready' ? (
           <View style={styles.stack}>
             <Panel style={styles.stack}>

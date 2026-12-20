@@ -1,10 +1,11 @@
+import { StateText } from '../../../shared/feedback/StateText';
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { ErrorState } from '../../../shared/feedback/ErrorState';
 import { useCallback, useState } from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
-import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadingSkeleton } from '../../../shared/feedback/LoadingSkeleton';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
@@ -35,11 +36,10 @@ export function DocumentAccessView({ client, onBack, children }: DocumentAccessV
         {gate === 'checking' ? <LoadingSkeleton label="Checking document security" /> : null}
         {gate === 'unavailable' ? <ErrorState error={state.failure} title="Couldn’t verify document access"
           busy={state.activity !== 'idle'} onRetry={refresh} /> : null}
-        {gate === 'required' ? <FeedbackNotice title="Set a document password" variant="panel" tone="info"
+        {gate === 'required' ? <EmptyState icon="lock" title="Set a document password"
           message="This separate password protects your stored PDFs." actionLabel="Set password" onAction={() => setOpen(true)} /> : null}
         {gate === 'ready' ? children ?? <>
-          <FeedbackNotice title="Document password is set" variant="panel" tone="success"
-            message="Your protected documents use this password." />
+          <StateText>Document password is set. Your protected documents use this password.</StateText>
         </> : null}
       </View>
       {open && gate === 'required' ? <DocumentPasswordDialog required visible client={client} onCancel={() => setOpen(false)}

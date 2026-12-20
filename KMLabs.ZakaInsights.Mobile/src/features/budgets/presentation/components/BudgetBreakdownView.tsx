@@ -1,8 +1,8 @@
+import { EmptyState } from '../../../../shared/feedback/EmptyState';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { ChartLegend } from '../../../../shared/charts/ChartLegend';
 import { ChartTrack, ChartTrackScale } from '../../../../shared/charts/ChartTrack';
 import { Panel } from '../../../../shared/components/Panel';
-import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { AppArtwork } from '../../../../shared/components/AppArtwork';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
@@ -45,9 +45,8 @@ export function BudgetBreakdownView({ budget, items, mode, chartType, onModeChan
     <View style={styles.stack}>
       <BudgetBreakdownControls mode={mode} chartType={chartType} onModeChange={onModeChange} onChartTypeChange={onChartTypeChange} />
       {!rows.length ? (
-        <FeedbackNotice title={mode === 'actual' ? 'No spending to show' : 'No budget breakdown yet'}
-          message={mode === 'actual' ? 'No transactions matched budget items for this period.' : 'Add budget items for this period to see a breakdown.'}
-          tone="info" variant="panel" actionLabel="View budget items" onAction={onShowItems} />
+        <EmptyState icon="chart" title={mode === 'actual' ? 'No spending to show' : 'No budget breakdown yet'}
+          message={mode === 'actual' ? 'No transactions matched budget items for this period.' : 'Add budget items for this period to see a breakdown.'} actionLabel="View budget items" onAction={onShowItems} />
       ) : chartType === 'pie' ? (
         <>
           <Panel>

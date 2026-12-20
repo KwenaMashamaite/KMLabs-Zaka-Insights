@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { ChartTrack } from '../../../shared/charts/ChartTrack';
 import { useCallback, useRef, useState } from 'react';
@@ -114,8 +115,8 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onOpenBudget
         <LoadBoundary state={state} loadingLabel="Loading budget report" failureTitle="Couldn’t load budget report" empty={!selected}
           emptyTitle="No budget periods" emptyMessage="Create a budget period to see its report here." onRetry={refresh}>
           <View style={styles.stack}>
-            {!state.data?.selectedPeriodItems.length ? <FeedbackNotice title="No report activity"
-              message="This budget period has no reportable budget items yet." tone="info" variant="panel" /> : <>
+            {!state.data?.selectedPeriodItems.length ? <EmptyState icon="receipt" title="No report activity"
+              message="This budget period has no reportable budget items yet." /> : <>
               <View style={mode === 'analysis' ? undefined : styles.hidden}>
               <BudgetHealthAnalysis currentPeriod={currentPeriod} rows={state.data.selectedPeriodItems} opening={opening} openError={openError}
                 canOpen={opening === undefined && state.activity === 'idle'} onOpen={(id) => void openBudget(id)} />

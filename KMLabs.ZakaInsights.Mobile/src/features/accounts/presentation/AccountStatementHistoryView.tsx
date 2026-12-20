@@ -1,3 +1,5 @@
+import { StateText } from '../../../shared/feedback/StateText';
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { errorMessageOf } from '../../../shared/errors/errors';
 import { usePreventRemove } from '@react-navigation/native';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -107,14 +109,14 @@ export function AccountStatementHistoryView({ identity, client, writer, onBack, 
           if (!statement.documentId) return;
           setSelected(undefined);
           onPdf(statement.month, statement.documentId);
-        }} /> : <FeedbackNotice title="No original file available" message="You can still view transactions imported for this period." tone="info" />}
+        }} /> : <StateText>The original PDF isn’t available. You can still view this period’s transactions.</StateText>}
         <SheetAction icon="chart" label="View transactions" hint="Only this account and statement month" onPress={() => {
           const filter = statementLedgerScope(identity, statement.month, createTransactionFilter(statement.month));
           if (filter) { setSelected(undefined); onLedger(filter); }
         }} />
         <ActionButton label="Delete statement" variant="danger" disabled={!!state.failure || state.activity !== 'idle'}
           onPress={() => { setSelected(undefined); setFailure(undefined); setPending(statement); }} />
-      </> : <FeedbackNotice title="This statement is no longer available" />}
+      </> : <EmptyState icon="receipt" title="This statement is no longer available" />}
     </BottomSheet> : null}
     {pending ? <ConfirmationSheet visible title={'Delete ' + formatMonth(pending.month) + ' statement?'} subtitle={subtitle}
       confirmLabel="Delete statement" danger busy={busy}

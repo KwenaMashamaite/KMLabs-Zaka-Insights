@@ -4,7 +4,8 @@ import { StyleSheet, View } from 'react-native';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { SheetConfirmationAction } from '../../../../shared/components/ConfirmationActions';
 import { TextField } from '../../../../shared/components/TextField';
-import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
+import { ErrorState } from '../../../../shared/feedback/ErrorState';
+import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { LoadingSkeleton } from '../../../../shared/feedback/LoadingSkeleton';
 import { useLoadBoundary } from '../../../../shared/feedback/useLoadBoundary';
 import { spacing } from '../../../../theme/layoutTokens';
@@ -93,8 +94,8 @@ export function CustomCategoryEditor({ client, category, catalog, onClose, onSav
         <GroupingHint>{category ? 'Changes apply everywhere you use this category, across all your banks.'
           : 'Use this category across all your banks. To assign it, open a transaction and choose Change category.'}</GroupingHint>
         {!choices && !loaded.failure ? <LoadingSkeleton label="Loading category names" rows={1} /> : null}
-        {!choices && loaded.failure ? <FeedbackNotice title="Couldn’t load category names"
-          message={loadFailureCopy(loaded.failure, false)} actionLabel="Try again" onAction={() => void loaded.refresh()} /> : null}
+        {!choices && loaded.failure ? <ErrorState title="Couldn’t load category names" error={loaded.failure}
+          busy={loaded.activity !== 'idle'} onRetry={() => void loaded.refresh()} /> : null}
         <TextField label="Category name" placeholder="Enter a name" maxLength={150} value={name}
           disabled={busy} error={name.trim() ? problem : undefined} onChangeText={(value) => { setName(value); setError(undefined); }} />
         <GroupingPickerField label="Icon" value={findCustomCategoryIcon(icon)?.label ?? 'Category'} icon={icon} disabled={busy}

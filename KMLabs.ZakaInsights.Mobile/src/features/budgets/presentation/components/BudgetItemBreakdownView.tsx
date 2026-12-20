@@ -1,9 +1,9 @@
+import { EmptyState } from '../../../../shared/feedback/EmptyState';
 import { ChartTrack, ChartTrackScale } from '../../../../shared/charts/ChartTrack';
 import { CompositionRing } from '../../../../shared/charts/CompositionRing';
 import { StyleSheet, Text, View } from 'react-native';
 import { Panel } from '../../../../shared/components/Panel';
 import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
-import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
 import { BudgetChartType } from '../../models/BudgetChartType';
@@ -47,7 +47,7 @@ export function BudgetItemBreakdownView({ chartType, entries, onChartTypeChange,
             ))}
           </Panel>
         </>
-      ) : <FeedbackNotice title="No breakdown available" message="No matching spend is available to break down." variant="panel" tone="info" />}
+      ) : <EmptyState icon="chart" compact title="No breakdown available" message="No matching spend is available to break down." />}
     </View>
   );
 }

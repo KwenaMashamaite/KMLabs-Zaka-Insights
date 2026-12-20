@@ -1,3 +1,5 @@
+import { StateText } from '../../../shared/feedback/StateText';
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { useOnReconnect } from '../../../shared/connectivity/ConnectivityProvider';
 import { FinancialDataRow } from '../../../shared/components/FinancialDataRow';
@@ -10,7 +12,6 @@ import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SheetAction } from '../../../shared/components/SheetAction';
 import { SelectablePanel } from '../../../shared/components/SelectablePanel';
-import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
@@ -108,7 +109,7 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
           <SheetAction icon="budgets" label="Budget status" hint={budgetStatus} onPress={() => { setSheet(null); onOpenBudgets(); }} />
           <SheetAction icon="wallet" label="Savings plan" hint={savingsStatus} onPress={() => { setSheet(null); onOpenSavings(); }} />
           {snapshot?.loans ? <SheetAction icon="bank" label="Debt status" hint={position.debt ? 'Outstanding' : 'Clear'}
-            onPress={() => setSheet('debt')} /> : <FeedbackNotice title="Debt status unavailable" tone="info" compact />}
+            onPress={() => setSheet('debt')} /> : <StateText>Debt status unavailable</StateText>}
           <SheetAction icon="chart" label="Cash flow" hint={movementStatus} onPress={() => {
             if (snapshot?.scope) { setSheet(null); onOpenTransactions(snapshot.scope); }
           }} />
@@ -127,7 +128,7 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
         </View>
       </BottomSheet>
       <BottomSheet visible={sheet === 'agent'} title="Agent insights unavailable" onClose={() => setSheet(null)}>
-        <FeedbackNotice title="Agent insights aren’t available on mobile" message="The financial overview uses your imported records." tone="info" />
+        <EmptyState icon="chat" title="Agent insights aren’t available on mobile" message="The financial overview uses your imported records." />
       </BottomSheet>
     </Screen>
   );

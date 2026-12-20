@@ -26,7 +26,7 @@ test('finalized-period status stays on Budgets rather than the item overview', (
   assert.match(main, /onCreate=\{model\.workspaceView === 'budgets' \? addPeriod : undefined\}/);
   assert.match(read('components/BudgetPeriodCard.tsx'), /onCreate && budget\.isFinalized \?[\s\S]*?<Pill compact icon="lock" label="Finalised"/);
   assert.doesNotMatch(item, /Finalized budget|Budget item changes are unavailable/);
-  assert.match(item, /item\.isSystemGenerated \? \(\s*<FeedbackNotice title="Managed by ZakaInsights"/);
+  assert.match(item, /item\.isSystemGenerated \? \(\s*<StateText>Managed by ZakaInsights/);
   assert.match(item, /action=\{model\.editable \? <ActionButton label="Actions"/);
   assert.match(item, /visible=\{deleteVisible && model\.editable\}/);
 });

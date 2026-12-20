@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { toAppError } from '../../../shared/errors/errors';
@@ -96,7 +97,7 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
             {limitSaved ? <FeedbackNotice title="Company limit updated" message="The contribution shown uses the saved limit." tone="success" /> : null}
             <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Statement transactions</Text>
             <PetrolSortControl sort={sort} expanded={sortOpen} onPress={() => setSortOpen(true)} />
-            {!transactions.length ? <FeedbackNotice title="No transactions on this statement" tone="info" /> : transactions.map((item) => (
+            {!transactions.length ? <EmptyState icon="receipt" compact title="No transactions on this statement" /> : transactions.map((item) => (
               <PetrolTransactionCard key={item.id} item={item} onPress={() => setSelectedId(item.id)} />
             ))}
           </>}

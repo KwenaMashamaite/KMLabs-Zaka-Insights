@@ -1,4 +1,4 @@
-import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
+import { EmptyState } from '../../../../shared/feedback/EmptyState';
 import { LedgerTransactionCard } from '../../../transactions/presentation/components/LedgerTransactionRow';
 import { BudgetTransaction } from '../../models/BudgetTransaction';
 
@@ -8,7 +8,7 @@ interface BudgetTransactionListProps {
 
 export function BudgetTransactionList({ transactions }: BudgetTransactionListProps) {
   if (!transactions.length) {
-    return <FeedbackNotice title="No matching transactions" message="No transactions matched this item for the selected period." variant="panel" tone="info" />;
+    return <EmptyState icon="receipt" compact title="No matching transactions" message="No transactions matched this item for the selected period." />;
   }
   return (
     <>

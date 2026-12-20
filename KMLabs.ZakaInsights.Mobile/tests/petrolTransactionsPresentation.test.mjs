@@ -118,7 +118,7 @@ for (const mode of ['light', 'dark']) {
     assert.equal(sheet.eyebrow, undefined);
     assert.deepEqual(find(detailsTree, 'Text').map(({ children }) => children),
       ['VAT-inclusive amount', formatCurrency(0), 'Odometer', '0 km', 'Distance', '0 km']);
-    assert.equal(find(details({}), 'FeedbackNotice')[0].title, 'This transaction is no longer available');
+    assert.equal(find(details({}), 'EmptyState')[0].title, 'This transaction is no longer available');
   });
 }
 

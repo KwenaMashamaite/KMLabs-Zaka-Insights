@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { DashedEmptyState } from 'kmlabs.components.reactnative';
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { BudgetItemListCard } from './components/BudgetItemListCard';
@@ -52,7 +53,8 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
   const allItems = state.data?.items ?? [];
   const items = allItems.filter((item) => !item.isComponent);
   const list = filterBudgetItems(allItems, model.search);
-  const noBudgetItems = model.search.trim() ? filterBudgetItems(allItems, '').length === 0 : list.length === 0;
+  const noBudgetItems = model.workspaceView === 'budgets' &&
+    (model.search.trim() ? filterBudgetItems(allItems, '').length === 0 : list.length === 0);
   const canFinalize = budget && canFinalizeBudget(budget);
   const amounts = budget ? budgetAmounts(budget, items) : null;
   const budgetStyles = createBudgetStyles(colors);
@@ -110,8 +112,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
                 {list.length === 0 ? (
                   noBudgetItems ? <DashedEmptyState icon="budgets" title="No budget items yet"
                     message={budget.isFinalized ? 'No items were added to this period.' : 'Use Add item to plan your first expense for this period.'} />
-                    : <FeedbackNotice title="No matching items" message="Try a different name without changing the period."
-                      tone="info" variant="panel" actionLabel="Clear search" onAction={() => model.setSearch('')} />
+                    : <EmptyState icon="search" title="No matching items" message="Try a different name without changing the period." actionLabel="Clear search" onAction={() => model.setSearch('')} />
                 ) : list.map((item) => (
                   <BudgetItemListCard key={item.id} item={item}
                     onPress={() => navigation.navigate('BudgetItemDetail', { budget, budgetItem: item })} />

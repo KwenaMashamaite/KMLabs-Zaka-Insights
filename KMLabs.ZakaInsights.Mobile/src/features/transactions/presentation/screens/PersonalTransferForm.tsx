@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../../shared/feedback/EmptyState';
 import { usePreventRemove } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -196,8 +197,8 @@ export function PersonalTransferForm({ client, rule, onBack, onSaved }: Personal
         selected={pendingTransaction === item.id}
         description={item.category + ' · ' + formatDate(item.date)} onPress={() => setPendingTransaction(item.id)} />)}
       {(accountPicker ? groups.length === 0 : visibleExamples.length === 0) ? (
-        <FeedbackNotice title={accountPicker ? 'No eligible accounts' : 'No matching transactions'}
-          message={search.trim() ? 'Try another search.' : 'Import a statement or choose another account.'} tone="info" />
+        <EmptyState icon="search" compact title={accountPicker ? 'No eligible accounts' : 'No matching transactions'}
+          message={search.trim() ? 'Try another search.' : 'Import a statement or choose another account.'} />
       ) : null}
     </BottomSheet>
   );

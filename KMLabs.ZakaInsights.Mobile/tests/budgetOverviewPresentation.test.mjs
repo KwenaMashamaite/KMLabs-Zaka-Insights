@@ -227,5 +227,6 @@ test('one Add item button stays next to the heading above search and empty state
   const filtered = render({ state: { ...state, data: { ...state.data, items: [{ id: 1, name: 'Groceries' }] } },
     selectedBudget, search: 'Fuel' });
   assert.equal(find(filtered, 'DashedEmptyState').length, 0);
-  assert.equal(find(filtered, 'FeedbackNotice')[0].actionLabel, 'Clear search');
+  assert.equal(find(filtered, 'FeedbackNotice').length, 0);
+  assert.equal(find(filtered, 'EmptyState')[0].actionLabel, 'Clear search');
 });
