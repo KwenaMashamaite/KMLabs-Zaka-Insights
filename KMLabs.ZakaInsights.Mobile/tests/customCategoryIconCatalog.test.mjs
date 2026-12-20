@@ -98,3 +98,22 @@ test('Miscellaneous offers distinct optional icons and recognises both uncategor
   assert.equal(find(null), undefined);
   assert.equal(budget.findBudgetIcon('custom-uncategorised'), undefined);
 });
+
+test('Lifestyle outing icons are distinct, searchable and coexist with the existing Lifestyle choices', () => {
+  const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  const pairs = [
+    ['going-out', 'nightlife'], ['sightseeing', 'guided tour'], ['day-trips', 'excursion'],
+    ['outdoor-outings', 'picnic'], ['markets', 'farmers market'],
+  ];
+  const sources = pairs.map(([key, query]) => {
+    const savedKey = 'custom-' + key;
+    const option = find(savedKey);
+    assert.equal(option.group, 'Lifestyle');
+    assert.ok(search(query).some(({ key }) => key === savedKey));
+    assert.equal(budget.findBudgetIcon(savedKey), undefined);
+    return option.source;
+  });
+  assert.equal(new Set(sources).size, pairs.length);
+  assert.equal(find('shopping').group, 'Lifestyle');
+  assert.equal(find('custom-theatre').group, 'Entertainment');
+});
