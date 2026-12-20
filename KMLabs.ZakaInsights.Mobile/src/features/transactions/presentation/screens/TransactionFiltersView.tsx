@@ -30,7 +30,8 @@ import {
 import { formatTransactionPeriod } from '../../viewmodels/transactionFormatting';
 import { TransactionFilterCategorySheet } from '../components/TransactionFilterCategorySheet';
 import { TransactionAmountBounds } from '../components/TransactionAmountBounds';
-import { TransactionFilterSelectionSheet } from '../components/TransactionFilterSelectionSheet';
+import { portfolioKindLabel } from '../../../accounts/viewmodels/accountPortfolio';
+import { TransactionFilterSelectionSheet, type TransactionFilterOption } from '../components/TransactionFilterSelectionSheet';
 import { TransactionFilterGroupRow } from '../components/TransactionFilterGroupRow';
 import { useCategoryIconPreferences } from '../CategoryIconPreferences';
 import { GroupingHint } from '../components/GroupingCategoryFields';
@@ -74,11 +75,15 @@ export function TransactionScopeView({ client, filter, title = 'Filter transacti
     value: provider, label: bankProviderPresentation(provider).label, provider,
     description: viewModel.accounts.filter((account) => account.provider === provider).length + ' imported accounts',
   }));
-  const accountOptions = availableAccounts(viewModel.accounts, draft.providers).map((account) => ({
-    value: accountKey(account),
-    label: (account.name || account.accountType || 'Account') + ' · •••• ' + account.accountNumber.slice(-4),
-    group: account.provider,
-  }));
+  const accountOptions = availableAccounts(viewModel.accounts, draft.providers).map<TransactionFilterOption>((account) => {
+    const kind = portfolioKindLabel(account.kind);
+    return {
+      value: accountKey(account),
+      label: (account.name || account.accountType || 'Account') + ' · •••• ' + account.accountNumber.slice(-4),
+      group: account.provider,
+      accountSection: kind === 'Transactional' ? 'Transaction' : kind === 'Credit' || kind === 'Savings' ? kind : undefined,
+    };
+  });
   const update = (change: Partial<TransactionFilterState>) => viewModel.setFilter({ ...draft, ...change });
   const changeMeasure = (field: MeasureField, value: string) => update({ [field]: value });
   const closeSheet = () => setSheet(null);
