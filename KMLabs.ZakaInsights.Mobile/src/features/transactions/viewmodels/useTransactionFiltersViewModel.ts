@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import type { ProviderTransactionQuery, TransactionAccount, TransactionFilterState } from '../models/TransactionApiTypes';
 import type { ITransactionsApiClient } from '../services/ITransactionsApiClient';
-import { buildProviderTransactionQueries, createTransactionFilter, dateRangeFilter, transactionCategoryOptions, transactionCategoryQueries, uniqueProviders } from './transactionFormatting';
+import { buildProviderTransactionQueries, createTransactionFilter, dateRangeFilter, latestStatementMonth, transactionCategoryOptions, transactionCategoryQueries, uniqueProviders } from './transactionFormatting';
 import {
-  commitTransactionDraft, copyTransactionFilter, hasSingleAccountScope, normalizeTransactionSort, validateTransactionDraft, validateTransactionFilter,
+  commitTransactionDraft, copyTransactionFilter, hasSingleAccountScope, resetTransactionFilter, validateTransactionDraft, validateTransactionFilter,
 } from './transactionFilterDraft';
 import { partitionFilterCategories } from './transactionFilterCategories';
 import { searchLedger } from './transactionLedgerPresentation';
@@ -47,8 +47,9 @@ export function useTransactionFiltersViewModel(client: ITransactionsApiClient, i
     setFilter((current) => ({ ...current, category }));
     setRemovedCategory(false);
   };
+  const defaultMonth = preview ? latestStatementMonth(accounts) ?? initialFilter.month : initialFilter.month;
   const clear = () => {
-    setFilter((current) => normalizeTransactionSort({ ...createTransactionFilter(initialFilter.month), sort: current.sort }, accounts));
+    setFilter((current) => resetTransactionFilter(current, defaultMonth, accounts));
     setRemovedCategory(false);
   };
   const apply = () => state.data ? commitTransactionDraft(filter, state.data) : undefined;
@@ -74,5 +75,5 @@ export function useTransactionFiltersViewModel(client: ITransactionsApiClient, i
   const previewState = useLoadBoundary(debouncedQueries ?? '', loadPreview, previewCurrent);
   const resultCount = previewCurrent && !previewState.failure && previewState.activity === 'idle' ? previewState.data : undefined;
 
-  return { filter, setFilter, accounts, providers, singleAccount, errors, clear, apply, state, refresh, categoryState, removedCategory, selectCategory, categoryScopeReady, resultCount, previewState };
+  return { filter, setFilter, accounts, providers, singleAccount, errors, clear, apply, state, refresh, categoryState, removedCategory, selectCategory, categoryScopeReady, resultCount, previewState, defaultMonth };
 }

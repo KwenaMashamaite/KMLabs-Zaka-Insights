@@ -241,3 +241,97 @@ test('preview is debounced, uses the ledger query and search, hides stale counts
   render();
   assert.equal(boundaries[1].enabled, true);
 });
+
+test('active filter counts are grouped, zero is a real bound, period and reset are consistent', () => {
+  const initial = createTransactionFilter('2026-12');
+  assert.deepEqual(draft.transactionFilterActivity(initial, '2026-12'), { total: 0, advanced: 0 });
+  const three = { ...initial, category: 'Groceries', flow: 'MoneyOut', minimumAmount: '100', maximumAmount: '800' };
+  assert.deepEqual(draft.transactionFilterActivity(three, '2026-12'), { total: 3, advanced: 0 });
+  const advanced = { ...three, maximumFee: '0', minimumBalance: '500', month: '2026-11', sort: { sortBy: 8, direction: 1 } };
+  assert.deepEqual(draft.transactionFilterActivity(advanced, '2026-12'), { total: 6, advanced: 2 });
+  const reset = draft.resetTransactionFilter(advanced, '2026-12', []);
+  assert.deepEqual(draft.transactionFilterActivity(reset, '2026-12'), { total: 0, advanced: 0 });
+  assert.equal(reset.month, '2026-12');
+  assert.deepEqual(reset.sort, advanced.sort);
+  assert.equal(advanced.minimumBalance, '500');
+});
+
+test('advanced fields stay inside one expandable panel, show the active count and block invalid filters', () => {
+  const initial = createTransactionFilter('2026-12');
+  const accounts = [{ provider: 'Capitec', accountNumber: '1234', statementMonths: ['2026-12'] },
+    { provider: 'Discovery', accountNumber: '5678', statementMonths: ['2026-12'] }];
+  let vm = { filter: { ...initial, description: 'Rosebank' }, accounts, providers: ['Capitec', 'Discovery'], singleAccount: false,
+    defaultMonth: '2026-12', state: { data: accounts, activity: 'idle' }, errors: {}, categoryScopeReady: true, resultCount: 48,
+    setFilter(next) { vm.filter = next; vm.errors = draft.validateTransactionDraft(next, accounts); },
+    clear() { vm.filter = initial; vm.errors = {}; }, apply() { return draft.commitTransactionDraft(vm.filter, accounts); } };
+  const events = [];
+  const render = harness('screens/TransactionFiltersView.tsx', 'TransactionScopeView',
+    { client: {}, filter: initial, presentation: 'sheet', onApply: (value) => events.push(value), onCancel() {} },
+    { useTransactionFiltersViewModel: { useTransactionFiltersViewModel: () => vm },
+      GroupingCategoryFields: { GroupingHint: 'GroupingHint' } });
+  let tree = render();
+  assert.equal(label(tree, 'ActionButton', 'Reset').disabled, false);
+  find(tree, 'SearchField')[0].onClear();
+  tree = render();
+  assert.equal(vm.filter.description, '');
+  assert.equal(label(tree, 'ActionButton', 'Reset').disabled, true);
+  label(tree, 'TransactionFilterGroupRow', 'Advanced filters').onPress();
+  tree = render();
+  assert.ok(find(tree, 'GroupingHint').some((item) => item.children === 'Select one account to filter by balance.'));
+  assert.equal(label(tree, 'TransactionAmountBounds', 'Balance'), undefined);
+  const fees = label(tree, 'TransactionAmountBounds', 'Fees');
+  fees.onChange('minimumFee', '50');
+  label(render(), 'TransactionAmountBounds', 'Fees').onChange('maximumFee', '20');
+  tree = render();
+  assert.equal(label(tree, 'TransactionFilterGroupRow', 'Advanced filters').value, '1 active');
+  assert.equal(label(tree, 'TransactionFilterGroupRow', 'Advanced filters').expanded, true);
+  assert.equal(label(tree, 'ActionButton', 'Apply filters').disabled, true);
+  label(tree, 'TransactionAmountBounds', 'Fees').onChange('maximumFee', '80');
+  vm.singleAccount = true;
+  tree = render();
+  label(tree, 'TransactionAmountBounds', 'Balance').onChange('minimumBalance', '500');
+  vm.filter = draft.withAccountKeys(vm.filter, accounts, [draft.accountKey(accounts[0])]);
+  vm.errors = draft.validateTransactionDraft(vm.filter, accounts);
+  tree = render();
+  assert.equal(label(tree, 'TransactionFilterGroupRow', 'Advanced filters').value, '2 active');
+  assert.equal(label(tree, 'ActionButton', 'Apply filters').disabled, false);
+  label(tree, 'ActionButton', 'Apply filters').onPress();
+  assert.equal(events[0].maximumFee, '80');
+  assert.equal(events[0].minimumBalance, '500');
+});
+
+test('currency floor/ceiling fields keep Rand prefix, float filled labels and display a group error', () => {
+  const render = harness('components/TransactionAmountBounds.tsx', 'TransactionAmountBounds',
+    { compact: true, label: 'Fees', minimum: 'minimumFee', maximum: 'maximumFee',
+      values: { minimumFee: '50', maximumFee: '20' }, errors: { maximumFee: 'Maximum must be at least the minimum.' }, onChange() {} });
+  const tree = render();
+  const fields = find(tree, 'TransactionCurrencyField');
+  assert.deepEqual(fields.map(({ label, value, invalid }) => ({ label, value, invalid })), [
+    { label: 'Minimum', value: '50', invalid: false }, { label: 'Maximum', value: '20', invalid: true }]);
+  assert.ok(find(tree, 'Text').some(({ children }) => children === 'Maximum must be at least the minimum.'));
+  const colors = { error: 'red', muted: 'grey', text: 'white', softBorder: 'grey', solidSurface: 'black', feedback: { info: { border: 'gold' } } };
+  const field = harness('components/TransactionCurrencyField.tsx', 'TransactionCurrencyField',
+    { label: 'Maximum', accessibilityLabel: 'Maximum fees', value: '20', invalid: true, onChange() {} },
+    { AppThemeProvider: { useAppTheme: () => ({ colors }) },
+      layoutTokens: { radius: {}, spacing: {}, typography: { caption: { fontSize: 12 } } },
+      'react-native': { View: 'View', Text: 'Text', TextInput: 'TextInput', StyleSheet: { create: (v) => v },
+        useWindowDimensions: () => ({ fontScale: 1 }) } });
+  const fieldTree = field();
+  assert.ok(find(fieldTree, 'Text').some(({ children }) => children === 'R'));
+  assert.ok(find(fieldTree, 'Text').some(({ children }) => children === 'Maximum'));
+  assert.equal(find(fieldTree, 'TextInput')[0].value, '20');
+});
+
+test('description search clear is shown only for content and clears without affecting other filters', () => {
+  let cleared = 0;
+  const make = (value) => harness('../../../shared/components/SearchField.tsx', 'SearchField',
+    { value, appearance: 'embedded', onClear: () => cleared++, clearAccessibilityLabel: 'Clear transaction description' })();
+  let tree = make('Rosebank');
+  const [field] = find(tree, 'TextField');
+  const [clear] = find(field.trailing, 'Pressable');
+  assert.equal(clear.accessibilityLabel, 'Clear transaction description');
+  clear.onPress();
+  assert.equal(cleared, 1);
+  tree = make('');
+  assert.equal(find(tree, 'TextField')[0].trailing, undefined);
+});
