@@ -12,7 +12,7 @@ import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import type { TransactionRecord } from '../../models/TransactionApiTypes';
 import type { TransactionStackParamList } from '../../models/TransactionNavigation';
 import type { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
-import { describeOverrideHistory, formatOverrideHistoryDate, formatOverrideHistoryTime, groupOverrideHistory } from '../../viewmodels/transactionOverrideHistory';
+import { describeOverrideHistory, formatOverrideHistoryDate, formatOverrideHistoryTimestamp, groupOverrideHistory } from '../../viewmodels/transactionOverrideHistory';
 import { useOverrideHistoryViewModel } from '../../viewmodels/useOverrideHistoryViewModel';
 import { TransactionSummaryCard } from '../components/TransactionSummaryCard';
 
@@ -33,6 +33,7 @@ export function OverrideHistoryView({ client, navigation, transaction }: Overrid
   const state = useOverrideHistoryViewModel(client, transaction);
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
+  const now = new Date();
   const groups = groupOverrideHistory(state.data ?? []);
 
   return (
@@ -83,7 +84,7 @@ export function OverrideHistoryView({ client, navigation, transaction }: Overrid
                           <View style={styles.eventHeading}>
                             <Text style={[typography.contentHeading, styles.eventTitle, { color: colors.text }]}>{change.label}</Text>
                             <Text accessibilityLabel={formatOverrideHistoryDate(entry.changedAtUtc)}
-                              style={[typography.caption, styles.eventTime, { color: colors.muted }]}>{formatOverrideHistoryTime(entry.changedAtUtc)}</Text>
+                              style={[typography.caption, styles.eventTime, { color: colors.muted }]}>{formatOverrideHistoryTimestamp(entry.changedAtUtc, transaction.date, now)}</Text>
                           </View>
                           <Text accessibilityLabel={`Previous value: ${change.previous}. New value: ${change.next}.`}
                             style={[typography.body, { color: colors.muted }]}>
