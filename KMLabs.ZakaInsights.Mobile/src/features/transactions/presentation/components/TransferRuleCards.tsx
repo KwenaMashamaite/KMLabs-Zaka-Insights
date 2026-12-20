@@ -44,16 +44,21 @@ export function BuiltInTransferRuleCard({ rule, onPress }: { rule: SystemTransfe
   </Panel>;
 }
 
+export function TransferAccountRoute({ rule }: { rule: PersonalTransferRule }) {
+  const { colors } = useAppTheme();
+  return <View style={[styles.line, styles.wrap]}>
+    <TransferProvider provider={rule.sourceProvider} account={rule.sourceAccountNumber} compact />
+    <Icon name="arrowRight" size={15} color={colors.muted} />
+    <TransferProvider provider={rule.destinationProvider} account={rule.destinationAccountNumber} compact />
+  </View>;
+}
+
 export function PersonalTransferRuleCard({ rule, onPress }: { rule: PersonalTransferRule; onPress: () => void }) {
   const { colors } = useAppTheme();
   return <Panel onPress={onPress} style={styles.listItem}>
     <View style={styles.copy}>
       <Text style={[typography.body, { color: colors.text, fontWeight: '700' }]}>{rule.name}</Text>
-      <View style={[styles.line, styles.wrap]}>
-        <TransferProvider provider={rule.sourceProvider} account={rule.sourceAccountNumber} compact />
-        <Icon name="arrowRight" size={15} color={colors.muted} />
-        <TransferProvider provider={rule.destinationProvider} account={rule.destinationAccountNumber} compact />
-      </View>
+      <TransferAccountRoute rule={rule} />
       <Text style={[typography.caption, { color: colors.muted }]}>{transferRuleScope(rule)}</Text>
     </View>
     <Icon name="chevronRight" size={18} color={colors.muted} />

@@ -4,7 +4,8 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
-import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
+import { BottomSheet } from '../../../../shared/components/BottomSheet';
+import { SheetConfirmationAction } from '../../../../shared/components/ConfirmationActions';
 import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
@@ -23,7 +24,7 @@ import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { builtInTransferGuidance, builtInTransferName, transferRuleMatchesSearch, transferMatchRequirements, transferRuleScope, transferRuleType, transferStatementPattern } from '../../viewmodels/transferRuleFormatting';
 
-import { BuiltInTransferRuleCard, PersonalTransferRuleCard, TransferDirection, TransferProvider, TransferRuleStatus } from '../components/TransferRuleCards';
+import { BuiltInTransferRuleCard, PersonalTransferRuleCard, TransferAccountRoute, TransferDirection, TransferProvider, TransferRuleStatus } from '../components/TransferRuleCards';
 import { transferAccountKey } from '../../viewmodels/personalTransferDraft';
 
 type ViewProps = NativeStackScreenProps<TransactionStackParamList, 'TransferRules'>;
@@ -183,12 +184,18 @@ export function TransferRuleDetailView({ route, navigation, client }: NativeStac
           </Panel>
         </>}
       </View>
-      {detail.kind === 'personal' ? <ConfirmationSheet visible={confirming} title="Delete this transfer rule?"
-        subtitle={detail.rule.name + ' · ' + transferRuleType(detail.rule.type)} danger busy={busy} confirmLabel="Delete rule"
-        onCancel={() => { if (!flight.current) { setConfirming(false); setError(undefined); } }} onConfirm={() => void remove()}>
-        <Text style={[typography.body, { color: colors.muted }]}>This removes the matching rule, not your imported transactions.</Text>
+      {detail.kind === 'personal' ? <BottomSheet visible={confirming} title="Delete rule?" dismissible={!busy}
+        onClose={() => { if (!flight.current) { setConfirming(false); setError(undefined); } }}
+        footer={<SheetConfirmationAction danger busy={busy} confirmLabel="Delete rule" onConfirm={() => void remove()} />}>
+        <Panel style={styles.section}>
+          <Text style={[typography.body, styles.bold, { color: colors.text }]}>{detail.rule.name}</Text>
+          <TransferAccountRoute rule={detail.rule} />
+        </Panel>
+        <Text style={[typography.body, { color: colors.muted }]}>
+          This rule will no longer match transfers on future imports. You can’t undo this action.
+        </Text>
         {error ? <FeedbackNotice title="Couldn’t delete the rule" message={error} /> : null}
-      </ConfirmationSheet> : null}
+      </BottomSheet> : null}
     </Screen>
   );
 }

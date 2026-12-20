@@ -69,3 +69,109 @@ test('part one uses the existing Level 1 panel and keeps only one active creatio
     assert.deepEqual(result.diagnostics, [], file);
   }
 });
+
+test('part two uses masked account summaries and a single destructive confirmation', () => {
+  const source = (name) => readFileSync(new URL('../src/features/transactions/presentation/' + name, import.meta.url), 'utf8');
+  const form = source('screens/PersonalTransferForm.tsx');
+  const detail = source('screens/TransferRulesView.tsx');
+  const field = source('components/TransferRuleField.tsx');
+  assert.match(field, /maskedPortfolioNumber\(account.accountNumber\)/);
+  assert.match(field, /<BankProviderIcon provider=\{account.provider\}/);
+  assert.match(form, /accessibilityLabel="Back to accounts"/);
+  assert.match(form, /label="Existing transactions"/);
+  assert.match(form, /label="Future imports"/);
+  assert.doesNotMatch(form, /cancelLabel="Cancel"|cancelLabel="Back"/);
+  assert.match(detail, /<BottomSheet visible=\{confirming\} title="Delete rule\?"/);
+  assert.match(detail, /<TransferAccountRoute rule=\{detail.rule\}/);
+  assert.match(detail, /<SheetConfirmationAction danger busy=\{busy\} confirmLabel="Delete rule"/);
+  const result = ts.transpileModule(field, { fileName: 'TransferRuleField.tsx', reportDiagnostics: true,
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext } });
+  assert.deepEqual(result.diagnostics, []);
+});
+
+test('transaction picker keeps draft selections until Use transaction and saves only the confirmed pair', async () => {
+  const helpers = await import('../src/features/transactions/viewmodels/personalTransferDraft.ts');
+  const portfolio = await import('../src/features/accounts/viewmodels/accountPortfolio.ts');
+  const app = readFileSync(new URL('../src/features/transactions/presentation/screens/PersonalTransferForm.tsx', import.meta.url), 'utf8');
+  const code = ts.transpileModule(app, { fileName: 'PersonalTransferForm.tsx',
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.CommonJS } }).outputText;
+  const source = { provider: 'Discovery', accountNumber: '46723805', name: 'Holiday Savings', kind: 3 };
+  const to = { provider: 'Discovery', accountNumber: '46724096', name: 'Emergency Savings', kind: 3 };
+  const outgoing = { ...source, id: 10, description: 'Transfer to Emergency Savings', category: 'Transfer',
+    date: '2026-12-12', moneyOut: 34994.17 };
+  const alternative = { ...outgoing, id: 11, description: 'Another outgoing transfer' };
+  const incoming = { ...to, id: 20, description: 'Transfer from Holiday Savings', category: 'Transfer',
+    date: '2026-12-12', moneyIn: 34994.17 };
+  const rule = { id: 7, type: 0, name: 'Savings top-up', sourceProvider: source.provider, sourceAccountNumber: source.accountNumber,
+    destinationProvider: to.provider, destinationAccountNumber: to.accountNumber, sourceDescription: outgoing.description,
+    destinationDescription: incoming.description, sourceCategory: 'Transfer', destinationCategory: 'Transfer',
+    applyToExistingTransactions: true, applyToFutureTransactions: true };
+  const saves = [];
+  const client = { queryTransactions: async ([{ filter }]) => ({ transactions: filter.flow === 2 ? [outgoing, alternative] : [incoming] }),
+    savePersonalTransferRule: async (id, request) => { saves.push({ id, request }); } };
+  const hooks = [];
+  let cursor = 0;
+  const element = (type, props) => ({ type, props });
+  const useState = (initial) => {
+    const index = cursor++;
+    if (!(index in hooks)) hooks[index] = typeof initial === 'function' ? initial() : initial;
+    return [hooks[index], (next) => { hooks[index] = typeof next === 'function' ? next(hooks[index]) : next; }];
+  };
+  const mocks = {
+    react: { useState, useEffect() {}, useCallback: (fn) => fn, useRef: (current) => {
+      const index = cursor++;
+      return hooks[index] ??= { current };
+    } },
+    'react/jsx-runtime': { jsx: element, jsxs: element, Fragment: 'Fragment' },
+    'react-native': { Pressable: 'Pressable', View: 'View', Text: 'Text', StyleSheet: { create: (styles) => styles } },
+    '@react-navigation/native': { usePreventRemove() {} },
+    '../../viewmodels/personalTransferDraft': helpers,
+    '../../../accounts/viewmodels/accountPortfolio': portfolio,
+    '../../viewmodels/transactionFormatting': { formatDate: (value) => value },
+  };
+  const require = (path) => mocks[path] ?? new Proxy({
+    useLoadBoundary: () => ({ data: [source, to] }),
+    useAppTheme: () => ({ colors: {} }),
+    typography: {}, spacing: {},
+  }, { get: (target, key) => target[key] ?? key });
+  const compiled = { exports: {} };
+  new Function('require', 'module', 'exports', code)(require, compiled, compiled.exports);
+  const draw = () => {
+    cursor = 0;
+    return compiled.exports.PersonalTransferForm({ client, rule, onBack() {}, onSaved() {} });
+  };
+  function find(node, check) {
+    if (Array.isArray(node)) return node.map((child) => find(child, check)).find(Boolean);
+    if (!node || typeof node !== 'object') return undefined;
+    if (check(node)) return node;
+    return Object.values(node.props ?? {}).map((child) => find(child, check)).find(Boolean);
+  }
+  const action = (node, label) => find(node, (item) => item.type === 'ActionButton' && item.props.label === label);
+  const field = (node) => find(node, (item) => item.type === 'TransferRuleField' && item.props.accessibilityValue?.startsWith('Money out,'));
+  const choice = (node) => find(node, (item) => item.type === 'FilterChoiceRow' && item.props.label === alternative.description);
+
+  action(draw(), 'Continue').props.onPress();
+  await new Promise(setImmediate);
+  assert.equal(field(draw()).props.value, outgoing.description);
+  field(draw()).props.onPress();
+  let picker = draw();
+  assert.equal(picker.props.title, 'Money out');
+  assert.doesNotMatch(JSON.stringify(picker.props.children[1]), /34994\.17|moneyOut|moneyIn/);
+  choice(picker).props.onPress();
+  picker = draw();
+  assert.equal(choice(picker).props.selected, true);
+  picker.props.onClose();
+  assert.equal(field(draw()).props.value, outgoing.description);
+  field(draw()).props.onPress();
+  choice(draw()).props.onPress();
+  action(draw(), 'Use transaction').props.onPress();
+  assert.equal(field(draw()).props.value, alternative.description);
+  assert.equal(action(draw(), 'Save rule').props.disabled, false);
+  action(draw(), 'Save rule').props.onPress();
+  await new Promise(setImmediate);
+  assert.equal(saves.length, 1);
+  assert.equal(saves[0].id, 7);
+  assert.equal(saves[0].request.sourceTransactionId, 11);
+  assert.equal(saves[0].request.destinationTransactionId, 20);
+  assert.equal(saves[0].request.applyToFutureTransactions, true);
+});

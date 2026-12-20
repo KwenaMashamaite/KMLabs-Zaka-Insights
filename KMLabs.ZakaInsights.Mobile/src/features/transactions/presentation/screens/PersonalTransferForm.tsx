@@ -1,17 +1,17 @@
 import { usePreventRemove } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { StepProgress } from 'kmlabs.components.reactnative';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Icon, StepProgress } from 'kmlabs.components.reactnative';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BankProviderIcon } from '../../../../shared/components/BankProviderIcon';
 import { SheetActionFooter } from '../../../../shared/components/SheetActionFooter';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
-import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
 import { SearchField } from '../../../../shared/components/SearchField';
-import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
-import { SelectField } from '../../../../shared/components/SelectField';
 import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
 import { FilterChoiceRow } from '../components/FilterChoiceRow';
+import { Panel } from '../../../../shared/components/Panel';
+import { TransferAccountSummary, TransferRuleField } from '../components/TransferRuleField';
+import { TransferDirection, TransferProvider } from '../components/TransferRuleCards';
 import { TextField } from '../../../../shared/components/TextField';
 import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
@@ -53,6 +53,7 @@ export function PersonalTransferForm({ client, rule, onBack, onSaved }: Personal
   const [picker, setPicker] = useState<Picker>();
   const [search, setSearch] = useState('');
   const [pendingAccount, setPendingAccount] = useState('');
+  const [pendingTransaction, setPendingTransaction] = useState<number>();
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string>();
@@ -75,6 +76,7 @@ export function PersonalTransferForm({ client, rule, onBack, onSaved }: Personal
   function showPicker(selected: Picker) {
     setSearch('');
     setPendingAccount(selected === 'source' ? sourceKey : selected === 'destination' ? destinationKey : '');
+    setPendingTransaction(selected === 'out' ? outId : selected === 'in' ? inId : undefined);
     setPicker(selected);
   }
 
@@ -128,18 +130,32 @@ export function PersonalTransferForm({ client, rule, onBack, onSaved }: Personal
 
   const query = search.trim().toLowerCase();
   const accountPicker = picker === 'source' || picker === 'destination';
+  const direction = picker === 'out' || picker === 'in' ? picker : undefined;
+  const pickerAccount = direction === 'out' ? source : direction === 'in' ? destination : undefined;
+  const counterparty = direction === 'out' ? destination : direction === 'in' ? source : undefined;
   const eligibleAccounts = accounts.filter((account) => picker !== 'destination' || canPairTransferAccounts(source, account, type));
-  const groups = groupAccountsByBankAndType(eligibleAccounts, search);
-  const visibleExamples = picker === 'out' || picker === 'in' ? (examples?.[picker] ?? [])
-    .filter((row) => (row.description + ' ' + row.category).toLowerCase().includes(query)).slice(0, 100) : [];
+  const groups = accountPicker ? groupAccountsByBankAndType(eligibleAccounts, search) : [];
+  const candidates = direction ? examples?.[direction] ?? [] : [];
+  const visibleExamples = candidates.filter((row) => [
+    row.description, row.category, formatDate(row.date), row.date,
+  ].join(' ').toLowerCase().includes(query)).slice(0, 100);
   const pickerTitle = picker === 'source' ? 'From account' : picker === 'destination' ? 'To account'
-    : picker === 'out' ? 'Money-out transaction' : 'Money-in transaction';
+    : direction === 'out' ? 'Money out' : 'Money in';
   const pickerSubtitle = picker === 'source' ? 'Choose the account you sent money from.'
     : picker === 'destination' && source ? type === 0
-      ? 'Choose another ' + (portfolioProviderLabel(source.provider).replace(/ Bank$/, '')) + ' account.'
-      : 'Choose an account at a bank other than ' + (portfolioProviderLabel(source.provider).replace(/ Bank$/, '')) + '.'
-      : undefined;
+      ? 'Choose another ' + portfolioProviderLabel(source.provider).replace(/ Bank$/, '') + ' account.'
+      : 'Choose an account at a bank other than ' + portfolioProviderLabel(source.provider).replace(/ Bank$/, '') + '.'
+      : counterparty ? (direction === 'out' ? 'Choose the payment to ' : 'Choose the deposit from ')
+        + (counterparty.name || counterparty.accountType) + '.' : undefined;
   const chosenAccount = eligibleAccounts.find((item) => transferAccountKey(item) === pendingAccount);
+  const chosenTransaction = candidates.find(({ id }) => id === pendingTransaction);
+
+  function applyTransaction() {
+    if (!chosenTransaction || !direction) return;
+    if (direction === 'out') setOut(chosenTransaction.id);
+    else setIn(chosenTransaction.id);
+    setPicker(undefined);
+  }
 
   function applyAccount() {
     if (!chosenAccount || !accountPicker) return;
@@ -158,9 +174,11 @@ export function PersonalTransferForm({ client, rule, onBack, onSaved }: Personal
   if (picker) return (
     <BottomSheet key={picker} visible title={pickerTitle} subtitle={pickerSubtitle} onClose={() => setPicker(undefined)}
       pinned={<SearchField placeholder={accountPicker ? 'Search accounts' : 'Search transactions'} value={search} onChangeText={setSearch} />}
-      footer={accountPicker ? <SheetActionFooter>
-        <ActionButton label="Use account" disabled={!chosenAccount} onPress={applyAccount} />
-      </SheetActionFooter> : undefined}>
+      footer={<SheetActionFooter>{accountPicker
+        ? <ActionButton label="Use account" disabled={!chosenAccount} onPress={applyAccount} />
+        : <ActionButton label="Use transaction" disabled={!chosenTransaction} onPress={applyTransaction} />}
+      </SheetActionFooter>}>
+      {pickerAccount ? <Panel style={styles.accountSummary}><TransferAccountSummary account={pickerAccount} /></Panel> : null}
       {accountPicker ? groups.map(({ bank, sections }) => <View key={bank} style={styles.stack}>
         <View style={styles.heading}>
           <BankProviderIcon provider={bank} size={25} />
@@ -175,11 +193,8 @@ export function PersonalTransferForm({ client, rule, onBack, onSaved }: Personal
           })}
         </View>)}
       </View>) : visibleExamples.map((item) => <FilterChoiceRow key={item.id} label={item.description}
-        selected={(picker === 'out' ? outId : inId) === item.id}
-        description={item.category + ' · ' + formatDate(item.date)} onPress={() => {
-          if (picker === 'out') setOut(item.id); else setIn(item.id);
-          setPicker(undefined);
-        }} />)}
+        selected={pendingTransaction === item.id}
+        description={item.category + ' · ' + formatDate(item.date)} onPress={() => setPendingTransaction(item.id)} />)}
       {(accountPicker ? groups.length === 0 : visibleExamples.length === 0) ? (
         <FeedbackNotice title={accountPicker ? 'No eligible accounts' : 'No matching transactions'}
           message={search.trim() ? 'Try another search.' : 'Import a statement or choose another account.'} tone="info" />
@@ -190,16 +205,20 @@ export function PersonalTransferForm({ client, rule, onBack, onSaved }: Personal
   return (
     <BottomSheet key={'form-' + step} visible dismissible={!busy}
       title={step === 2 ? 'Rules' : rule ? 'Edit transfer rule' : 'New transfer rule'}
-      subtitle={step === 2 ? 'Choose the transactions the rule should match.' : 'Choose the accounts the money moves between.'}
+      subtitle={step === 2 ? 'Select both sides of a transfer to set the descriptions and categories to match.' : 'Choose the accounts the money moves between.'}
       onClose={onBack}
-      pinned={<StepProgress labels={['Accounts', 'Rules']} current={step - 1} />}
-      footer={step === 2 ? (
-        <ConfirmationActions cancelLabel="Back" confirmLabel="Save rule" busy={busy} confirmDisabled={!request}
-          onCancel={() => { setError(undefined); setStep(1); }} onConfirm={() => { void save(); }} />
-      ) : (
-        <SheetActionFooter><ActionButton label="Continue" busy={busy} disabled={!allowed || !name.trim()}
-          onPress={() => { void goNext(); }} /></SheetActionFooter>
-      )}>
+      pinned={<View style={styles.progress}>
+        {step === 2 ? <Pressable accessibilityRole="button" accessibilityLabel="Back to accounts" disabled={busy}
+          onPress={() => { setError(undefined); setStep(1); }} style={styles.back}>
+          <Icon name="back" size={20} color={busy ? colors.muted : colors.informationText} />
+        </Pressable> : null}
+        <View style={styles.flex}><StepProgress labels={['Accounts', 'Rules']} current={step - 1} /></View>
+        {step === 2 ? <View style={styles.back} /> : null}
+      </View>}
+      footer={<SheetActionFooter>{step === 2
+        ? <ActionButton label="Save rule" busy={busy} disabled={!request} onPress={() => { void save(); }} />
+        : <ActionButton label="Continue" busy={busy} disabled={!allowed || !name.trim()} onPress={() => { void goNext(); }} />}
+      </SheetActionFooter>}>
       <View style={styles.stack}>
         {step === 1 ? <>
           <TextField placeholder="e.g. Emergency savings top-up" label="Rule name" value={name} onChangeText={setName} disabled={busy} />
@@ -209,18 +228,41 @@ export function PersonalTransferForm({ client, rule, onBack, onSaved }: Personal
           <LoadBoundary state={state} empty={!accounts.length} loadingLabel="Loading imported accounts" failureTitle="Couldn’t load accounts"
             emptyTitle="No imported accounts" emptyMessage="Import statements for both accounts first." onRetry={refresh}>
             <View style={styles.stack}>
-              <SelectField label="From account" value={source ? accountFieldLabel(source) : 'Choose an account'} disabled={busy} onPress={() => showPicker('source')} />
-              <SelectField label="To account" value={destination ? accountFieldLabel(destination) : 'Choose an account'} disabled={!source || busy} onPress={() => showPicker('destination')} />
+              <TransferRuleField label="From account" value="Choose an account"
+                accessibilityValue={source ? accountFieldLabel(source) : undefined}
+                summary={source ? <TransferAccountSummary account={source} /> : undefined}
+                disabled={busy} onPress={() => showPicker('source')} />
+              <TransferRuleField label="To account" value="Choose an account"
+                accessibilityValue={destination ? accountFieldLabel(destination) : undefined}
+                summary={destination ? <TransferAccountSummary account={destination} /> : undefined}
+                disabled={!source || busy} onPress={() => showPicker('destination')} />
               {!allowed && source && destination ? <FeedbackNotice title="Choose two different eligible accounts" compact /> : null}
             </View>
           </LoadBoundary>
         </> : <>
-          <Text style={[typography.body, { color: colors.muted }]}>{source && accountFieldLabel(source)} → {destination && accountFieldLabel(destination)}</Text>
-          <SelectField label="Money-out transaction" value={out ? out.description : 'Choose a transaction'} disabled={busy} onPress={() => showPicker('out')} />
-          <SelectField label="Money-in transaction" value={incoming ? incoming.description : 'Choose a transaction'} disabled={busy} onPress={() => showPicker('in')} />
-          <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Apply to</Text>
-          <SelectablePanel multiple label="Matching existing transactions" selected={existing} onPress={() => { if (!busy) setExisting(!existing); }} />
-          <SelectablePanel multiple label="Matching future transactions" selected={future} onPress={() => { if (!busy) setFuture(!future); }} />
+          <View style={styles.choices}>
+            <View style={styles.directionHeader}>
+              <TransferDirection direction="out" />
+              {source ? <TransferProvider provider={source.provider} account={source.accountNumber} compact /> : null}
+            </View>
+            <TransferRuleField accessibilityValue={'Money out, ' + (out?.description || 'Choose a transaction')}
+              value={out?.description || 'Choose a transaction'} description={out?.category} disabled={busy}
+              onPress={() => showPicker('out')} />
+          </View>
+          <View style={styles.choices}>
+            <View style={styles.directionHeader}>
+              <TransferDirection direction="in" />
+              {destination ? <TransferProvider provider={destination.provider} account={destination.accountNumber} compact /> : null}
+            </View>
+            <TransferRuleField accessibilityValue={'Money in, ' + (incoming?.description || 'Choose a transaction')}
+              value={incoming?.description || 'Choose a transaction'} description={incoming?.category} disabled={busy}
+              onPress={() => showPicker('in')} />
+          </View>
+          <View style={styles.choices}>
+            <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Apply this rule to</Text>
+            <FilterChoiceRow multiple label="Existing transactions" selected={existing} disabled={busy} onPress={() => setExisting(!existing)} />
+            <FilterChoiceRow multiple label="Future imports" selected={future} disabled={busy} onPress={() => setFuture(!future)} />
+          </View>
           {!existing && !future ? <FeedbackNotice title="Select at least one matching scope" compact /> : null}
         </>}
         {error ? <FeedbackNotice title={step === 1 ? 'Couldn’t load transactions' : 'Couldn’t save this rule'} message={error} /> : null}
@@ -234,4 +276,9 @@ const styles = StyleSheet.create({
   choices: { gap: spacing.sm },
   heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   bankName: { flex: 1, fontWeight: '700' },
+  accountSummary: { paddingVertical: spacing.sm },
+  progress: { flexDirection: 'row', alignItems: 'center' },
+  flex: { flex: 1, minWidth: 0 },
+  back: { width: 44, minHeight: 44, justifyContent: 'center', alignItems: 'flex-start' },
+  directionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
 });
