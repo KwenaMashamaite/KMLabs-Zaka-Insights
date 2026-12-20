@@ -11,10 +11,10 @@ const atlas = require('../../../../assets/category-icons/granular.webp');
 
 // Row-major coordinates in the transparent atlas. The keys are persisted identifiers.
 const granular = [
-  ['alcohol', 'Alcohol', 'Drinks and cannabis', 'wine spirits liquor drinks'],
-  ['cannabis', 'Cannabis', 'Drinks and cannabis', 'hemp dispensary cbd'],
-  ['beer', 'Beer', 'Drinks and cannabis', 'lager brewery ale draught craft'],
-  ['cocktails', 'Cocktails', 'Drinks and cannabis', 'mixed drinks martini mocktails'],
+  ['alcohol', 'Alcohol', 'Drinks', 'wine spirits liquor drinks'],
+  ['cannabis', 'Cannabis', 'Cannabis', 'hemp dispensary cbd'],
+  ['beer', 'Beer', 'Drinks', 'lager brewery ale draught craft'],
+  ['cocktails', 'Cocktails', 'Drinks', 'mixed drinks martini mocktails'],
   ['cinema', 'Cinema', 'Entertainment', 'movies movie theatre popcorn film'],
   ['concerts', 'Concerts', 'Entertainment', 'live performance gigs stage tickets'],
   ['video-streaming', 'Video streaming', 'Entertainment', 'tv movies series netflix showmax'],
@@ -25,8 +25,8 @@ const granular = [
   ['broadband', 'Broadband', 'Phone and internet', 'fibre wifi wi-fi fixed internet router'],
   ['bus-fare', 'Bus fare', 'Car and transport', 'bus transit ticket fare commute'],
   ['ev-charging', 'EV charging', 'Car and transport', 'electric car vehicle charger battery'],
-  ['tea', 'Tea', 'Food and household', 'chai rooibos tea shop hot drinks'],
-  ['prescriptions', 'Prescriptions', 'Health and protection', 'medicine medicines medication pharmacy chronic prescription'],
+  ['tea', 'Tea', 'Food', 'chai rooibos tea shop hot drinks'],
+  ['prescriptions', 'Prescriptions', 'Health', 'medicine medicines medication pharmacy chronic prescription'],
 ] as const;
 
 const granularIcons: CustomCategoryIconOption[] = granular.map(([key, label, group, keywords], index) => ({
@@ -55,13 +55,45 @@ const personalCareIcons: CustomCategoryIconOption[] = [
     source: require('../../../../assets/category-icons/personal-care/hair-products.webp') },
 ];
 
-const generalIcons: CustomCategoryIconOption[] = budgetIconOptions.map((option) => {
-  if (option.key === 'personal-care') return { ...option, group: 'Personal care' };
-  if (['phone', 'internet'].includes(option.key)) return { ...option, group: 'Phone and internet' };
-  if (option.group === 'Transport') return { ...option, group: 'Car and transport' };
-  if (['entertainment', 'events', 'gaming', 'streaming', 'sports'].includes(option.key)) return { ...option, group: 'Entertainment' };
-  return option;
-}).concat(personalCareIcons);
+// Browsing sections for transaction artwork only. The budget picker keeps its own groups.
+const sectionBudgetKeys: Readonly<Record<string, readonly string[]>> = {
+  'Food': ['groceries', 'dining', 'takeaways', 'coffee'],
+  'Household': ['household', 'laundry'],
+  'Home': ['home', 'rent', 'mortgage', 'home-maintenance', 'security'],
+  'Utilities': ['electricity', 'water', 'municipal', 'solar'],
+  'Phone and internet': ['phone', 'internet'],
+  'Car and transport': ['transportation', 'fuel', 'car-payment', 'car-maintenance', 'parking', 'tolls', 'public-transport', 'ride-hailing'],
+  'Travel': ['travel', 'accommodation', 'holidays'],
+  'Lifestyle': [],
+  'Shopping': ['shopping', 'clothing'],
+  'Personal care': ['personal-care'],
+  'Entertainment': ['entertainment', 'events', 'gaming', 'streaming', 'books'],
+  'Fitness and sport': ['fitness', 'sports'],
+  'Subscriptions': ['subscriptions'],
+  'Drinks': [],
+  'Cannabis': [],
+  'Health': ['healthcare', 'medical-aid', 'pharmacy', 'dental'],
+  'Insurance': ['insurance', 'funeral-cover'],
+  'Family': ['family', 'childcare'],
+  'Education': ['education', 'school-uniform'],
+  'Pets': ['pets'],
+  'Giving': ['gifts', 'donations'],
+  'Money flow': [],
+  'Income': ['income', 'bonus'],
+  'Savings and investments': ['savings', 'emergency-fund', 'investments', 'retirement'],
+  'Banking and credit': ['bank-fees', 'credit-card', 'loan', 'debt-repayment'],
+  'Taxes': ['taxes'],
+  'Miscellaneous': ['budget'],
+};
+const groupByBudgetKey = new Map<string, string>();
+for (const [section, keys] of Object.entries(sectionBudgetKeys)) {
+  for (const key of keys) groupByBudgetKey.set(key, section);
+}
+
+const generalIcons: CustomCategoryIconOption[] = budgetIconOptions.map((option) => ({
+  ...option,
+  group: groupByBudgetKey.get(option.key) ?? 'Miscellaneous',
+}));
 
 const vehicleIcons: CustomCategoryIconOption[] = [
   { key: 'custom-car-tracker', label: 'Car tracker', group: 'Car and transport', keywords: 'vehicle tracking tracker GPS telematics tracking subscription stolen vehicle recovery',
@@ -91,13 +123,13 @@ const moneyFlowIcons: CustomCategoryIconOption[] = [
     source: require('../../../../assets/feature-icons/refresh.webp') },
   { key: 'reimbursement', label: 'Reimbursement', group: 'Money flow', keywords: 'expense claim repayment receipt',
     source: require('../../../../assets/feature-icons/receipt.webp') },
-  { key: 'interest-earned', label: 'Interest earned', group: 'Money flow', keywords: 'interest savings yield bank earnings',
+  { key: 'interest-earned', label: 'Interest earned', group: 'Income', keywords: 'interest savings yield bank earnings',
     source: require('../../../../assets/feature-icons/chart.webp') },
   { key: 'debit-order', label: 'Debit order', group: 'Money flow', keywords: 'direct debit recurring automatic scheduled payment',
     source: require('../../../../assets/feature-icons/calendar.webp') },
-  { key: 'employee-benefits', label: 'Employee benefits', group: 'Money', keywords: 'work employer allowance perks compensation',
+  { key: 'employee-benefits', label: 'Employee benefits', group: 'Income', keywords: 'work employer allowance perks compensation',
     source: require('../../../../assets/about/benefits.webp') },
-  { key: 'savings-goal', label: 'Savings goal', group: 'Money', keywords: 'saving target set aside goal contribution',
+  { key: 'savings-goal', label: 'Savings goal', group: 'Savings and investments', keywords: 'saving target set aside goal contribution',
     source: require('../../../../assets/about/goal.webp') },
 ];
 
@@ -148,7 +180,11 @@ const lifestyleIcons: CustomCategoryIconOption[] = [
     source: require('../../../../assets/category-icons/lifestyle/markets.webp') },
 ];
 
-export const customCategoryIcons: readonly CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...vehicleIcons, ...entertainmentIcons, ...lifestyleIcons, ...generalIcons, ...miscellaneousIcons];
+const artworkOptions: CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...vehicleIcons, ...entertainmentIcons, ...lifestyleIcons, ...personalCareIcons, ...generalIcons, ...miscellaneousIcons];
+const sectionOrder = new Map(Object.keys(sectionBudgetKeys).map((section, index) => [section, index]));
+const sectionRank = (section: string) => sectionOrder.get(section) ?? sectionOrder.size;
+export const customCategoryIcons: readonly CustomCategoryIconOption[] = artworkOptions
+  .sort((left, right) => sectionRank(left.group) - sectionRank(right.group));
 
 const iconsByKey = new Map(customCategoryIcons.map((option) => [option.key, option]));
 function normalize(value: string): string {
@@ -156,7 +192,11 @@ function normalize(value: string): string {
 }
 
 export function findCustomCategoryIcon(key?: string | null): CustomCategoryIconOption | undefined {
-  return iconsByKey.get(key?.trim().toLowerCase() ?? '') ?? findBudgetIcon(key);
+  const normalizedKey = key?.trim().toLowerCase() ?? '';
+  const exact = iconsByKey.get(normalizedKey);
+  if (exact) return exact;
+  const legacy = findBudgetIcon(key);
+  return legacy ? iconsByKey.get(legacy.key) : undefined;
 }
 
 export function searchCustomCategoryIcons(query: string): readonly CustomCategoryIconOption[] {

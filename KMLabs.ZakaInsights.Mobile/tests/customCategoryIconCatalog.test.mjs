@@ -128,7 +128,7 @@ test('vehicle icon choices are distinct and searchable under Car and transport',
 
 test('Miscellaneous offers distinct optional icons and recognises both uncategorised spellings', () => {
   const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
-  const options = search('miscellaneous').filter((option) => option.group === 'Miscellaneous');
+  const options = search('miscellaneous').filter((option) => option.group === 'Miscellaneous' && option.key.startsWith('custom-'));
   assert.deepEqual(options.map(({ label }) => label), ["Uncategorised","Other","One-off expense","Shared expense","Adjustment","Cash purchase","Admin and paperwork"]);
   assert.equal(new Set(options.map(({ source }) => source)).size, options.length);
   for (const spelling of ['uncategorised', 'uncategorized', 'unassigned']) {
@@ -154,6 +154,56 @@ test('Lifestyle outing icons are distinct, searchable and coexist with the exist
     return option.source;
   });
   assert.equal(new Set(sources).size, pairs.length);
-  assert.equal(find('shopping').group, 'Lifestyle');
+  assert.equal(find('shopping').group, 'Shopping');
   assert.equal(find('custom-theatre').group, 'Entertainment');
+});
+
+test('the transaction catalogue audits all reused icons into separate, predictable sections', () => {
+  const { customCategoryIcons: icons, findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  const assignments = {
+    'Food': ['groceries', 'dining', 'takeaways', 'coffee'],
+    'Household': ['household', 'laundry'],
+    'Home': ['home', 'rent', 'mortgage', 'home-maintenance', 'security'],
+    'Utilities': ['electricity', 'water', 'municipal', 'solar'],
+    'Phone and internet': ['phone', 'internet'],
+    'Car and transport': ['transportation', 'fuel', 'car-payment', 'car-maintenance', 'parking', 'tolls', 'public-transport', 'ride-hailing'],
+    'Travel': ['travel', 'accommodation', 'holidays'],
+    'Lifestyle': [],
+    'Shopping': ['shopping', 'clothing'],
+    'Personal care': ['personal-care'],
+    'Entertainment': ['entertainment', 'events', 'gaming', 'streaming', 'books'],
+    'Fitness and sport': ['fitness', 'sports'],
+    'Subscriptions': ['subscriptions'],
+    'Drinks': [],
+    'Cannabis': [],
+    'Health': ['healthcare', 'medical-aid', 'pharmacy', 'dental'],
+    'Insurance': ['insurance', 'funeral-cover'],
+    'Family': ['family', 'childcare'],
+    'Education': ['education', 'school-uniform'],
+    'Pets': ['pets'],
+    'Giving': ['gifts', 'donations'],
+    'Money flow': [],
+    'Income': ['income', 'bonus'],
+    'Savings and investments': ['savings', 'emergency-fund', 'investments', 'retirement'],
+    'Banking and credit': ['bank-fees', 'credit-card', 'loan', 'debt-repayment'],
+    'Taxes': ['taxes'],
+    'Miscellaneous': ['budget'],
+  };
+  for (const [section, keys] of Object.entries(assignments)) {
+    for (const key of keys) {
+      assert.equal(find(key).group, section, key);
+      assert.equal(find(key).source, budget.findBudgetIcon(key).source, key);
+    }
+  }
+  assert.deepEqual(Object.values(assignments).flat().sort(), budget.budgetIconOptions.map(({ key }) => key).sort());
+  assert.deepEqual([...new Set(icons.map(({ group }) => group))], Object.keys(assignments));
+  assert.equal(find('custom-tea').group, 'Food');
+  assert.equal(find('custom-cannabis').group, 'Cannabis');
+  assert.equal(find('custom-prescriptions').group, 'Health');
+  assert.equal(find('employee-benefits').group, 'Income');
+  assert.equal(find('savings-goal').group, 'Savings and investments');
+  assert.equal(find('utilities').group, 'Utilities');
+  assert.equal(budget.findBudgetIcon('utilities').group, 'Home and bills');
+  assert.deepEqual(search('utilities').filter(({ group }) => group === 'Utilities').map(({ key }) => key).sort(),
+    ['electricity', 'municipal', 'solar', 'water']);
 });
