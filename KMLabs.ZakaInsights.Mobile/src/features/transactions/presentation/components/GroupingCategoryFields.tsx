@@ -24,16 +24,13 @@ export interface GroupingChoiceOption {
 }
 
 export function GroupingPickerField({ label, value, icon, categoryArtwork = false, provider, hint, disabled = false, onPress }: {
-  label: string; value: string; icon?: string; categoryArtwork?: boolean; provider?: string; hint?: string; disabled?: boolean; onPress: () => void;
+  label: string; value: string; icon?: string; categoryArtwork?: boolean; provider?: string; hint?: string; disabled?: boolean; onPress?: () => void;
 }) {
   const { colors } = useAppTheme();
   const [focused, setFocused] = useState(false);
   const recordInteraction = useSessionInteraction();
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label + ', ' + value}
-      accessibilityState={{ disabled }} disabled={disabled}
-      onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-      onPress={() => { recordInteraction(); onPress(); }}>
+  const content = (
+    <>
       {hint ? (
         <View style={styles.hint}>
           <Text style={[typography.caption, { color: colors.text, fontWeight: '700' }]}>{label}</Text>
@@ -44,9 +41,18 @@ export function GroupingPickerField({ label, value, icon, categoryArtwork = fals
         <View style={styles.row}>
           {provider ? <BankProviderIcon provider={provider} /> : icon || categoryArtwork ? <TransactionCategoryArtwork category={value} icon={icon} /> : null}
           <Text style={[typography.input, styles.copy, { color: colors.text }]}>{value}</Text>
-          <ControlIcon name="chevron-down" color={colors.muted} size={18} />
+          {onPress ? <ControlIcon name="chevron-down" color={colors.muted} size={18} /> : null}
         </View>
       </FieldFrame>
+    </>
+  );
+  if (!onPress) return content;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label + ', ' + value}
+      accessibilityState={{ disabled }} disabled={disabled}
+      onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+      onPress={() => { recordInteraction(); onPress(); }}>
+      {content}
     </Pressable>
   );
 }

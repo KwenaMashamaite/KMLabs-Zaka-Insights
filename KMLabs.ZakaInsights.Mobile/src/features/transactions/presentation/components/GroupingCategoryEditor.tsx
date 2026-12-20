@@ -59,7 +59,9 @@ interface GroupingCategoryEditorProps {
 export function GroupingCategoryEditor({ client, categories, category, parentId, onClose, onSaved }: GroupingCategoryEditorProps) {
   const { colors } = useAppTheme();
   const { iconFor } = useCategoryIconPreferences();
-  const [draft, setDraft] = useState(() => groupingDraft(category, parentId));
+  const lockedParentId = category ? undefined : parentId;
+  const [draft, setDraft] = useState(() => groupingDraft(category, lockedParentId));
+  const effectiveDraft = lockedParentId == null ? draft : { ...draft, parentCategoryId: lockedParentId };
   const [rule, setRule] = useState<{ index: number; value: GroupingCategoryRuleInput }>();
   const [choice, setChoice] = useState<Choice>();
   const [search, setSearch] = useState('');
@@ -75,7 +77,7 @@ export function GroupingCategoryEditor({ client, categories, category, parentId,
   const loadDescriptions = useCallback((signal: AbortSignal) => client.getCategoryRuleOptions(signal), [client]);
   const descriptions = useLoadBoundary('grouping-rule-descriptions', loadDescriptions, choice?.kind === 'description');
   const parents = eligibleGroupingParents(categories, category?.id);
-  const components = eligibleGroupingComponents(categories, draft.parentCategoryId, category?.id);
+  const components = eligibleGroupingComponents(categories, effectiveDraft.parentCategoryId, category?.id);
 
   function close() {
     if (writing.current) return;
@@ -97,7 +99,7 @@ export function GroupingCategoryEditor({ client, categories, category, parentId,
 
   async function save() {
     if (writing.current) return;
-    const result = groupingRequest(draft, categories, category?.id);
+    const result = groupingRequest(effectiveDraft, categories, category?.id);
     if ('error' in result) {
       setError(result.error);
       return;
@@ -166,12 +168,12 @@ export function GroupingCategoryEditor({ client, categories, category, parentId,
   const providers = [...new Set([...(options.data?.providerOptions ?? []).map((item) => item.provider), rule?.value.provider || ''].filter(Boolean))];
   const formTitle = category ? 'Edit category group' : 'New category group';
   const confirm = choice ? () => { choice.confirm(choice.selected); close(); } : rule ? applyRule : () => void save();
-  const categoryError = groupingRequest(draft, categories, category?.id);
+  const categoryError = groupingRequest(effectiveDraft, categories, category?.id);
   const confirmDisabled = choice ? choice.kind === 'category'
     ? !categoryPickerHasSelection(choice.categoryChoices, choice.selected[0], true)
     : !choice.multiple && !choice.selected.length
     : rule ? Boolean(validateGroupingRule(rule.value)) : 'error' in categoryError;
-  const selectedParent = categories.find((item) => item.id === draft.parentCategoryId);
+  const selectedParent = categories.find((item) => item.id === effectiveDraft.parentCategoryId);
   const selectedIcon = groupingIcons.find((item) => item.value === draft.icon);
   const rulesTitle = rule && rule.index < draft.rules.length ? 'Edit matching rule' : 'New matching rule';
   const choiceOptions = choice?.kind === 'description' && rule ? [
@@ -286,16 +288,20 @@ export function GroupingCategoryEditor({ client, categories, category, parentId,
                 title: 'Category icon', kind: 'icon', options: iconOptions, selected: [draft.icon],
                 confirm: ([icon]) => setDraft((current) => ({ ...current, icon })),
               })} />
-            <GroupingPickerField label="Parent category (optional)" value={selectedParent?.name ?? 'None'} icon={selectedParent ? selectedParent.icon ?? 'category' : undefined}
-              hint={parentHint} disabled={busy} onPress={() => choose({
-                title: 'Parent category', kind: 'parent',
-                subtitle: 'A parent category groups related spending under one total while letting you track this category separately.',
-                options: [{ value: '', label: 'None', hint: 'Keep this category separate' },
-                  ...[...parents].sort((a, b) => a.name.localeCompare(b.name)).map((item) => ({
-                    value: String(item.id), label: item.name, icon: item.icon ?? 'category',
-                  }))], selected: [String(draft.parentCategoryId ?? '')],
-                confirm: ([parent]) => setDraft((current) => ({ ...current, parentCategoryId: parent ? Number(parent) : null })),
-              })} />
+            {lockedParentId != null ? (
+              <GroupingPickerField label="Parent category" value={selectedParent?.name ?? ''} icon={selectedParent?.icon} />
+            ) : (
+              <GroupingPickerField label="Parent category (optional)" value={selectedParent?.name ?? 'None'} icon={selectedParent ? selectedParent.icon ?? 'category' : undefined}
+                hint={parentHint} disabled={busy} onPress={() => choose({
+                  title: 'Parent category', kind: 'parent',
+                  subtitle: 'A parent category groups related spending under one total while letting you track this category separately.',
+                  options: [{ value: '', label: 'None', hint: 'Keep this category separate' },
+                    ...[...parents].sort((a, b) => a.name.localeCompare(b.name)).map((item) => ({
+                      value: String(item.id), label: item.name, icon: item.icon ?? 'category',
+                    }))], selected: [String(draft.parentCategoryId ?? '')],
+                  confirm: ([parent]) => setDraft((current) => ({ ...current, parentCategoryId: parent ? Number(parent) : null })),
+                })} />
+            )}
             <GroupingHint>Combine rules from different providers. You can also include or exclude grouped categories.</GroupingHint>
             <Panel>
               {[false, true].map((excluded) => {
