@@ -20,9 +20,10 @@ const chartColors = {
 const ringLength = 2 * Math.PI * 70;
 const percent = (value: number) => value.toLocaleString('en-ZA', { style: 'percent', maximumFractionDigits: 1 });
 
-export function CategorySpendingBreakdown({ items, total, mode, onModeChange }: {
+export function CategorySpendingBreakdown({ items, total, mode, onModeChange, totalLabel = 'Total' }: {
   items: readonly CategorySpendingItem[];
   total: number;
+  totalLabel?: string;
   mode: ChartMode;
   onModeChange: (mode: ChartMode) => void;
 }) {
@@ -64,7 +65,7 @@ export function CategorySpendingBreakdown({ items, total, mode, onModeChange }: 
           })}
         </Svg>
         <View pointerEvents="none" style={styles.ringCentre}>
-          <Text style={[typography.caption, { color: colors.muted, textAlign: 'center' }]}>Total</Text>
+          <Text style={[typography.caption, { color: colors.muted, textAlign: 'center' }]}>{totalLabel}</Text>
           <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.ringAmount, { color: colors.text }]}>{formatMoney(total)}</Text>
         </View>
       </View> : null}
@@ -74,6 +75,7 @@ export function CategorySpendingBreakdown({ items, total, mode, onModeChange }: 
             {mode === 'pie' ? <View accessible={false} style={[styles.swatch, { backgroundColor: palette[index % palette.length] }]} /> : null}
             <View style={styles.copy}>
               <Text style={[styles.name, { color: colors.text }]}>{item.name}</Text>
+              {item.detail ? <Text style={[typography.caption, { color: colors.muted }]}>{item.detail}</Text> : null}
               {item.provider || item.cardLabel ? <View style={styles.provider}>
                 {item.provider ? <BankProviderIcon provider={item.provider} size={20} /> : null}
                 <Text style={[typography.caption, styles.providerLabel, { color: colors.muted }]}>

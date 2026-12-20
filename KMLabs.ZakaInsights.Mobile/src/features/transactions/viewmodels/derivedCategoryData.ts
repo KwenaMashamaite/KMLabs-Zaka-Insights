@@ -83,6 +83,7 @@ export function summarizeDerivedCategories(transactions: readonly TransactionRec
 export interface CategorySpendingItem {
   key: string;
   name: string;
+  detail?: string;
   cardLabel?: string;
   provider?: string;
   amount: number;
