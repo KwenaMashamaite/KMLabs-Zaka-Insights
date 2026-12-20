@@ -63,6 +63,21 @@ const generalIcons: CustomCategoryIconOption[] = budgetIconOptions.map((option) 
   return option;
 }).concat(personalCareIcons);
 
+const vehicleIcons: CustomCategoryIconOption[] = [
+  { key: 'custom-car-tracker', label: 'Car tracker', group: 'Car and transport', keywords: 'vehicle tracking tracker GPS telematics tracking subscription stolen vehicle recovery',
+    source: require('../../../../assets/category-icons/vehicle/car-tracker.webp') },
+  { key: 'custom-tyres', label: 'Tyres and wheels', group: 'Car and transport', keywords: 'tire tyre wheel alloy alignment balancing puncture retread',
+    source: require('../../../../assets/category-icons/vehicle/tyres.webp') },
+  { key: 'custom-roadside-assistance', label: 'Roadside assistance', group: 'Car and transport', keywords: 'roadside assist towing breakdown tow truck recovery jump start emergency vehicle',
+    source: require('../../../../assets/category-icons/vehicle/roadside-assistance.webp') },
+  { key: 'custom-licence-renewal', label: 'Vehicle licence renewal', group: 'Car and transport', keywords: 'car licence license disc registration roadworthy testing annual renewal vehicle plate',
+    source: require('../../../../assets/category-icons/vehicle/licence-renewal.webp') },
+  { key: 'custom-traffic-fines', label: 'Traffic fines', group: 'Car and transport', keywords: 'traffic ticket speeding fine infringement penalty parking fine',
+    source: require('../../../../assets/category-icons/vehicle/traffic-fines.webp') },
+  { key: 'custom-car-rental', label: 'Car rental', group: 'Car and transport', keywords: 'vehicle hire rental car car hire rental deposit keys',
+    source: require('../../../../assets/category-icons/vehicle/car-rental.webp') },
+];
+
 const moneyFlowIcons: CustomCategoryIconOption[] = [
   { key: 'money-in', label: 'Money in', group: 'Money flow', keywords: 'inflow incoming credit received deposit income',
     source: require('../../../../assets/budget-icons/income.webp') },
@@ -133,7 +148,7 @@ const lifestyleIcons: CustomCategoryIconOption[] = [
     source: require('../../../../assets/category-icons/lifestyle/markets.webp') },
 ];
 
-export const customCategoryIcons: readonly CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...entertainmentIcons, ...lifestyleIcons, ...generalIcons, ...miscellaneousIcons];
+export const customCategoryIcons: readonly CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...vehicleIcons, ...entertainmentIcons, ...lifestyleIcons, ...generalIcons, ...miscellaneousIcons];
 
 const iconsByKey = new Map(customCategoryIcons.map((option) => [option.key, option]));
 function normalize(value: string): string {
