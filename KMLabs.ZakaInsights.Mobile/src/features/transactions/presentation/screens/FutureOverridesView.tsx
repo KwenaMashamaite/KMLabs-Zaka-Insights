@@ -57,7 +57,7 @@ export function FutureOverridesView({ client, navigation, cancelledRule, month }
         }} />
         <View style={styles.hint}>
           <ControlIcon name="info" color={colors.informationText} size={18} />
-          <Text style={[typography.body, styles.copy, { color: colors.informationText }]}>On future imports, these rules replace your bank’s category for matching transactions.</Text>
+          <Text style={[typography.body, styles.copy, { color: colors.informationText }]}>Import rules are created when you change a transaction’s category, enable Future imports and save. On future imports, matching transactions use your chosen category instead of the bank’s.</Text>
         </View>
         <SearchField placeholder="Search rules" value={vm.search} onChangeText={vm.setSearch} />
         <View style={styles.heading}>

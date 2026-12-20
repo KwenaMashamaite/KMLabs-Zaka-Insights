@@ -77,6 +77,8 @@ test('sort is local and stopping a rule uses the existing provider-scoped mutati
   const detail = read(screens + 'FutureOverrideDetailView.tsx');
   const sort = read(root + 'components/FutureOverrideSortSheet.tsx');
   assert.match(list, /<SearchField placeholder="Search rules"/);
+  assert.match(list, /Import rules are created when you change a transaction’s category, enable Future imports and save/);
+  assert.match(list, /matching transactions use your chosen category instead of the bank’s/);
   assert.match(list, /<ControlIcon name="sort"/);
   assert.match(list, /onApply=\{\(sort\) => \{ vm.setSort\(sort\)/);
   assert.match(sort, /title="Sort rules"/);
