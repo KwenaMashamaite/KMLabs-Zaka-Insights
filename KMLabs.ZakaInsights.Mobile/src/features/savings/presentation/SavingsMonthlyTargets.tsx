@@ -1,3 +1,5 @@
+import { StateText } from '../../../shared/feedback/StateText';
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { errorMessageOf } from '../../../shared/errors/errors';
 import { usePreventRemove } from '@react-navigation/native';
 import { useRef, useState } from 'react';
@@ -96,7 +98,7 @@ export function SavingsMonthlyTargets({ goal, client, refresh, onAllocate, linke
     {editable && available.length ? <ActionButton label="Add monthly target" variant="secondary" onPress={() => begin()} /> : null}
     {visibleTargets.length ? visibleTargets.map((target) => <SheetAction key={target.id} icon="budgets" label={target.name}
       hint={monthLabel(target.targetDate.slice(0, 7)) + ' · ' + money.format(target.savedAmount) + ' of ' + money.format(target.targetAmount)}
-      onPress={() => setSelected(target)} />) : <FeedbackNotice title="No monthly targets" tone="info" />}
+      onPress={() => setSelected(target)} />) : <EmptyState icon="wallet" compact title="No monthly targets" />}
     {selected ? <BottomSheet visible title={selected.name} subtitle={monthLabel(selected.targetDate.slice(0, 7))} onClose={() => setSelected(undefined)}>
       <Text style={[typography.body, { color: colors.text }]}>{money.format(selected.savedAmount)} saved of {money.format(selected.targetAmount)}</Text>
       {editable ? <>
@@ -104,7 +106,7 @@ export function SavingsMonthlyTargets({ goal, client, refresh, onAllocate, linke
           onPress={() => { onAllocate(selected.id); setSelected(undefined); }} /> : null}
         {available.length ? <SheetAction icon="edit" label="Edit target" onPress={() => begin(selected)} /> : null}
         <ActionButton label="Remove target" variant="danger" onPress={() => { setRemove(selected); setSelected(undefined); setError(undefined); }} />
-      </> : <FeedbackNotice title="This target is read-only" tone="info" />}
+      </> : <StateText>This target is read-only.</StateText>}
     </BottomSheet> : null}
     {draft && !picker ? <BottomSheet visible title={editing === undefined ? 'Add monthly target' : 'Edit monthly target'} dismissible={!busy}
       onClose={() => { if (!flight.current) setDraft(undefined); }}

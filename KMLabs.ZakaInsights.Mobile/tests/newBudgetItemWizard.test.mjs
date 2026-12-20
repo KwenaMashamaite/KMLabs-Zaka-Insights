@@ -109,7 +109,7 @@ test('new item moves from Details to Matching, applies a category and preserves 
   render().props.onClose();
   action(render(), 'Continue').onPress();
   assert.equal(action(render(), 'Create budget item').disabled, true);
-  assert.equal(find(render(), 'FeedbackNotice').some(({ title }) => title === 'No other budget items yet'), true);
+  assert.equal(find(render(), 'EmptyState').some(({ title }) => title === 'No other budget items yet'), true);
   assert.equal(find(render(), 'SheetAction').some(({ label }) => label === 'Include budget items'), false);
   model.rules = [
     { provider: 'Capitec', descriptionValue: 'COFFEE', descriptionMatchType: 2, name: 'Coffee purchases' },

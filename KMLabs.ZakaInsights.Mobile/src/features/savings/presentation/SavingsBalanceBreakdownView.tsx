@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import type { ReactNode } from 'react';
 import { ChartProgress } from '../../../shared/charts/ChartTrack';
 import { StyleSheet, Text, View } from 'react-native';
@@ -5,7 +6,6 @@ import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
-import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
@@ -51,7 +51,7 @@ export function SavingsBalanceBreakdownView({ accountKey, accounts: accountState
         onRetry={() => { void refresh(); }}
       >
         {!balances.selectionFound ? (
-          <FeedbackNotice
+          <EmptyState icon="wallet"
             title="Account unavailable"
             message="This savings account is no longer available. Go back to choose another account."
             actionLabel="Go back"

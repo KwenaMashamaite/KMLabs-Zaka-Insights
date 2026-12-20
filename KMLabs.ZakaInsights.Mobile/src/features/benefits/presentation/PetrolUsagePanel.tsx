@@ -1,10 +1,10 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { Icon } from 'kmlabs.components.reactnative';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { AppArtwork } from '../../../shared/components/AppArtwork';
 import { Panel } from '../../../shared/components/Panel';
 import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
-import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { useSessionInteraction } from '../../../shared/interaction/SessionActivity';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../theme/layoutTokens';
@@ -60,7 +60,7 @@ export function PetrolUsagePanel({ card, cards, statement }: PetrolUsagePanelPro
       options={[{ value: 'fuel', label: 'Fuel usage' }, { value: 'distance', label: 'Distance' }, { value: 'history', label: 'History' }]} />
     {kind === 'history' && cards.length > 1 ? <SegmentedTabs<'single' | 'all'> label="Petrol cards to include" compact value={scope}
       onChange={(next) => { recordInteraction(); setScope(next); }} options={[{ value: 'single', label: 'Selected card' }, { value: 'all', label: 'All cards' }]} /> : null}
-    {!rows.length ? <FeedbackNotice title="No usage history" message="No statements are available for these cards." tone="info" /> :
+    {!rows.length ? <EmptyState icon="chart" compact title="No usage history" message="No statements are available for these cards." /> :
       <Panel style={styles.stack}>
         {kind === 'history' ? <>
           <View style={styles.range}>

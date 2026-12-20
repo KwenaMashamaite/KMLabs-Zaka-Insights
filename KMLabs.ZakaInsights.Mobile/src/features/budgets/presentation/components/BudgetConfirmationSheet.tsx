@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
+import { StateText } from '../../../../shared/feedback/StateText';
 import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
 import { BudgetStyles } from '../budgetStyles';
@@ -37,7 +38,7 @@ export function BudgetConfirmationSheet({ busy = false, confirmLabel, copy, dang
           ))}
         </View>
       ) : null}
-      {busy ? <FeedbackNotice title={pendingTitle ?? "Saving changes…"} tone="info" busy compact /> : null}
+      {busy ? <StateText live>{pendingTitle ?? "Saving changes…"}</StateText> : null}
       {error ? <FeedbackNotice title={error} compact /> : null}
     </ConfirmationSheet>
   );

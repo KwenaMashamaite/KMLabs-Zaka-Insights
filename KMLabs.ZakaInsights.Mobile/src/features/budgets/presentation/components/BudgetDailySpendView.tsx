@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../../shared/feedback/EmptyState';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { CartesianChart } from '../../../../shared/charts/CartesianChart';
@@ -5,7 +6,6 @@ import { datePosition } from '../../../../shared/charts/chartScale';
 import { Panel } from '../../../../shared/components/Panel';
 import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
 import { SelectField } from '../../../../shared/components/SelectField';
-import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
 import { BudgetDailySpendPoint } from '../../models/BudgetDailySpendPoint';
@@ -50,7 +50,7 @@ export function BudgetDailySpendView({ mode, onModeChange, group, groups, onGrou
             series={[{ label: 'Daily spend', color: colors.positive, kind: mode === 'movement' ? 'line' : 'bar' }]}
             formatValue={formatCurrency} unitLabel="Amount (ZAR)" valueLabel="daily values" />
         </Panel>
-      ) : <FeedbackNotice title="No matching transactions" message={group ? 'Try changing the composition filter.' : 'No daily spend is available for this item.'} variant="panel" tone="info" />}
+      ) : <EmptyState icon="chart" compact title="No matching transactions" message={group ? 'Try changing the composition filter.' : 'No daily spend is available for this item.'} />}
       {choosing ? <BudgetChoiceSheet title="Filter spend composition" searchable options={[0, ...groups.map((_, index) => index + 1)]}
         selected={group ? groups.indexOf(group) + 1 : 0} labelFor={(choice) => choice ? groups[choice - 1] : 'All breakdowns'}
         onSelect={(choice) => onGroupChange(choice ? groups[choice - 1] : undefined)} onClose={() => setChoosing(false)} /> : null}

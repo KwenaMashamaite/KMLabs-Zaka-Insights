@@ -61,7 +61,7 @@ test('Budget workspace includes the new Health tab and its pulse icon', () => {
 test('Health impact toggles the visible list and keeps the period totals', () => {
   let side;
   const render = load('components/BudgetHealthView', { react: { useState: () => [side, (value) => { side = value; }] } });
-  assert.match(find(render({ items: [] }), 'FeedbackNotice')[0].title, /No budget health/);
+  assert.match(find(render({ items: [] }), 'EmptyState')[0].title, /No budget health/);
   const over = render({ items });
   assert.equal(find(over, 'SegmentedTabs')[0].value, 'over');
   assert.ok(text(over).includes('Debt'));

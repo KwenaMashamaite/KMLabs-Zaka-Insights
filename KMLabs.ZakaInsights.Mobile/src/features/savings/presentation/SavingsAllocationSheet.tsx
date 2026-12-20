@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { toAppError } from '../../../shared/errors/errors';
 import type { AppError } from '../../../shared/errors/AppError';
@@ -72,8 +73,8 @@ export function SavingsAllocationSheet({ goal, targetId, client, onCancel, onSav
       <Text style={[typography.body, { color: colors.text, flex: 1 }]}>Auto-commit future allocations</Text>
       <Toggle accessibilityLabel="Auto-commit future allocations" value={autoCommit} disabled={durable} onValueChange={setAutoCommit} />
     </View>
-    {targets.length === 0 ? <FeedbackNotice title="No eligible targets" message="There are no remaining target amounts to allocate to." tone="info" /> : null}
-    {goal.allocationBudget <= 0 ? <FeedbackNotice title="No new savings to allocate" tone="info" /> : null}
+    {targets.length === 0 ? <EmptyState icon="wallet" compact title="No eligible targets" message="There are no remaining target amounts to allocate to." /> : null}
+    {goal.allocationBudget <= 0 ? <EmptyState icon="wallet" compact title="No new savings to allocate" /> : null}
     {mode === 'automatic' && forecast.length ? <Text style={[typography.caption, { color: colors.muted }]}>
       Suggested allocation. The server confirms the final amounts when you commit.
     </Text> : null}

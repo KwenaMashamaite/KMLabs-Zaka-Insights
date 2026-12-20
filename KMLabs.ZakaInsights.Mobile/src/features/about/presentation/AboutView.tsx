@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import * as Application from 'expo-application';
 import { useState } from 'react';
 import { Image, Platform, StyleSheet, Text, View } from 'react-native';
@@ -9,7 +10,6 @@ import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../shared/components/SearchField';
 import { PrivacyPolicyLink } from '../../../shared/privacy/PrivacyPolicyLink';
-import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../theme/layoutTokens';
 import { guideGroups, searchFeatureGuides, type FeatureGuideId } from '../viewmodels/featureGuides';
@@ -71,8 +71,7 @@ export function AboutView({ onBack, onOpenWorkspace, initialTopic }: AboutViewPr
           <Text accessibilityLiveRegion="polite" style={[typography.caption, { color: colors.muted }]}>
             {matching.length} {matching.length === 1 ? 'topic' : 'topics'} found
           </Text>
-          {!matching.length ? <FeedbackNotice title="No matching topics" message="Try a feature name or a shorter phrase."
-            tone="info" actionLabel="Clear search" onAction={() => setQuery('')} /> : null}
+          {!matching.length ? <EmptyState icon="search" title="No matching topics" message="Try a feature name or a shorter phrase." actionLabel="Clear search" onAction={() => setQuery('')} /> : null}
         </> : initialTopic ? <View style={styles.section}>{renderGuide(initialTopic)}</View> : <>
           <View style={styles.section}>
             <Text accessibilityRole="header" style={[typography.sectionTitle, { color: colors.text }]}>Getting started</Text>

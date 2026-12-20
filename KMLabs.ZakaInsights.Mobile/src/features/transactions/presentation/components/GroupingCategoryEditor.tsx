@@ -8,7 +8,9 @@ import { bankProviderPresentation } from '../../../../shared/components/bankProv
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { Panel } from '../../../../shared/components/Panel';
 import { TextField } from '../../../../shared/components/TextField';
-import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
+import { ErrorNotice } from '../../../../shared/feedback/ErrorNotice';
+import { ErrorState } from '../../../../shared/feedback/ErrorState';
+import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { LoadingSkeleton } from '../../../../shared/feedback/LoadingSkeleton';
 import { useLoadBoundary } from '../../../../shared/feedback/useLoadBoundary';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
@@ -204,10 +206,11 @@ export function GroupingCategoryEditor({ client, categories, category, parentId,
         {choice.kind === 'description' && !descriptions.data && !descriptions.failure ? (
           <LoadingSkeleton label="Loading transaction descriptions" rows={3} />
         ) : null}
-        {choice.kind === 'description' && descriptions.failure ? (
-          <FeedbackNotice title="Couldn’t load descriptions" message={loadFailureCopy(descriptions.failure, Boolean(descriptions.data))}
-            actionLabel="Try again" onAction={() => void descriptions.refresh()} />
-        ) : null}
+        {choice.kind === 'description' && descriptions.failure ? (descriptions.data
+          ? <ErrorNotice error={descriptions.failure} title="Couldn’t refresh descriptions" retained busy={descriptions.activity !== 'idle'}
+              onRetry={() => void descriptions.refresh()} />
+          : <ErrorState error={descriptions.failure} title="Couldn’t load descriptions" busy={descriptions.activity !== 'idle'}
+              onRetry={() => void descriptions.refresh()} />) : null}
         {groups.map((group) => (
           <View key={group ?? 'options'} style={styles.stack}>
             {group ? <Text accessibilityRole="header" style={[typography.caption, { color: colors.muted, fontWeight: '700' }]}>{group}</Text> : null}
@@ -250,8 +253,11 @@ export function GroupingCategoryEditor({ client, categories, category, parentId,
                 confirm: ([provider]) => setRuleScope({ provider }),
               })} />
             {!options.data && !options.failure ? <LoadingSkeleton label="Loading statement providers" rows={1} /> : null}
-            {options.failure ? <FeedbackNotice title="Couldn’t load rule options" message={loadFailureCopy(options.failure, Boolean(options.data))}
-              actionLabel="Try again" onAction={() => void options.refresh()} /> : null}
+            {options.failure ? (options.data
+              ? <ErrorNotice error={options.failure} title="Couldn’t refresh rule options" retained busy={options.activity !== 'idle'}
+                  onRetry={() => void options.refresh()} />
+              : <ErrorState error={options.failure} title="Couldn’t load rule options" busy={options.activity !== 'idle'}
+                  onRetry={() => void options.refresh()} />) : null}
             {options.data && !providers.length ? <Text style={[typography.caption, { color: colors.muted }]}>
               Import a statement before adding a matching rule.
             </Text> : null}

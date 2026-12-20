@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -48,7 +49,7 @@ export function BudgetHealthAnalysis({ rows, currentPeriod, opening, canOpen, on
     {mode === 'analysis' ? <SelectField label="Budget health" value={labelFor(status)} expanded={draft !== undefined} onPress={() => setDraft(status)} /> : null}
     {mode === 'analysis' && chartRows.length ? <Panel style={styles.stack}>
       <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{chartLabel}</Text>
-      {max <= 0 ? <FeedbackNotice title="No amounts to plot for this status" tone="info" /> : <>
+      {max <= 0 ? <EmptyState icon="chart" compact title="No amounts to plot for this status" /> : <>
         <ChartTrackScale maximum={max} formatValue={(value) => money.format(value)} />
         {chartRows.map((row) =>
         <View key={row.budgetItemId} accessible accessibilityLabel={row.name + ', ' + chartLabel + ', ' + money.format(row.impact)} style={{ gap: spacing.xs }}>
@@ -65,8 +66,7 @@ export function BudgetHealthAnalysis({ rows, currentPeriod, opening, canOpen, on
         onPress={() => setSelected(row.budgetItemId)} />
       {mode === 'analysis' ? facts(row) : null}
     </Panel>)}
-    {mode === 'analysis' && !matches.length ? <FeedbackNotice title="No budgets in this status" message="Choose another budget health status."
-      tone="info" variant="panel" /> : null}
+    {mode === 'analysis' && !matches.length ? <EmptyState icon="budgets" compact title="No budgets in this status" message="Choose another budget health status." /> : null}
     {draft !== undefined ? <BottomSheet visible title="Choose budget health" onClose={() => setDraft(undefined)}
       footer={<SheetConfirmationAction confirmLabel="Show results" onConfirm={() => { setStatus(draft); setDraft(undefined); }} />}>
       {budgetHealthStatuses.map(({ key, label }) => <SelectablePanel key={key} label={label} selected={draft === key} onPress={() => setDraft(key)} />)}

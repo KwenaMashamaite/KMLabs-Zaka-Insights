@@ -1,3 +1,5 @@
+import { StateText } from '../../../shared/feedback/StateText';
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { BudgetReportEmailAction } from './BudgetReportEmailAction';
 import type { BudgetReportEmailClient } from '../services/BudgetReportEmailClient';
@@ -64,22 +66,21 @@ export function DocumentLibraryView({ client, passwordClient, onBack, onOpen, em
       <LoadBoundary state={state} empty={false} loadingLabel="Checking document access" failureTitle="Couldn’t load documents"
         emptyTitle="No documents" emptyMessage="Available documents will appear here." onRetry={refresh}>
         <View style={styles.stack}>
-          {data?.kind === 'password' ? <FeedbackNotice title="Set a document password" variant="panel" tone="info"
+          {data?.kind === 'password' ? <EmptyState icon="lock" title="Set a document password"
             message="This separate password protects your stored PDFs." actionLabel="Set password" onAction={() => setSetup(true)} /> : null}
           {data?.kind === 'ready' && state.failure?.kind !== 'forbidden' && state.failure?.kind !== 'sessionExpired' ? <>
             <PanelTabs label="Document type" value={group} options={groups} onChange={setGroup} />
             {notice ? <FeedbackNotice {...notice} variant="panel" tone="info" /> : null}
             {group === 'budgets' ? <BudgetReportEmailAction client={emailClient} /> : null}
             <SearchField placeholder="Search documents" value={query} onChangeText={setQuery} />
-            {!results.length && !state.failure ? <FeedbackNotice title={query.trim() ? 'No matching documents' : groups.find(({ value }) => value === group)?.empty ?? 'No documents'}
-              message={query.trim() ? 'Try another name, file name or description.' : 'Documents of this type will appear when available.'}
-              tone="info" variant="panel" actionLabel={query.trim() ? 'Clear search' : undefined} onAction={() => setQuery('')} /> : null}
+            {!results.length && !state.failure ? <EmptyState icon="search" title={query.trim() ? 'No matching documents' : groups.find(({ value }) => value === group)?.empty ?? 'No documents'}
+              message={query.trim() ? 'Try another name, file name or description.' : 'Documents of this type will appear when available.'} actionLabel={query.trim() ? 'Clear search' : undefined} onAction={() => setQuery('')} /> : null}
             {results.map((doc) => <Panel key={String(doc.kind) + ':' + doc.id} style={styles.card}>
               <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{doc.name}</Text>
               <Text style={[typography.body, { color: colors.muted }]}>{doc.description}</Text>
               <Text style={[typography.caption, { color: colors.muted }]}>{doc.fileName}</Text>
               {documentPdfPath(doc) ? <SheetAction icon="receipt" label="Open PDF" onPress={() => onOpen(doc)} /> :
-                <FeedbackNotice title="PDF unavailable" tone="info" compact />}
+                <StateText>PDF unavailable</StateText>}
             </Panel>)}
           </> : null}
         </View>

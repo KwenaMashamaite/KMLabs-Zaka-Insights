@@ -1,3 +1,4 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { usePreventRemove } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useState } from 'react';
@@ -191,7 +192,7 @@ export function NewBudgetItemWizard({ budget, client, items, navigation }: NewBu
           if (result) setSaved(result);
         }} /> : <ActionButton label="Continue" disabled={nextDisabled} onPress={() => { Keyboard.dismiss(); setMatching(true); }} />}</SheetActionFooter>}>
       <View key={matching ? 'matching' : 'details'} style={styles.stack}>
-        {model.readOnly ? <FeedbackNotice title="Budget is finalized" message="You can’t add items to a finalized budget." tone="info" /> : matching ? <>
+        {model.readOnly ? <EmptyState icon="lock" compact title="Budget is finalized" message="You can’t add items to a finalized budget." /> : matching ? <>
           <View style={[styles.summary, { borderColor: colors.softBorder }]}>
             <BudgetItemIcon icon={model.icon} size={38} />
             <View style={styles.fill}>
@@ -218,9 +219,8 @@ export function NewBudgetItemWizard({ budget, client, items, navigation }: NewBu
             <SheetAction leading={<Text style={[typography.contentHeading, { color: colors.informationText }]}>−</Text>} label="Exclude budget items"
               hint={excludedNames || 'Leave their transactions out'}
               onPress={() => { if (!isSaving && !saved) openComponents('exclude'); }} />
-          </Panel> : componentsLoaded ? <FeedbackNotice title="No other budget items yet"
-            message={`Once you have other items in ${monthName.format(new Date(budget.month.slice(0, 10) + 'T00:00:00Z'))}, you can include or exclude them here.`}
-            tone="info" variant="panel" /> : <LoadBoundary state={itemState} loadingLabel="Loading budget items"
+          </Panel> : componentsLoaded ? <EmptyState icon="budgets" compact title="No other budget items yet"
+            message={`Once you have other items in ${monthName.format(new Date(budget.month.slice(0, 10) + 'T00:00:00Z'))}, you can include or exclude them here.`} /> : <LoadBoundary state={itemState} loadingLabel="Loading budget items"
               failureTitle="Couldn’t load budget items" empty={false} emptyTitle="" emptyMessage="" onRetry={() => { void itemState.refresh(); }}>{null}</LoadBoundary>}
           <View style={styles.row}>
             {model.rules.length ? <Pressable accessibilityRole="button" accessibilityLabel="Matching rules" accessibilityState={{ expanded: rulesExpanded }}

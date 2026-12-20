@@ -1,8 +1,8 @@
+import { EmptyState } from '../../../../shared/feedback/EmptyState';
 import { UnderlineTabs } from 'kmlabs.components.reactnative';
 import { useEffect, useRef, useState } from 'react';
 import { SearchField } from '../../../../shared/components/SearchField';
 import { ErrorState } from '../../../../shared/feedback/ErrorState';
-import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { LoadingSkeleton } from '../../../../shared/feedback/LoadingSkeleton';
 import type { LoadSnapshot } from '../../../../shared/feedback/LoadController';
 import { categoryPickerKey, type FilterCategoryChoices } from '../../viewmodels/transactionFilterCategories';
@@ -47,8 +47,8 @@ export function TransactionCategoryPickerContent({ selected, choices, state, all
       selected={selected === ''} onPress={() => onSelect('')} /> : null}
     {state?.failure ? <ErrorState error={state.failure} title="Couldn’t load categories" busy={state.activity !== 'idle'}
       onRetry={() => void state.refresh()} /> : !data ? <LoadingSkeleton label="Loading categories" rows={3} />
-      : options.length === 0 ? <FeedbackNotice title={tab === 'custom' ? 'No custom categories yet' : 'No categories for this selection'} tone="info" compact />
-      : matches.length === 0 ? <FeedbackNotice title="No matching categories" tone="info" compact />
+      : options.length === 0 ? <EmptyState icon="category" title={tab === 'custom' ? 'No custom categories yet' : 'No categories for this selection'} compact />
+      : matches.length === 0 ? <EmptyState icon="search" title="No matching categories" compact />
       : matches.map(({ name, icon }) => <FilterChoiceRow key={name} label={name}
         leading={<TransactionCategoryArtwork category={name} icon={icon ?? iconFor(name)} size={30} />}
         selected={equals(name, selected)} onPress={() => onSelect(name)} />)}

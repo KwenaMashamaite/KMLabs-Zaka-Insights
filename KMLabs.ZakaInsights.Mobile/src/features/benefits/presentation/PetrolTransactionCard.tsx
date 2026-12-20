@@ -1,9 +1,9 @@
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppArtwork } from '../../../shared/components/AppArtwork';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { Panel } from '../../../shared/components/Panel';
-import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { useSessionInteraction } from '../../../shared/interaction/SessionActivity';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
@@ -66,7 +66,7 @@ export function PetrolTransactionDetails({ item, onClose }: { item?: PetrolCardT
           <Text selectable style={[typography.segment, styles.factValue, { color: colors.text }]}>{value}</Text>
         </View>)}
       </View> : null}
-    </View> : <FeedbackNotice title="This transaction is no longer available" />}
+    </View> : <EmptyState icon="receipt" title="This transaction is no longer available" />}
   </BottomSheet>;
 }
 

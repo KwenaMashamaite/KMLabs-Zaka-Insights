@@ -1,10 +1,7 @@
 import { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { ControlIcon } from '../components/ControlIcon';
-import { ActionButton } from '../components/ActionButton';
-import { Panel } from '../components/Panel';
-import { useAppTheme } from '../../theme/AppThemeProvider';
-import { spacing, typography } from '../../theme/layoutTokens';
+import { StyleSheet, View } from 'react-native';
+import { spacing } from '../../theme/layoutTokens';
+import { EmptyState } from './EmptyState';
 import { LoadSnapshot } from './LoadController';
 import { ErrorNotice } from './ErrorNotice';
 import { ErrorState } from './ErrorState';
@@ -27,8 +24,6 @@ export function LoadBoundary<T>({
   state, loadingLabel, failureTitle, empty, emptyTitle, emptyMessage, onRetry,
   emptyActionLabel, onEmptyAction, children,
 }: LoadBoundaryProps<T>) {
-  const { colors } = useAppTheme();
-
   if (state.data === undefined && !state.failure) {
     return <LoadingSkeleton label={loadingLabel} />;
   }
@@ -40,25 +35,13 @@ export function LoadBoundary<T>({
   return (
     <View style={styles.content}>
       {state.failure ? <ErrorNotice error={state.failure} title="Couldn’t refresh" retained busy={state.activity !== 'idle'} onRetry={onRetry} /> : null}
-      {empty && !state.failure ? (
-        <Panel style={styles.empty}>
-          <View style={[styles.icon, { backgroundColor: colors.surfaceRaised }]}><ControlIcon name="inbox" color={colors.muted} /></View>
-          <Text style={[styles.title, { color: colors.text }]}>{emptyTitle}</Text>
-          <Text style={[styles.copy, { color: colors.muted }]}>{emptyMessage}</Text>
-          {emptyActionLabel && onEmptyAction ? (
-            <ActionButton label={emptyActionLabel} onPress={onEmptyAction} style={styles.action} variant="secondary" />
-          ) : null}
-        </Panel>
-      ) : !empty ? children : null}
+      {empty ? (
+        <EmptyState title={emptyTitle} message={emptyMessage} actionLabel={emptyActionLabel} onAction={onEmptyAction} />
+      ) : children}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   content: { gap: spacing.md },
-  empty: { gap: spacing.xs },
-  icon: { alignItems: 'center', borderRadius: 8, height: 32, justifyContent: 'center', marginBottom: spacing.xs, width: 32 },
-  title: { ...typography.contentHeading },
-  copy: typography.body,
-  action: { alignSelf: 'flex-start', marginTop: spacing.sm },
 });

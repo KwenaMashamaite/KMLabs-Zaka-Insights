@@ -8,6 +8,7 @@ import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { Toggle } from '../../../../shared/components/Toggle';
+import { ErrorState } from '../../../../shared/feedback/ErrorState';
 import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
@@ -108,8 +109,8 @@ export function ChangeTransactionCategoryView({ client, navigation, transaction,
           onChange={viewModel.setCategory}
         />
         {viewModel.loadFailure ? (
-          <FeedbackNotice title="Couldn’t load categories" message={loadFailureCopy(viewModel.loadFailure, false)}
-            actionLabel="Try again" onAction={() => void viewModel.loadCategories()} />
+          <ErrorState title="Couldn’t load categories" error={viewModel.loadFailure}
+            busy={viewModel.isLoadingCategories} onRetry={() => void viewModel.loadCategories()} />
         ) : null}
         {viewModel.categoriesLoaded && !viewModel.isLoadingCategories && !viewModel.loadFailure && viewModel.categoryOptions.length === 0 ? (
           <Text accessibilityLiveRegion="polite" style={[typography.caption, { color: colors.muted }]}>

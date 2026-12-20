@@ -51,7 +51,8 @@ Scope: Expo React Native. Read the [root AGENTS.md](../AGENTS.md) for repository
 
 - Keep ledger amounts easy to compare, balance columns relevant to the selected context and totals aligned with their values. Use subtle, accessible transaction-state markers. Sort loaded data without forcing a refresh unless the feature explicitly requires it.
 
-- Empty states should explain the absence of data briefly and professionally.
+- Render empty, filtered-empty, unavailable, loading and initial error states as states, not as informational or error notices. Use `LoadBoundary`, `EmptyState`, `LoadingSkeleton` and `ErrorState` as appropriate. Show persistent statuses as part of the affected content. Don’t repeat an action that is already visible in the section header or toolbar.
+- Keep notices for genuine guidance, warnings, action results and refresh failures when existing content can still be shown. Empty state copy should explain the absence of data briefly and professionally.
 
 - Any backend request that can take noticeable time must show feedback. Use page or panel loading states for main data loads and button-level loading states for small submissions.
 - Disable duplicate submissions while a save, delete, import, resend or verification action is in progress.

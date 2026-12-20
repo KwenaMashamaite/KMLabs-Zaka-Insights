@@ -1,10 +1,11 @@
+import { ErrorState } from '../../../shared/feedback/ErrorState';
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { ChatSessionSheet, type ChatSessionListEntry } from 'kmlabs.components.reactnative';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
-import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import type { SavedFinancialChat } from '../models/SavedFinancialChat';
 import type { FinancialChatClient } from '../services/FinancialChatClient';
@@ -78,11 +79,11 @@ export function SavedConversationsView({ client, activeId, onClose, onOpen, onRe
     else setHistoryKey((key) => key + 1);
   };
   if (state.failure && !state.data) return <BottomSheet visible title="Your chats" onClose={close}>
-    <ErrorNotice error={state.failure} title="Couldn’t load saved conversations" retained={false}
+    <ErrorState error={state.failure} title="Couldn’t load saved conversations"
       busy={state.activity !== 'idle'} onRetry={() => void state.refresh()} />
   </BottomSheet>;
   if (state.data?.enabled === false) return <BottomSheet visible title="Your chats" onClose={close}>
-    <FeedbackNotice title="Chat history isn’t retained" message="You can still continue your current chat." tone="info" />
+    <EmptyState icon="chat" title="Chat history isn’t retained" message="You can still continue your current chat." />
   </BottomSheet>;
 
   if (deleteTarget) return <ConfirmationSheet visible title="Delete saved conversation?" subtitle={deleteTarget.title}

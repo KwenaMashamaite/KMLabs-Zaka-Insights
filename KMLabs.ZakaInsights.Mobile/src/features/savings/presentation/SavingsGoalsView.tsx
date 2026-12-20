@@ -1,3 +1,4 @@
+import { StateText } from '../../../shared/feedback/StateText';
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { toAppError } from '../../../shared/errors/errors';
 import type { AppError } from '../../../shared/errors/AppError';
@@ -125,10 +126,9 @@ export function SavingsGoalDetailView({ client, id, accountKey, linkedTargetId, 
       <LoadBoundary state={state} loadingLabel="Loading this savings goal" failureTitle="Couldn’t load this goal"
         empty={goal === null} emptyTitle="Savings goal unavailable" emptyMessage="This goal is no longer available in the selected account scope." onRetry={refresh}>
         {goal ? <View style={styles.stack}>
-          {closed ? <FeedbackNotice title="Savings goal closed" message="The goal is complete and is now read-only." tone="success" /> : null}
-          {canCloseSavingsGoal(goal) ? <FeedbackNotice title="Goal amount reached" message="You can close this goal when you’re ready." tone="info" /> : null}
           <Panel style={styles.stack}>
             <Text style={[typography.compactLabel, { color: colors.muted }]}>{goal.status}</Text>
+            {closed ? <StateText>This goal is read-only.</StateText> : canCloseSavingsGoal(goal) ? <StateText>Goal amount reached. You can close this goal when you’re ready.</StateText> : null}
             <Text accessibilityRole="header" style={[typography.sectionTitle, { color: colors.text }]}>{money(goal.savedAmount)} saved</Text>
             <Progress goal={goal} />
             <Text style={[typography.body, { color: colors.text }]}>Target · {money(goal.targetAmount)} by {date(goal.targetDate)}</Text>

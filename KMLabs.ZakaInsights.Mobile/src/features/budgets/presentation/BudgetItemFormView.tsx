@@ -1,3 +1,5 @@
+import { StateText } from '../../../shared/feedback/StateText';
+import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useState } from 'react';
@@ -133,7 +135,7 @@ export function BudgetItemFormView({ budget, budgetItem, client, items, navigati
             onPress={() => setSection(section === 'components' ? 'classification' : 'item')} />}
         </View>
       )}>
-      {model.readOnly ? <FeedbackNotice title="Budget item is read-only" message="System-managed items and finalized budgets can’t be edited." tone="info" /> : (
+      {model.readOnly ? <EmptyState icon="lock" title="Budget item is read-only" message="System-managed items and finalized budgets can’t be edited." /> : (
         <>
           {section === 'item' ? (
             <View style={styles.stack}>
@@ -145,7 +147,7 @@ export function BudgetItemFormView({ budget, budgetItem, client, items, navigati
                 onChangeText={model.amountEntryMode === 'amount' ? model.setAmount : model.setPercentage} editable={!isSaving}
                 error={amountInput && model.resolvedAmount <= 0 ? (model.amountEntryMode === 'amount' ? 'Enter an amount greater than zero.' : 'Choose a positive percentage up to 100%.') : undefined} />
               {model.amountEntryMode === 'percentage' && model.resolvedAmount > 0 ? (
-                <FeedbackNotice title={`Resolved amount: ${formatCurrency(model.resolvedAmount)}`} message="Calculated from the available budget amount." tone="success" compact />
+                <StateText>{`Budget amount: ${formatCurrency(model.resolvedAmount)}`}</StateText>
               ) : null}
               <SelectField label="From date" value={formatDayMonth(model.fromDate)} disabled={isSaving} onPress={() => setOverlay('from')} />
               <SelectField label="To date" value={formatDayMonth(model.toDate)} disabled={isSaving} onPress={() => setOverlay('to')} />
@@ -195,7 +197,7 @@ export function BudgetItemFormView({ budget, budgetItem, client, items, navigati
                   <SheetAction key={component.id} leading={<BudgetItemIcon icon={component.icon} size={36} />} label={component.name}
                     hint={`${formatCurrency(component.amount)} · ${{ include: 'Included', exclude: 'Excluded', neither: 'Not selected' }[currentTreatment(component.id)]}`}
                     onPress={() => { setComponentId(component.id); setOverlay('component'); }} />
-                )) : <FeedbackNotice title="No other budget items" message="There are no eligible components for this budget item." tone="info" variant="panel" />}
+                )) : <EmptyState icon="budgets" title="No other budget items" message="There are no eligible components for this budget item." />}
                 <Panel>
                   <Text style={[typography.body, { color: colors.text }]}>Parent slice: {formatCurrency(model.resolvedAmount)}</Text>
                   <Text style={[typography.body, { color: colors.text }]}>Included total: {formatCurrency(model.selectedComponentTotal)}</Text>
