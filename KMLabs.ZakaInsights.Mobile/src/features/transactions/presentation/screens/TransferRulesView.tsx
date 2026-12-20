@@ -48,8 +48,12 @@ export function TransferRulesView({ client, navigation, deletedRuleId, deletedRu
       refreshControl={refreshControl}>
       <View style={styles.stack}>
         <PanelTabs label="Transfer rules" value={tab} onChange={setTab}
-          options={[{ value: 'system', label: 'System' }, { value: 'personal', label: 'Your rules' }]} />
-        {tab === 'system' ? <FeedbackNotice title="System rules are read-only" message="Availability follows your transfer settings." tone="info" compact /> : null}
+          options={[
+            { value: 'system', label: 'System', panel: {
+              tone: 'info', title: 'System rules are read-only', message: 'Availability follows your transfer settings.',
+            } },
+            { value: 'personal', label: 'Your rules' },
+          ]} />
         {tab === 'personal' ? <ActionButton label="Add transfer rule" onPress={() => navigation.navigate('TransferRuleForm')} /> : null}
         {tab === 'personal' && savedRule ? <FeedbackNotice title="Transfer rule saved" tone="success" /> : null}
         {tab === 'personal' && deletedRuleName ? <FeedbackNotice title="Transfer rule deleted" tone="success"

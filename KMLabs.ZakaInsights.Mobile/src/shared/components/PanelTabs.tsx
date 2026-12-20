@@ -1,5 +1,5 @@
-import { FilledTabs, ScrollableTabs, UnderlineTabs } from 'kmlabs.components.reactnative';
-import { useState, type ReactNode } from 'react';
+import { FilledTabs, ScrollableTabs, UnderlineTabs, type NavigationTabOption } from 'kmlabs.components.reactnative';
+import { useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { AppArtwork } from './AppArtwork';
@@ -9,7 +9,7 @@ import { panelTabsVariant } from './panelTabsVariant';
 interface PanelTabsProps<T extends string> {
   label: string;
   level?: 'primary' | 'nested';
-  options: readonly { label: string; value: T; disabled?: boolean; renderIcon?: (color: string, size: number) => ReactNode }[];
+  options: readonly NavigationTabOption<T>[];
   value: T;
   onChange: (value: T) => void;
 }
@@ -19,8 +19,18 @@ export function PanelTabs<T extends string>({ label, level = 'primary', options,
   const { colors, themeMode } = useAppTheme();
   const { fontScale } = useWindowDimensions();
   const [width, setWidth] = useState(0);
-  const adorned = options.map(({ renderIcon, ...option }) => ({
-    ...option, icon: level === 'primary' ? primaryPanelArtwork(label, option.value) : undefined,
+  const adorned = options.map(({ renderIcon, panel, ...option }) => ({
+    ...option,
+    panel: panel ? {
+      ...panel,
+      palette: {
+        backgroundColor: colors.feedback[panel.tone].surface,
+        borderColor: colors.feedback[panel.tone].border,
+        color: colors.feedback[panel.tone].foreground,
+        ...panel.palette,
+      },
+    } : undefined,
+    icon: level === 'primary' ? primaryPanelArtwork(label, option.value) : undefined,
     customIcon: level === 'primary' ? renderIcon : undefined,
   }));
   const variant = panelTabsVariant(level, width, fontScale, adorned.map(({ label, icon, customIcon }) => ({

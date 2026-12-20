@@ -66,12 +66,15 @@ function evaluate(js, modules) {
 function resolveTabs(themeMode) {
   const colors = { surfaceRaised: themeMode === 'light' ? '#fafafa' : '#222222', border: '#888888',
     softBorder: '#444444', cardSurface: '#333333', selectedSurface: '#29241f', accent: '#dec6a9', text: '#eeeeee', muted: '#cccccc', action: '#111111' };
+  const panel = evaluate(readFileSync(join(dist, 'shared/components/NavigationTabPanel.js'), 'utf8'), {
+    ...imports, '../../theme/designTokens': require('kmlabs.components.reactnative/designTokens'), './Icon': { Icon: 'Icon' },
+  });
   const controls = evaluate(readFileSync(join(dist, 'shared/components/Controls.js'), 'utf8'), {
     ...imports, '../../theme/designTokens': require('kmlabs.components.reactnative/designTokens'),
-    '../../theme/AppThemeProvider': { useAppTheme: () => ({ colors, themeMode }) }, './Icon': {},
+    '../../theme/AppThemeProvider': { useAppTheme: () => ({ colors, themeMode }) }, './Icon': {}, './NavigationTabPanel': panel,
   });
   const navigation = evaluate(readFileSync(join(dist, 'shared/components/NavigationTabGroups.js'), 'utf8'), {
-    ...imports, react: { useEffect() {}, useRef: (current) => ({ current }) },
+    ...imports, './NavigationTabPanel': panel, react: { useEffect() {}, useRef: (current) => ({ current }) },
     '../../theme/designTokens': require('kmlabs.components.reactnative/designTokens'),
     '../../theme/AppThemeProvider': { useAppTheme: () => ({ colors, themeMode }) },
   });
@@ -80,7 +83,7 @@ function resolveTabs(themeMode) {
     module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
   } }).outputText;
   const { PanelTabs } = evaluate(adapter, { ...imports, 'kmlabs.components.reactnative': { ...controls, ...navigation },
-    '../../theme/AppThemeProvider': { useAppTheme: () => ({ colors: { ...colors, informationText: '#e0c6a9', actionText: '#111111' }, themeMode }) },
+    '../../theme/AppThemeProvider': { useAppTheme: () => ({ colors: { ...colors, informationText: '#e0c6a9', actionText: '#111111', feedback: { info: { surface: '#30251c', border: '#957858', foreground: '#f1d8bb' } } }, themeMode }) },
     react: { useState: () => [250, () => {}] }, './panelTabsVariant': { panelTabsVariant },
     './AppArtwork': { AppArtwork: 'AppArtwork' }, './primaryPanelArtwork': { primaryPanelArtwork } });
   return { colors, controls, navigation, PanelTabs };
@@ -151,4 +154,27 @@ test('transaction category source uses the illustrated panel-linked third level'
   const accent = (tab) => tab.props.children[1].props.children[1];
   assert.equal(accent(bank).props.style[1], false);
   assert.equal(accent(custom).props.style[1].backgroundColor, colors.accent);
+});
+
+
+test('the app attaches the existing guidance only to Category groups, Import rules and System transfers', () => {
+  const source = (name) => readFileSync(new URL('../src/features/transactions/presentation/' + name, import.meta.url), 'utf8');
+  const common = source('components/TransactionTabs.tsx');
+  assert.match(common, /value: 'managed', label: 'Category groups', panel:/);
+  assert.match(common, /value: 'importRules', label: 'Import rules', panel:/);
+  assert.doesNotMatch(common, /value: 'derived', label: 'Transaction categories', panel:/);
+  for (const name of ['TransactionCategoriesView', 'FutureOverridesView']) {
+    const screen = source('screens/' + name + '.tsx');
+    assert.match(screen, /<PanelTabs level="nested" label="Category views" options=\{categorySubpanels\}/);
+    assert.doesNotMatch(screen, /styles.hint/);
+  }
+  const transfers = source('screens/TransferRulesView.tsx');
+  assert.match(transfers, /value: 'system', label: 'System', panel:/);
+  assert.doesNotMatch(transfers, /<FeedbackNotice title="System rules are read-only"/);
+  assert.doesNotMatch(transfers, /value: 'personal', label: 'Your rules', panel:/);
+  const props = { label: 'Section', options: [{ value: 'a', label: 'A', panel: { tone: 'info', message: 'A panel' } }],
+    value: 'a', onChange() {} };
+  const { PanelTabs } = resolveTabs('dark');
+  const entry = PanelTabs({ ...props, level: 'nested' }).props.options[0];
+  assert.equal(entry.panel.palette.backgroundColor, '#30251c');
 });
