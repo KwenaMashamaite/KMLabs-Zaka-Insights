@@ -84,7 +84,7 @@ export class TransactionsApiClient implements ITransactionsApiClient {
   }
 
   public async getOverrideRules(signal: AbortSignal): Promise<TransactionOverrideRule[]> {
-    return this.requireData(await this.request<TransactionOverrideRule[]>('/api/financial-data/transaction-override-rules', 'GET', undefined, signal), 'Future overrides were not returned by the API.');
+    return this.requireData(await this.request<TransactionOverrideRule[]>('/api/financial-data/transaction-override-rules', 'GET', undefined, signal), 'Import rules were not returned by the API.');
   }
 
   public async removeOverrideRule(provider: string, ruleId: number, signal: AbortSignal): Promise<void> {

@@ -24,8 +24,8 @@ export type TransactionStackParamList = {
   TransactionLabels: undefined;
   TransactionCategories: { month?: string } | undefined;
   GroupingCategory: { categoryId: number; month: string };
-  FutureOverrides: { cancelledRule?: Pick<TransactionOverrideRule, 'provider' | 'id'> } | undefined;
-  FutureOverrideDetail: { rule: TransactionOverrideRule };
+  FutureOverrides: { month?: string; cancelledRule?: Pick<TransactionOverrideRule, 'provider' | 'id'> } | undefined;
+  FutureOverrideDetail: { rule: TransactionOverrideRule; month?: string };
 };
 
 export type TransactionScreenProps<RouteName extends keyof TransactionStackParamList> = NativeStackScreenProps<

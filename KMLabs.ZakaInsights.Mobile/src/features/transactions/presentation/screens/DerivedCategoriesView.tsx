@@ -18,16 +18,14 @@ import { useDerivedCategoriesViewModel } from '../../viewmodels/useDerivedCatego
 import { formatMonth, formatMoney } from '../../viewmodels/transactionFormatting';
 import { GroupingCategoryRow } from '../components/GroupingCategoryRow';
 
+import { categoryWorkspaceTabs, categorySubpanels } from '../components/TransactionTabs';
+
 interface DerivedCategoriesViewProps {
   client: ITransactionsApiClient;
   navigation: NativeStackNavigationProp<TransactionStackParamList, 'DerivedCategories'>;
   initialMonth?: string;
 }
 
-const workspaces = [
-  { value: 'ledger', label: 'Ledger' }, { value: 'categories', label: 'Categories' }, { value: 'overrides', label: 'Overrides' },
-] as const;
-const categoryTabs = [{ value: 'derived', label: 'From statements' }, { value: 'managed', label: 'My categories' }] as const;
 
 export function DerivedCategoriesView({ client, navigation, initialMonth }: DerivedCategoriesViewProps) {
   const { colors } = useAppTheme();
@@ -44,16 +42,16 @@ export function DerivedCategoriesView({ client, navigation, initialMonth }: Deri
       header={<ScreenHeader title="Categories" description="Organise transactions and budgets with categories." />}
     >
       <View style={styles.stack}>
-        <PanelTabs label="Transaction views" options={[...workspaces]} value="categories" onChange={(value) => {
+        <PanelTabs label="Transaction views" options={categoryWorkspaceTabs} value="categories" onChange={(value) => {
           if (value === 'ledger') {
             navigation.replace('Ledger');
-          } else if (value === 'overrides') {
-            navigation.replace('FutureOverrides');
           }
         }} />
-        <PanelTabs level="nested" label="Category views" options={[...categoryTabs]} value="derived" onChange={(value) => {
+        <PanelTabs level="nested" label="Category views" options={categorySubpanels} value="derived" onChange={(value) => {
           if (value === 'managed') {
             navigation.replace('TransactionCategories', { month });
+          } else if (value === 'importRules') {
+            navigation.replace('FutureOverrides', { month });
           }
         }} />
         <View style={styles.hint}>

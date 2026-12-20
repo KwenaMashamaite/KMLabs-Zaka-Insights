@@ -102,8 +102,6 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
             <TransactionTabs active="transactions" onChange={(tab) => {
               if (tab === 'categories') {
                 navigation.replace('DerivedCategories');
-              } else if (tab === 'overrides') {
-                navigation.replace('FutureOverrides');
               } else if (tab === 'transfers') {
                 navigation.navigate('TransferRules');
               }
