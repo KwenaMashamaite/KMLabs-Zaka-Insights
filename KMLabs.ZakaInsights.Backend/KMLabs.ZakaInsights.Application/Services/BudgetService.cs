@@ -537,6 +537,57 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task DeleteBudgetAsync(int id, CancellationToken ct = default)
+        {
+            var userId = _currentUser.UserId;
+            await using var transaction = await _budgetsDb.Database.BeginTransactionAsync(ct);
+
+            var ownedPeriod = _budgetsDb.Budgets.Where(budget => budget.Id == id && budget.UserId == userId);
+            var isFinalized = await ownedPeriod.Select(budget => (bool?)budget.IsFinalized).SingleOrDefaultAsync(ct);
+            if (!isFinalized.HasValue)
+            {
+                // Do not disclose whether the identifier belongs to another user.
+                return;
+            }
+
+            if (isFinalized.Value)
+            {
+                throw new InvalidOperationException("A finalized budget can’t be deleted.");
+            }
+
+            var periodItems = _budgetsDb.BudgetItems.Where(item => item.BudgetId == id && item.UserId == userId);
+            var periodItemIds = periodItems.Select(item => item.Id);
+            var hasExternalParent = await _budgetsDb.BudgetComponents.AnyAsync(component =>
+                periodItemIds.Contains(component.ChildBudgetItemId) &&
+                !periodItemIds.Contains(component.ParentBudgetItemId), ct);
+            if (hasExternalParent)
+            {
+                throw new InvalidOperationException("This budget contains items used by another budget and can’t be deleted.");
+            }
+
+            // Remove links before deleting any child item because the child foreign key is restrictive.
+            await _budgetsDb.BudgetComponents
+                .Where(component => periodItemIds.Contains(component.ParentBudgetItemId))
+                .ExecuteDeleteAsync(ct);
+            await periodItems.ExecuteDeleteAsync(ct);
+
+            // Recheck the invariant in the DELETE itself. If finalization won the race,
+            // disposing this transaction rolls back the item and link deletions.
+            var deleted = await ownedPeriod.Where(budget => !budget.IsFinalized).ExecuteDeleteAsync(ct);
+            if (deleted == 0)
+            {
+                if (await ownedPeriod.AnyAsync(budget => budget.IsFinalized, ct))
+                {
+                    throw new InvalidOperationException("A finalized budget can’t be deleted.");
+                }
+
+                return;
+            }
+
+            await transaction.CommitAsync(ct);
+        }
+
+        /// <inheritdoc />
         public async Task<Budget> FinalizeBudgetAsync(
             int id,
             CancellationToken ct = default)

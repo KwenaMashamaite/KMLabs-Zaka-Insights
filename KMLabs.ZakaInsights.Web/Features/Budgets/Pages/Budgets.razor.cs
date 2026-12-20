@@ -167,6 +167,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private bool isLoadingBudgetFormOptions;
         private bool isDeletingBudget;
         private bool isFinalizingBudget;
+        private bool isDeletingBudgetPeriod;
+        private Budget? budgetPeriodToDelete;
         private bool isBudgetDialogOpen;
         private bool isSalaryDialogOpen;
         private bool isSalaryConfirmationOpen;
@@ -198,7 +200,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             isSalaryDialogOpen ||
             isSalaryConfirmationOpen ||
             isDeleteBudgetDialogOpen ||
-            isFinalizeBudgetDialogOpen;
+            isFinalizeBudgetDialogOpen ||
+            budgetPeriodToDelete != null;
 
         private IReadOnlyList<BudgetItem> BudgetMonthBudgets => SelectedSalary == null
             ? []
@@ -1758,6 +1761,67 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             finally
             {
                 isDeletingBudget = false;
+            }
+        }
+
+        private static string FormatDeleteBudgetPeriod(Budget period) =>
+            period.FromMonth == period.ToMonth
+                ? FormatMonth(period.Month)
+                : $"{FormatMonth(period.FromMonth)} – {FormatMonth(period.ToMonth)}";
+
+        private void OpenDeleteBudgetPeriodDialog()
+        {
+            if (SelectedSalary is not { IsFinalized: false } period || isDeletingBudgetPeriod || isFinalizingBudget)
+            {
+                return;
+            }
+
+            actionErrorMessage = null;
+            budgetPeriodToDelete = period;
+        }
+
+        private void CloseDeleteBudgetPeriodDialog()
+        {
+            if (!isDeletingBudgetPeriod)
+            {
+                budgetPeriodToDelete = null;
+                actionErrorMessage = null;
+            }
+        }
+
+        private async Task ConfirmDeleteBudgetPeriod()
+        {
+            if (budgetPeriodToDelete is not { } period || isDeletingBudgetPeriod)
+            {
+                return;
+            }
+
+            isDeletingBudgetPeriod = true;
+            actionErrorMessage = null;
+            try
+            {
+                await ZakaInsightsClient.DeleteAsync($"api/budgets/{period.Id}");
+                budgetPeriodToDelete = null;
+                salaries = salaries.Where(option => option.Id != period.Id).ToList();
+                selectedSalaryKey = null;
+                selectedBudgetItemId = null;
+                selectedPeriod = null;
+                budgets = [];
+                await LoadBudgetsAsync(reloadPicker: true);
+            }
+            catch (Exception ex)
+            {
+                if (ex.Message.Contains("finalized", StringComparison.OrdinalIgnoreCase))
+                {
+                    budgetPeriodToDelete = null;
+                    await LoadBudgetsAsync(reloadPicker: true);
+                }
+
+                actionErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isDeletingBudgetPeriod = false;
             }
         }
 

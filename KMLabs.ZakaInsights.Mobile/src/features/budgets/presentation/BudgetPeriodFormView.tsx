@@ -114,7 +114,7 @@ export function BudgetPeriodFormView({ budget, budgets, client, navigation }: Bu
         busy={isSaving} confirmLabel="Confirm and create" onCancel={() => setConfirm(false)} onConfirm={() => { void save(); }}>
         <View style={styles.stack}>
           <PeriodSummary amount={parseBudgetPeriodAmount(model.amount)} payDay={Number(model.payDay)} />
-          <FeedbackNotice title="This period can’t be changed once saved" message="The unallocated transactions item is added when the period starts." tone="warning" />
+          <FeedbackNotice title="Check the budget amount and dates" message="You can’t edit these details after the budget has items, but you can delete the budget before finalization." tone="warning" />
           {model.error ? <FeedbackNotice title={model.error} /> : null}
         </View>
       </ConfirmationSheet>

@@ -292,14 +292,26 @@
                                        OnClick="OpenCreateDialog">
                                 Add budget item
                             </MudButton>
-                            @if (CanFinalizeSelectedBudget)
+                            @if (SelectedSalary is { IsFinalized: false })
                             {
-                                <MudButton Variant="Variant.Outlined"
-                                           Color="Color.Primary"
-                                           Size="Size.Small"
-                                           OnClick="OpenFinalizeBudgetDialog">
-                                    Finalize budget
-                                </MudButton>
+                                <MudStack Spacing="1">
+                                    @if (CanFinalizeSelectedBudget)
+                                    {
+                                        <MudButton Variant="Variant.Outlined"
+                                                   Color="Color.Primary"
+                                                   Size="Size.Small"
+                                                   OnClick="OpenFinalizeBudgetDialog">
+                                            Finalize budget
+                                        </MudButton>
+                                    }
+                                    <MudButton Variant="Variant.Outlined"
+                                               Color="Color.Error"
+                                               Size="Size.Small"
+                                               StartIcon="@Icons.Material.Rounded.DeleteOutline"
+                                               OnClick="OpenDeleteBudgetPeriodDialog">
+                                        Delete budget
+                                    </MudButton>
+                                </MudStack>
                             }
                         </div>
                     }
@@ -1408,6 +1420,49 @@
     </div>
 }
 
+@if (budgetPeriodToDelete is { } periodToDelete)
+{
+    <div class="savings-modal-backdrop" role="presentation">
+        <MudPaper Class="savings-target-modal compact-budget-dialog" Elevation="0" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <div>
+                    <span>Budget</span>
+                    <h3>Delete budget</h3>
+                </div>
+                <button type="button" disabled="@isDeletingBudgetPeriod" @onclick="CloseDeleteBudgetPeriodDialog" aria-label="Close delete budget dialog">
+                    <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                </button>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                    @actionErrorMessage
+                </MudAlert>
+            }
+
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                Delete the @FormatDeleteBudgetPeriod(periodToDelete) budget and all its items? This can’t be undone.
+                Your imported transactions aren’t deleted.
+            </MudAlert>
+
+            <div class="modal-actions">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="@isDeletingBudgetPeriod" OnClick="CloseDeleteBudgetPeriodDialog">
+                    Cancel
+                </MudButton>
+                <BusyButton Variant="Variant.Filled"
+                            Color="Color.Error"
+                            Disabled="@isDeletingBudgetPeriod"
+                            IsBusy="@isDeletingBudgetPeriod"
+                            BusyText="Deleting..."
+                            OnClick="ConfirmDeleteBudgetPeriod">
+                    Delete budget
+                </BusyButton>
+            </div>
+        </MudPaper>
+    </div>
+}
+
 @if (isDeleteBudgetDialogOpen && SelectedBudget != null)
 {
     <div class="savings-modal-backdrop" role="presentation">
@@ -1552,7 +1607,7 @@
             }
 
             <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                Once saved, this budget period is committed and cannot be changed. ZakaInsights will create its unallocated transactions item when the period starts.
+                Once saved, the budget amount and dates can’t be edited after its items are created. You can still delete the budget before finalization.
             </MudAlert>
 
             <div class="budget-current-salary">

@@ -253,6 +253,25 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             }
         }
 
+        /// <summary>Deletes an unfinalized budget period and its budget items.</summary>
+        /// <param name="id">The budget period identifier.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>A success response when the owned budget is deleted or does not exist.</returns>
+        [HttpDelete("{id:int}")]
+        [Authorize(Policy = AuthorizationPolicies.BudgetWrite)]
+        public async Task<IActionResult> DeleteBudget(int id, CancellationToken ct)
+        {
+            try
+            {
+                await _budgetService.DeleteBudgetAsync(id, ct);
+                return Ok(ApiResponse<object>.SuccessResponse("Budget deleted successfully."));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
+            }
+        }
+
         /// <summary>
         /// Finalizes a closed budget period, makes its budget items read-only, and queues its documents and emails.
         /// </summary>

@@ -91,6 +91,10 @@ export class BudgetsApiClient implements IBudgetsApiClient {
     return this.requireData(await this.request<Budget[]>(`/api/budgets/${id}`, 'PUT', request, signal), 'The budget period could not be updated.');
   }
 
+  public async deleteBudget(id: number, signal: AbortSignal): Promise<void> {
+    await this.request<unknown>(`/api/budgets/${id}`, 'DELETE', undefined, signal);
+  }
+
   public async finalizeBudget(id: number, signal: AbortSignal): Promise<Budget> {
     return this.requireData(await this.request<Budget>(`/api/budgets/${id}/finalize`, 'POST', {}, signal), 'The budget could not be finalized.');
   }
