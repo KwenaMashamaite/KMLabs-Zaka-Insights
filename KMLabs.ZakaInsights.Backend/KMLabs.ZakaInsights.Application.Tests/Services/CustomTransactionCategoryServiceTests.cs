@@ -449,6 +449,39 @@ public sealed class CustomTransactionCategoryServiceTests
         Assert.That(_db.CustomTransactionCategories.Count(), Is.Zero);
     }
 
+    [Test]
+    public async Task SaveCategoryAsync_RoundTripsIconAndPreservesItDuringNameOnlyChanges()
+    {
+        var created = await _service.CreateCategoryAsync(new("Car care", "custom-car-wash"));
+        var updated = await _service.UpdateCategoryAsync(created.Id, new("Car care", "custom-car-insurance"));
+        var renamed = await _service.UpdateCategoryAsync(created.Id, new("Car expenses"));
+        _db.ChangeTracker.Clear();
+        var stored = await _service.GetCategoryAsync(created.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(created.Icon, Is.EqualTo("custom-car-wash"));
+            Assert.That(updated.Name, Is.EqualTo("Car care"));
+            Assert.That(updated.Icon, Is.EqualTo("custom-car-insurance"));
+            Assert.That(renamed.Icon, Is.EqualTo("custom-car-insurance"));
+            Assert.That(stored.Name, Is.EqualTo("Car expenses"));
+            Assert.That(stored.Icon, Is.EqualTo("custom-car-insurance"));
+        });
+    }
+
+    [TestCase("")]
+    [TestCase("Custom-Car")]
+    [TestCase("../custom-car")]
+    [TestCase("custom--car")]
+    public void CreateCategoryAsync_RejectsInvalidIconWithoutPersisting(string icon)
+    {
+        var failure = Assert.ThrowsAsync<InvalidOperationException>(
+            async () => await _service.CreateCategoryAsync(new("Car care", icon)));
+
+        Assert.That(failure!.Message, Is.EqualTo("The category icon is invalid."));
+        Assert.That(_db.CustomTransactionCategories, Is.Empty);
+    }
+
     private static CustomCategoryEntity CreateCategory(
         int id,
         string userId,

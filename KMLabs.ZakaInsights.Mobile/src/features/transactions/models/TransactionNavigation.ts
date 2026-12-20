@@ -1,4 +1,6 @@
 import type { RecordReturnTab } from '../../../application/navigation/workspaceBack';
+import type { CustomTransactionCategory } from './CustomTransactionCategory';
+import type { TransactionCategoryMatch } from './TransactionCategoryMatch';
 import type { TransactionSplit } from './TransactionSplit';
 import type { PersonalTransferRule } from './PersonalTransferRule';
 import type { SystemTransferRule } from './SystemTransferRule';
@@ -17,11 +19,10 @@ export type TransactionStackParamList = {
   Split: { transaction: TransactionRecord; originRouteKey: string; split?: TransactionSplit };
   OverrideHistory: { transaction: TransactionRecord };
   DerivedCategories: { month?: string } | undefined;
-  CategoryBreakdown: { category: string; month: string };
+  CategoryBreakdown: { category: string; month: string; customCategory?: CustomTransactionCategory; matches?: TransactionCategoryMatch[] };
   TransferRuleForm: { rule?: PersonalTransferRule } | undefined;
   TransferRules: { deletedRuleId?: number; deletedRuleName?: string; savedRule?: boolean } | undefined;
   TransferRuleDetail: { kind: 'system'; rule: SystemTransferRule } | { kind: 'personal'; rule: PersonalTransferRule };
-  TransactionLabels: undefined;
   TransactionCategories: { month?: string } | undefined;
   GroupingCategory: { categoryId: number; month: string };
   FutureOverrides: { month?: string; cancelledRule?: Pick<TransactionOverrideRule, 'provider' | 'id'> } | undefined;

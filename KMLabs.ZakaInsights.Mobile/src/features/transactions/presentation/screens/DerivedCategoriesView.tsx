@@ -1,24 +1,29 @@
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { IconButton, UnderlineTabs } from 'kmlabs.components.reactnative';
+import { useWorkspacePosition } from '../../../../application/navigation/useWorkspacePosition';
+import { ActionButton } from '../../../../shared/components/ActionButton';
 import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { PanelTabs } from '../../../../shared/components/PanelTabs';
-import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
+import { TextField } from '../../../../shared/components/TextField';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
+import { useSessionInteraction } from '../../../../shared/interaction/SessionActivity';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
+import { allCategoryPeriod, formatCategoryPeriod } from '../../viewmodels/derivedCategoryData';
 import { useDerivedCategoriesViewModel } from '../../viewmodels/useDerivedCategoriesViewModel';
-import { formatMonth, formatMoney } from '../../viewmodels/transactionFormatting';
-import { GroupingCategoryRow } from '../components/GroupingCategoryRow';
-
 import { categoryWorkspaceTabs, categorySubpanels } from '../components/TransactionTabs';
+import { GroupingChoiceRow } from '../components/GroupingCategoryFields';
+import { CustomCategoryEditor } from '../components/CustomCategoryEditor';
+import { TransactionCategoryListCard } from '../components/TransactionCategoryListCard';
 
 interface DerivedCategoriesViewProps {
   client: ITransactionsApiClient;
@@ -26,78 +31,101 @@ interface DerivedCategoriesViewProps {
   initialMonth?: string;
 }
 
+const sources = [{ value: 'bank', label: 'Bank categories' }, { value: 'custom', label: 'Custom categories' }] as const;
 
 export function DerivedCategoriesView({ client, navigation, initialMonth }: DerivedCategoriesViewProps) {
   const { colors } = useAppTheme();
+  const recordInteraction = useSessionInteraction();
   const viewModel = useDerivedCategoriesViewModel(client, initialMonth);
+  const [source, setSource] = useWorkspacePosition<'bank' | 'custom'>('transactionCategorySource', 'bank');
+  const [bankSearchVisible, setBankSearchVisible] = useWorkspacePosition('bankCategorySearchVisible', false);
+  const [bankSearch, setBankSearch] = useWorkspacePosition('bankCategorySearch', '');
+  const [customSearch, setCustomSearch] = useWorkspacePosition('customCategorySearch', '');
   const [periodOpen, setPeriodOpen] = useState(false);
   const [pendingMonth, setPendingMonth] = useState<string>();
+  const [adding, setAdding] = useState(false);
   const { state, month, months, items } = viewModel;
+  const search = source === 'custom' ? customSearch : bankSearch;
+  const setSearch = source === 'custom' ? setCustomSearch : setBankSearch;
+  const shown = items[source].filter((item) => item.name.toLowerCase().includes(search.trim().toLowerCase()));
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
   const closePeriod = () => { setPeriodOpen(false); setPendingMonth(undefined); };
 
   return (
     <Screen backdrop="home" edges={['top', 'left', 'right']} refreshControl={refreshControl}
-      header={<ScreenHeader title="Categories" description="Organise transactions and budgets with categories." />}
-    >
+      header={<ScreenHeader title="Categories" description="Organise transactions and budgets with categories." />}>
       <View style={styles.stack}>
         <PanelTabs label="Transaction views" options={categoryWorkspaceTabs} value="categories" onChange={(value) => {
-          if (value === 'ledger') {
-            navigation.replace('Ledger');
-          }
+          if (value === 'ledger') navigation.replace('Ledger');
         }} />
         <PanelTabs level="nested" label="Category views" options={categorySubpanels} value="derived" onChange={(value) => {
-          if (value === 'managed') {
-            navigation.replace('TransactionCategories', { month });
-          } else if (value === 'importRules') {
-            navigation.replace('FutureOverrides', { month });
-          }
+          if (value === 'managed') navigation.replace('TransactionCategories', { month: month === allCategoryPeriod ? undefined : month });
+          if (value === 'importRules') navigation.replace('FutureOverrides', { month });
         }} />
+        <View accessibilityLabel="Transaction category source"><UnderlineTabs appearance="unfilled" options={[...sources]} value={source} onChange={setSource} /></View>
         <View style={styles.hint}>
           <ControlIcon name="info" color={colors.informationText} size={18} />
-          <Text style={[typography.body, styles.copy, { color: colors.muted }]}>Categories come from your providers’ statements. Changes you make to transaction categories are reflected here.</Text>
+          <Text style={[typography.body, styles.copy, { color: colors.informationText }]}>{source === 'custom'
+            ? 'Create a category once and use it across all your banks. For example, assign Car Wash to payments from both Capitec and Discovery.'
+            : 'Your bank assigns these categories on import. You can change a transaction’s category, but you can’t rename a bank category.'}</Text>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={month && months.length ? 'Statement month, ' + formatMonth(month) : 'Statement month'}
-          accessibilityState={{ disabled: !months.length, expanded: periodOpen }} disabled={!months.length}
-          onPress={() => { setPendingMonth(month); setPeriodOpen(true); }}
-          style={({ pressed }) => (pressed || !months.length) && styles.pressed}>
-          <Panel style={styles.selector}>
-            <ControlIcon name="calendar" color={colors.muted} size={28} />
-            <Text style={[typography.body, styles.copy, { color: colors.text }]}>{month && months.length ? formatMonth(month) : 'Statement month'}</Text>
-            <ControlIcon name="chevron-down" color={colors.muted} size={18} />
-          </Panel>
-        </Pressable>
-        <LoadBoundary state={state} loadingLabel="Loading derived categories" failureTitle="Couldn’t load categories"
-          empty={items.length === 0} emptyTitle="No categories in this period"
-          emptyMessage="Categories appear after transactions are imported for this period."
+        <View style={styles.row}>
+          <Pressable accessibilityRole="button" accessibilityLabel={'Choose a period, ' + (month ? formatCategoryPeriod(month) : 'Choose period')}
+            accessibilityState={{ disabled: !state.data, expanded: periodOpen }} disabled={!state.data}
+            onPress={() => { recordInteraction(); setPendingMonth(month); setPeriodOpen(true); }}
+            style={({ pressed }) => [styles.copy, pressed && styles.pressed]}>
+            <Panel style={styles.selector}>
+              <ControlIcon name="calendar" color={colors.muted} size={26} />
+              <Text style={[typography.body, styles.copy, { color: colors.text }]}>{month ? formatCategoryPeriod(month) : 'Choose period'}</Text>
+              <ControlIcon name="chevron-down" color={colors.muted} size={18} />
+            </Panel>
+          </Pressable>
+          {source === 'custom' ? <ActionButton label="Add" icon="plus" disabled={!state.data} onPress={() => setAdding(true)} />
+            : <IconButton accessibilityLabel={bankSearchVisible ? 'Hide category search' : 'Search bank categories'} appearance="compact"
+              renderIcon={(color, size) => <ControlIcon name="search" color={color} size={size} />} active={bankSearchVisible}
+              onPress={() => { recordInteraction(); setBankSearchVisible(!bankSearchVisible); if (bankSearchVisible) setBankSearch(''); }} />}
+        </View>
+        {source === 'custom' || bankSearchVisible ? <TextField leadingIcon="search" accessibilityLabel={source === 'custom' ? 'Search custom categories' : 'Search bank categories'}
+          placeholder={source === 'custom' ? 'Search custom categories' : 'Search bank categories'} autoCapitalize="none" autoCorrect={false}
+          value={search} onChangeText={setSearch} trailing={search ? <IconButton accessibilityLabel="Clear category search" appearance="compact"
+            icon="close" onPress={() => { recordInteraction(); setSearch(''); }} /> : undefined} /> : null}
+        <LoadBoundary state={state} loadingLabel="Loading transaction categories" failureTitle="Couldn’t load categories"
+          empty={shown.length === 0} emptyTitle={search.trim() ? 'No matching categories' : source === 'custom' ? 'No custom categories in this period' : 'No bank categories in this period'}
+          emptyMessage={search.trim() ? 'Try another category name.' : source === 'custom'
+            ? month === allCategoryPeriod ? 'Add your own category to use across banks.' : 'Choose All time to see categories you haven’t used this month.'
+            : 'Categories appear after transactions are imported.'}
           onRetry={refresh}>
           <View style={styles.rows}>
-            {items.map((item) => (
-              <GroupingCategoryRow key={item.name} label={item.name} amount={formatMoney(item.amount)}
-                description={item.transactionCount + (item.transactionCount === 1 ? ' transaction' : ' transactions')}
-                onPress={() => { if (month) navigation.navigate('CategoryBreakdown', { category: item.name, month }); }} />
-            ))}
+            {shown.map((item) => <TransactionCategoryListCard key={item.custom ? 'custom-' + item.custom.id : item.name.toLowerCase()} item={item}
+              onPress={() => { if (month) navigation.navigate('CategoryBreakdown', {
+                category: item.name, month, customCategory: item.custom, matches: item.custom ? undefined : item.matches,
+              }); }} />)}
           </View>
         </LoadBoundary>
       </View>
-      {periodOpen ? (
-        <ConfirmationSheet visible title="Choose a period" subtitle="Select an imported statement month."
-          confirmLabel="Use period" confirmDisabled={!pendingMonth || !months.includes(pendingMonth)}
-          onCancel={closePeriod} onConfirm={() => {
-            if (pendingMonth && months.includes(pendingMonth)) {
-              if (pendingMonth !== month) {
-                viewModel.selectMonth(pendingMonth);
-              }
-              closePeriod();
-            }
-          }}
-        >
-          {months.map((option) => (
-            <SelectablePanel key={option} label={formatMonth(option)} selected={pendingMonth === option} onPress={() => setPendingMonth(option)} />
-          ))}
-        </ConfirmationSheet>
-      ) : null}
+      {periodOpen ? <ConfirmationSheet visible title="Choose a period" confirmLabel="Apply"
+        confirmDisabled={!pendingMonth} onCancel={closePeriod} onConfirm={() => {
+          if (pendingMonth && (pendingMonth === allCategoryPeriod || months.includes(pendingMonth))) {
+            if (pendingMonth !== month) viewModel.selectMonth(pendingMonth);
+            closePeriod();
+          }
+        }}>
+        <View style={styles.stack}>
+          <GroupingChoiceRow option={{ value: allCategoryPeriod, label: 'All time', hint: 'See every category, including those you haven’t used.', controlIcon: 'calendar' }}
+            selected={pendingMonth === allCategoryPeriod} onPress={() => setPendingMonth(allCategoryPeriod)} />
+          {months.length > 0 ? <Text accessibilityRole="header" style={[typography.caption, { color: colors.muted, fontWeight: '700' }]}>By month</Text> : null}
+          {months.map((option) => <GroupingChoiceRow key={option} option={{ value: option, label: formatCategoryPeriod(option), controlIcon: 'calendar' }}
+            selected={pendingMonth === option} onPress={() => setPendingMonth(option)} />)}
+        </View>
+      </ConfirmationSheet> : null}
+      {adding && state.data ? <CustomCategoryEditor client={client} catalog={state.data}
+        onClose={() => setAdding(false)} onSaved={() => {
+          setAdding(false);
+          setCustomSearch('');
+          if (month !== allCategoryPeriod) viewModel.selectMonth(allCategoryPeriod);
+          else refresh();
+        }} /> : null}
     </Screen>
   );
 }
@@ -105,6 +133,7 @@ export function DerivedCategoriesView({ client, navigation, initialMonth }: Deri
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
   rows: { gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   selector: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   hint: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
   copy: { flex: 1, minWidth: 0 },

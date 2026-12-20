@@ -407,6 +407,10 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             ArgumentNullException.ThrowIfNull(request);
             var existingCategory = await _customTransactionCategoryService.GetCategoryAsync(categoryId, ct);
+            if (request.Icon != null && string.Equals(existingCategory.Name, request.Name?.Trim(), StringComparison.Ordinal))
+            {
+                return await _customTransactionCategoryService.UpdateCategoryAsync(categoryId, request, ct);
+            }
 
             using var scope = new TransactionScope(
                 TransactionScopeOption.Required,

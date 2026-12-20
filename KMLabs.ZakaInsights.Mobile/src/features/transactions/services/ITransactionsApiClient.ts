@@ -57,7 +57,7 @@ export interface ITransactionsApiClient {
   getCategoryOptions(signal: AbortSignal, provider?: string): Promise<TransactionCategoryRuleOptions[]>;
   getCategoryRuleOptions(signal: AbortSignal): Promise<TransactionCategoryRuleOptions[]>;
   getCustomCategories(signal: AbortSignal): Promise<CustomTransactionCategory[]>;
-  createCustomCategory(name: string, signal: AbortSignal): Promise<CustomTransactionCategory>;
-  renameCustomCategory(id: number, name: string, signal: AbortSignal): Promise<CustomTransactionCategory>;
+  createCustomCategory(name: string, signal: AbortSignal, icon?: string): Promise<CustomTransactionCategory>;
+  renameCustomCategory(id: number, name: string, signal: AbortSignal, icon?: string): Promise<CustomTransactionCategory>;
   deleteCustomCategory(id: number, signal: AbortSignal): Promise<void>;
 }

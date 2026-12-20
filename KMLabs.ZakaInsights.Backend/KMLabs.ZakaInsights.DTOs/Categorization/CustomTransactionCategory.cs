@@ -7,9 +7,11 @@ namespace KMLabs.ZakaInsights.DTOs.Categorization
     /// <param name="Name">The category name.</param>
     /// <param name="CreatedAtUtc">When the category was created.</param>
     /// <param name="UpdatedAtUtc">When the category was last modified.</param>
+    /// <param name="Icon">The optional artwork identifier.</param>
     public sealed record CustomTransactionCategory(
         int Id,
         string Name,
         DateTime CreatedAtUtc,
-        DateTime UpdatedAtUtc);
+        DateTime UpdatedAtUtc,
+        string? Icon = null);
 }

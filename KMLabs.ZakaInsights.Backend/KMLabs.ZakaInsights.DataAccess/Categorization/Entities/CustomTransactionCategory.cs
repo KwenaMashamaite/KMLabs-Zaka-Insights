@@ -14,6 +14,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Entities
         /// <summary>Gets or sets the category name.</summary>
         public string Name { get; set; } = string.Empty;
 
+        /// <summary>Gets or sets the optional artwork identifier.</summary>
+        public string? Icon { get; set; }
+
         /// <summary>Gets or sets when the category was created.</summary>
         public DateTime CreatedAtUtc { get; set; }
 

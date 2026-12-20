@@ -13,5 +13,5 @@ test('custom label names are trimmed and unique while renaming can retain the cu
   assert.ok(validateTransactionLabel(' local ', custom, []));
   assert.ok(validateTransactionLabel('fuel', custom, ['Fuel']));
   assert.equal(validateTransactionLabel('Local', custom, [], 1), undefined);
-  assert.equal(transactionLabelFailure(new Error('This category is in use.'), 'delete'), 'This label is in use and can’t be deleted.');
+  assert.equal(transactionLabelFailure(new Error('This category is in use.'), 'delete'), 'This category is in use and can’t be deleted.');
 });

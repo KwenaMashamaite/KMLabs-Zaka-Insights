@@ -8,7 +8,7 @@ const source = await readFile(new URL('../src/features/transactions/viewmodels/d
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext },
 }).outputText.replace("'./transactionFormatting'", JSON.stringify(new URL('../src/features/transactions/viewmodels/transactionFormatting.ts', import.meta.url).href));
-const { categoryStatementMonths, loadCategoryBreakdown, loadDerivedCategoryPeriod, summarizeCategoryBreakdown, summarizeDerivedCategories } =
+const { categoryStatementMonths, loadCategoryBreakdown, loadDerivedCategoryPeriod, loadTransactionCategoryPeriod, transactionCategoryLists, summarizeCategoryBreakdown, summarizeDerivedCategories } =
   await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
 
 const bankA = { provider: 'Bank A', accountNumber: '0001', statementMonths: ['2026-12-01', '2026-11', '2026-13'] };
@@ -105,4 +105,45 @@ test('malformed responses are not presented as empty categories', async () => {
   const signal = new AbortController().signal;
   await assert.rejects(loadDerivedCategoryPeriod(client, '2026-11', undefined, signal), /incomplete/);
   await assert.rejects(loadCategoryBreakdown(client, 'Groceries', '2026-11', signal), /incomplete/);
+});
+
+test('all-time includes unused bank and custom definitions, while months show only actual effective categories', async () => {
+  const own = [{ id: 1, name: 'Groceries', icon: 'custom-tea' }, { id: 2, name: 'Unused', icon: 'custom-car-insurance' }];
+  const options = [{ provider: 'Bank A', transactionTypes: ['Other', 'Groceries', 'Fees', 'Unused'] },
+    { provider: 'Bank B', transactionTypes: ['fees', 'Groceries', 'Travel'] }];
+  const scopedRows = [...rows, { ...rows[3], provider: 'Bank A', category: 'fees' }];
+  const calls = [];
+  const client = {
+    getAccounts: async () => [bankA, bankB], getCustomCategories: async () => own,
+    getCategoryOptions: async () => options,
+    queryTransactions: async (queries) => { calls.push(queries); return { transactions: scopedRows }; },
+  };
+  const load = await loadTransactionCategoryPeriod(client, 'all', undefined, new AbortController().signal);
+  assert.equal(load.month, 'all');
+  assert.ok(calls[0].every(({ filter }) => filter.fromDate === null && filter.toDate === null));
+  const all = transactionCategoryLists(load.transactions, load.custom, load.options, load.month);
+  assert.deepEqual(all.custom.map(({ name, transactionCount, amount }) => [name, transactionCount, amount]), [
+    ['Groceries', 3, 95], ['Unused', 0, 0],
+  ]);
+  assert.deepEqual(all.custom[0].providers, ['Bank A', 'Bank B']);
+  assert.deepEqual(all.bank.map(({ name, transactionCount }) => [name, transactionCount]), [
+    ['Fees', 2], ['Other', 0], ['Travel', 0],
+  ]);
+  assert.equal(all.bank.some(({ name }) => name === 'Groceries'), false);
+  const monthly = transactionCategoryLists(scopedRows, own, options, '2026-12');
+  assert.deepEqual(monthly.custom.map(({ name }) => name), ['Groceries']);
+  assert.equal(monthly.bank.length, 1);
+  assert.deepEqual(monthly.bank[0].matches, [{ provider: 'Bank B', category: 'Fees' }, { provider: 'Bank A', category: 'fees' }]);
+});
+
+test('bank category details use exact spelling per provider rather than losing matches', async () => {
+  const calls = [];
+  const client = { getAccounts: async () => [bankA, bankB], queryTransactions: async (queries) => {
+    calls.push(queries); return { transactions: [] };
+  } };
+  await loadCategoryBreakdown(client, 'Fees', 'all', new AbortController().signal, [
+    { provider: 'Bank A', category: 'Fees' }, { provider: 'Bank B', category: 'fees' },
+  ]);
+  assert.deepEqual(calls[0].map(({ provider, filter }) => [provider, filter.category, filter.fromDate]),
+    [['Bank A', 'Fees', null], ['Bank B', 'fees', null]]);
 });

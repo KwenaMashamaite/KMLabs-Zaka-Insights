@@ -152,7 +152,7 @@ export function GroupingCategoryEditor({ client, categories, category, parentId,
 
   const categoryTypes = options.data?.find((item) => item.provider.trim().toLowerCase() === rule?.value.provider.trim().toLowerCase())?.transactionTypes ?? [];
   const providers = [...new Set([...(options.data ?? []).map((item) => item.provider), rule?.value.provider || ''].filter(Boolean))];
-  const formTitle = category ? 'Edit category' : 'New category';
+  const formTitle = category ? 'Edit category group' : 'New category group';
   const confirm = choice ? () => { choice.confirm(choice.selected); close(); } : rule ? applyRule : () => void save();
   const categoryError = groupingRequest(draft, categories, category?.id);
   const confirmDisabled = choice ? !choice.multiple && !choice.selected.length
@@ -216,7 +216,7 @@ export function GroupingCategoryEditor({ client, categories, category, parentId,
       visible dismissible={!busy} title={title}
       subtitle={choice?.subtitle ?? (!choice && rule ? (draft.name.trim()
         ? 'Choose which transactions to add to “' + draft.name.trim() + '”.' : 'Choose which transactions to add to this category.') : undefined)}
-      onClose={close} footer={<SheetConfirmationAction busy={busy} confirmLabel={choice ? 'Apply' : rule ? 'Use rule' : 'Save category'}
+      onClose={close} footer={<SheetConfirmationAction busy={busy} confirmLabel={choice ? 'Apply' : rule ? 'Use rule' : 'Save group'}
         confirmDisabled={confirmDisabled} onConfirm={confirm} />}>
       <View style={styles.stack}>
         {choice ? renderChoice() : rule ? (
@@ -261,7 +261,7 @@ export function GroupingCategoryEditor({ client, categories, category, parentId,
           </>
         ) : (
           <>
-            <TextField label="Category name" placeholder="Enter a name" maxLength={120} value={draft.name} disabled={busy}
+            <TextField label="Group name" placeholder="Enter a name" maxLength={120} value={draft.name} disabled={busy}
               onChangeText={(name) => { setError(undefined); setDraft((current) => ({ ...current, name })); }} />
             <GroupingPickerField label="Icon" value={selectedIcon?.label ?? draft.icon} icon={draft.icon}
               disabled={busy} onPress={() => choose({

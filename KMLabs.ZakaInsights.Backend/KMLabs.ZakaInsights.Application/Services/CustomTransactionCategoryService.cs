@@ -92,6 +92,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             ArgumentNullException.ThrowIfNull(request);
             var cleanName = Clean(request.Name)
                 ?? throw new InvalidOperationException("Category name is required.");
+            var icon = ValidateIcon(request.Icon);
             await EnsureUniqueNameAsync(cleanName, null, ct);
 
             var now = DateTime.UtcNow;
@@ -99,6 +100,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 UserId = _currentUser.UserId,
                 Name = cleanName,
+                Icon = icon,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
             };
@@ -117,10 +119,13 @@ namespace KMLabs.ZakaInsights.Application.Services
             ArgumentNullException.ThrowIfNull(request);
             var cleanName = Clean(request.Name)
                 ?? throw new InvalidOperationException("Category name is required.");
+            var icon = ValidateIcon(request.Icon);
             var category = await GetOwnedCategoryAsync(id, tracking: true, ct);
             await EnsureUniqueNameAsync(cleanName, id, ct);
 
-            if (!string.Equals(category.Name, cleanName, StringComparison.Ordinal))
+            var nameChanged = !string.Equals(category.Name, cleanName, StringComparison.Ordinal);
+            var iconChanged = icon != null && !string.Equals(category.Icon, icon, StringComparison.Ordinal);
+            if (nameChanged)
             {
                 var rules = await _db.TransactionCategoryRules
                     .Where(rule =>
@@ -133,6 +138,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                 }
 
                 category.Name = cleanName;
+            }
+
+            if (nameChanged || iconChanged)
+            {
+                if (iconChanged) category.Icon = icon;
                 category.UpdatedAtUtc = DateTime.UtcNow;
                 await _db.SaveChangesAsync(ct);
             }
@@ -187,6 +197,25 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 throw new InvalidOperationException("A transaction category with this name already exists.");
             }
+        }
+
+        private static string? ValidateIcon(string? icon)
+        {
+            if (icon == null)
+            {
+                return null;
+            }
+
+            if (icon.Length is < 1 or > 64 ||
+                !char.IsAsciiLetterLower(icon[0]) ||
+                icon[^1] == '-' ||
+                icon.Contains("--", StringComparison.Ordinal) ||
+                icon.Any(character => !char.IsAsciiLetterLower(character) && !char.IsAsciiDigit(character) && character != '-'))
+            {
+                throw new InvalidOperationException("The category icon is invalid.");
+            }
+
+            return icon;
         }
 
         private static string? Clean(string? value)

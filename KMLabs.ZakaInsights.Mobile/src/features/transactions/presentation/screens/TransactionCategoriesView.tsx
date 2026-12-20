@@ -49,17 +49,17 @@ export function TransactionCategoriesView({ client, navigation, initialMonth }: 
         }} />
         <View style={styles.hint}>
           <ControlIcon name="info" color={colors.informationText} size={18} />
-          <Text style={[typography.body, styles.copy, { color: colors.muted }]}>You create these categories and set their rules.</Text>
+          <Text style={[typography.body, styles.copy, { color: colors.muted }]}>Create category groups with rules to organise related transactions and track their combined spending.</Text>
         </View>
         <View style={styles.controls}>
-          <View style={styles.copy}><SearchField placeholder="Search categories" value={vm.search} onChangeText={vm.setSearch} /></View>
+          <View style={styles.copy}><SearchField placeholder="Search category groups" value={vm.search} onChangeText={vm.setSearch} /></View>
           <ActionButton label="Add" icon="plus" disabled={!snapshot} onPress={() => setAdding(true)} />
         </View>
-        <LoadBoundary state={vm.state} empty={false} loadingLabel="Loading managed categories" failureTitle="Couldn’t load categories"
-          emptyTitle="No grouping categories" emptyMessage="" onRetry={refresh}>
+        <LoadBoundary state={vm.state} empty={false} loadingLabel="Loading category groups" failureTitle="Couldn’t load categories"
+          emptyTitle="No category groups" emptyMessage="" onRetry={refresh}>
           {vm.items.length === 0 ? (
             <Panel><Text style={[typography.body, { color: colors.muted }]}>{vm.search.trim()
-              ? 'No grouping categories match your search.' : 'Add a grouping category to organise matching transactions.'}</Text></Panel>
+              ? 'No category groups match your search.' : 'Add a category group to organise matching transactions.'}</Text></Panel>
           ) : vm.items.map((category) => {
             const rules = category.rules?.length ?? 0;
             const children = category.subcategories?.length ?? 0;
@@ -69,8 +69,6 @@ export function TransactionCategoriesView({ client, navigation, initialMonth }: 
             return <GroupingCategoryRow key={category.id} label={category.name} icon={category.icon} description={description}
               onPress={() => { if (month) navigation.navigate('GroupingCategory', { categoryId: category.id, month }); }} />;
           })}
-          <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Transaction labels</Text>
-          <GroupingCategoryRow label="Bank and custom labels" description="Browse supplied labels and manage your own labels for individual transactions." onPress={() => navigation.navigate('TransactionLabels')} />
         </LoadBoundary>
       </View>
       {adding && snapshot ? <GroupingCategoryEditor client={client} categories={snapshot.categories}
