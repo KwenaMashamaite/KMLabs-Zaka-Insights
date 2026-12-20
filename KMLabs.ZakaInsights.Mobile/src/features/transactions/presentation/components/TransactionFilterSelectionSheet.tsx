@@ -1,17 +1,22 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
+import { BankProviderIcon } from '../../../../shared/components/BankProviderIcon';
+import { bankProviderPresentation } from '../../../../shared/components/bankProviderPresentation';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { SearchField } from '../../../../shared/components/SearchField';
-import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
+import { SheetActionFooter } from '../../../../shared/components/SheetActionFooter';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
 import { toggleMultipleSelection } from '../../viewmodels/transactionFilterDraft';
+import { FilterChoiceRow } from './FilterChoiceRow';
 
 export interface TransactionFilterOption {
   value: string;
   label: string;
   description?: string;
+  provider?: string;
+  group?: string;
 }
 
 interface TransactionFilterSelectionSheetProps {
@@ -28,36 +33,36 @@ interface TransactionFilterSelectionSheetProps {
 export function TransactionFilterSelectionSheet({
   title, subtitle, options, selected, allLabel, searchable = false, onClose, onConfirm,
 }: TransactionFilterSelectionSheetProps) {
+  const { colors } = useAppTheme();
   const [pending, setPending] = useState(() => [...selected]);
   const [search, setSearch] = useState('');
   const query = search.trim().toLowerCase();
-  const visible = options.filter((option) => (option.label + ' ' + (option.description ?? '')).toLowerCase().includes(query));
+  const visible = options.filter((option) => [option.label, option.description, option.group,
+    option.group && bankProviderPresentation(option.group).label].filter(Boolean).join(' ').toLowerCase().includes(query));
+  const groups = Array.from(new Set(visible.map((option) => option.group)));
+  const row = (option: TransactionFilterOption) => <FilterChoiceRow key={option.value} label={option.label}
+    description={option.description} leading={option.provider ? <BankProviderIcon provider={option.provider} size={30} /> : undefined}
+    multiple selected={pending.includes(option.value)} onPress={() => setPending((values) => toggleMultipleSelection(values, option.value))} />;
 
   return (
     <BottomSheet visible title={title} subtitle={subtitle} onClose={onClose}
-      footer={
-        <View style={styles.actions}>
-          <ActionButton label="Done" onPress={() => onConfirm(pending)} style={styles.primary} />
-        </View>
-      }>
+      footer={<SheetActionFooter><ActionButton label="Apply" onPress={() => onConfirm(pending)} /></SheetActionFooter>}>
       {searchable ? <SearchField accessibilityLabel="Search accounts" placeholder="Search accounts" value={search} onChangeText={setSearch} /> : null}
-      {!query ? <SelectablePanel label={allLabel} multiple selected={pending.length === 0} onPress={() => setPending([])} /> : null}
-      {visible.map((option) => (
-        <SelectablePanel key={option.value} label={option.label} description={option.description}
-          multiple selected={pending.includes(option.value)}
-          onPress={() => setPending((values) => toggleMultipleSelection(values, option.value))} />
-      ))}
-      {visible.length === 0 && query ? <EmptyOptions /> : null}
+      {!query ? <FilterChoiceRow label={allLabel} multiple selected={pending.length === 0} onPress={() => setPending([])} /> : null}
+      {groups.map((group) => <View key={group ?? 'options'} style={styles.group}>
+        {group ? <View style={styles.heading}>
+          <BankProviderIcon provider={group} size={24} />
+          <Text accessibilityRole="header" style={[typography.caption, { color: colors.muted, flex: 1 }]}>{bankProviderPresentation(group).label}</Text>
+        </View> : null}
+        {visible.filter((option) => option.group === group).map(row)}
+      </View>)}
+      {visible.length === 0 && query ? <Text style={[typography.caption, { color: colors.muted, paddingVertical: spacing.md }]}>No matching accounts</Text> : null}
+      {options.length === 0 && !query ? <Text style={[typography.caption, { color: colors.muted }]}>No available choices</Text> : null}
     </BottomSheet>
   );
 }
 
-function EmptyOptions() {
-  const { colors } = useAppTheme();
-  return <Text style={[styles.empty, { color: colors.muted }]}>No matching accounts</Text>;
-}
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', gap: spacing.sm, paddingBottom: spacing.sm },
-  primary: { flex: 2 },
-  empty: { ...typography.caption, paddingVertical: spacing.md },
+  group: { gap: spacing.sm },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 });

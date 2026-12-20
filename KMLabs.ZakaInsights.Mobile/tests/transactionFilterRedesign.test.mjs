@@ -1,0 +1,243 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import ts from 'typescript';
+import { createTransactionFilter } from '../src/features/transactions/viewmodels/transactionFormatting.ts';
+import * as formatting from '../src/features/transactions/viewmodels/transactionFormatting.ts';
+import * as draft from '../src/features/transactions/viewmodels/transactionFilterDraft.ts';
+import * as period from '../src/features/transactions/viewmodels/transactionPeriodPicker.ts';
+import { partitionFilterCategories } from '../src/features/transactions/viewmodels/transactionFilterCategories.ts';
+
+const jsx = (type, props) => ({ type, props });
+function find(node, type) {
+  if (Array.isArray(node)) return node.flatMap((item) => find(item, type));
+  if (!node || typeof node !== 'object') return [];
+  return [...(node.type === type ? [node.props] : []), ...find(node.props?.children, type), ...find(node.props?.footer, type)];
+}
+function harness(file, component, initial, supplied = {}) {
+  const s = [], refs = [];
+  let hook = 0;
+  const react = {
+    useState: (value) => {
+      const i = hook++;
+      if (!(i in s)) s[i] = typeof value === 'function' ? value() : value;
+      return [s[i], (next) => { s[i] = typeof next === 'function' ? next(s[i]) : next; }];
+    },
+    useRef: (value) => { const i = hook++; if (!(i in refs)) refs[i] = { current: value }; return refs[i]; },
+    useEffect() {},
+  };
+  const modules = {
+    react, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' },
+    'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', StyleSheet: { create: (v) => v, hairlineWidth: 1 },
+      useWindowDimensions: () => ({ width: 390, fontScale: 1 }) },
+    'kmlabs.components.reactnative': { UnderlineTabs: 'UnderlineTabs' },
+    AppThemeProvider: { useAppTheme: () => ({ colors: {} }) },
+    layoutTokens: { radius: {}, spacing: {}, typography: {} },
+    SessionActivity: { useSessionInteraction: () => () => {} },
+    CategoryIconPreferences: { useCategoryIconPreferences: () => ({ iconFor: (name) => name === 'Food' ? 'groceries' : undefined }) },
+    transactionFilterDraft: draft, transactionFormatting: formatting, transactionPeriodPicker: period,
+    bankProviderPresentation: { bankProviderPresentation: (provider) => ({ label: provider }) },
+    useLoadRefreshControl: { useLoadRefreshControl: () => undefined },
+    TransactionCategoryBadge: { TransactionCategoryArtwork: 'TransactionCategoryArtwork' },
+    ...supplied,
+  };
+  const code = ts.transpileModule(readFileSync(new URL('../src/features/transactions/presentation/' + file, import.meta.url), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  const out = {};
+  new Function('require', 'exports', code)((name) => {
+    const key = name.split('/').at(-1);
+    return modules[name] ?? modules[key] ?? { [key]: key };
+  }, out);
+  return () => { hook = 0; return out[component](initial); };
+}
+const label = (tree, type, value) => find(tree, type).find((props) => props.label === value || props.accessibilityLabel === value);
+
+test('filters switch one sheet at a time, retain draft, use exact provider/account identity and only commit from root', () => {
+  const initial = createTransactionFilter('2026-12');
+  const accounts = [
+    { provider: 'Capitec', accountNumber: '12345678', name: 'Main', statementMonths: ['2026-12-01'] },
+    { provider: 'Discovery', accountNumber: '12345678', name: 'Credit', statementMonths: ['2026-11-01'] },
+  ];
+  let vm = { filter: initial, accounts, providers: ['Capitec', 'Discovery'], state: { data: accounts, activity: 'idle' }, errors: {},
+    categoryScopeReady: true, resultCount: 33, setFilter(next) { vm.filter = next; },
+    selectCategory(name) { vm.filter = { ...vm.filter, category: name }; },
+    clear() { vm.filter = initial; }, apply() { return vm.filter; } };
+  const events = [];
+  const render = harness('screens/TransactionFiltersView.tsx', 'TransactionScopeView',
+    { client: {}, filter: initial, presentation: 'sheet', onApply: (value) => events.push(value), onCancel: () => events.push('cancel') },
+    { useTransactionFiltersViewModel: { useTransactionFiltersViewModel: () => vm } });
+  let tree = render();
+  assert.equal(find(tree, 'Screen').length, 0);
+  assert.equal(find(tree, 'BottomSheet').length, 1);
+  assert.equal(label(tree, 'ActionButton', 'Apply filters').accessibilityLabel, 'Apply filters, 33 transactions');
+  label(tree, 'TransactionFilterGroupRow', 'Banks').onPress();
+  tree = render();
+  assert.equal(find(tree, 'BottomSheet').length, 0);
+  const [bankPicker] = find(tree, 'TransactionFilterSelectionSheet');
+  bankPicker.onConfirm(['Capitec']);
+  tree = render();
+  assert.deepEqual(vm.filter.providers, ['Capitec']);
+  label(tree, 'TransactionFilterGroupRow', 'Accounts').onPress();
+  const [accountPicker] = find(render(), 'TransactionFilterSelectionSheet');
+  assert.deepEqual(accountPicker.options.map((option) => option.group), ['Capitec']);
+  accountPicker.onConfirm([draft.accountKey(accounts[0])]);
+  tree = render();
+  assert.equal(label(tree, 'TransactionFilterGroupRow', 'Accounts').value, '•••• 5678');
+  label(tree, 'TransactionFilterGroupRow', 'Period').onPress();
+  const [periodPicker] = find(render(), 'TransactionPeriodSheet');
+  periodPicker.onConfirm({ ...vm.filter, fromDate: '2026-11-22', toDate: '2026-12-15' });
+  tree = render();
+  label(tree, 'TransactionFilterGroupRow', 'Category').onPress();
+  find(render(), 'TransactionFilterCategorySheet')[0].onSelect('Food');
+  tree = render();
+  assert.equal(events.length, 0);
+  assert.equal(initial.category, '');
+  label(tree, 'ActionButton', 'Apply filters').onPress();
+  assert.equal(events[0].category, 'Food');
+  assert.equal(events[0].fromDate, '2026-11-22');
+  assert.deepEqual(events[0].accountSelections, [{ provider: 'Capitec', accountNumber: '12345678' }]);
+  label(tree, 'ActionButton', 'Reset').onPress();
+  assert.equal(vm.filter, initial);
+});
+
+test('bank/account multi-selection commits only on Apply and searches provider group and suffix', () => {
+  const events = [];
+  const options = [{ value: 'a', label: 'Main · •••• 1234', group: 'Capitec' },
+    { value: 'b', label: 'Credit · •••• 5678', group: 'Discovery' }];
+  const render = harness('components/TransactionFilterSelectionSheet.tsx', 'TransactionFilterSelectionSheet',
+    { title: 'Select accounts', options, selected: [], allLabel: 'All accounts', searchable: true, onConfirm: (value) => events.push(value), onClose: () => events.push('cancel') });
+  label(render(), 'FilterChoiceRow', options[1].label).onPress();
+  let tree = render();
+  assert.equal(label(tree, 'FilterChoiceRow', 'All accounts').selected, false);
+  assert.equal(events.length, 0);
+  find(tree, 'SearchField')[0].onChangeText('5678');
+  tree = render();
+  assert.deepEqual(find(tree, 'FilterChoiceRow').map(({ label }) => label), [options[1].label]);
+  label(tree, 'ActionButton', 'Apply').onPress();
+  assert.deepEqual(events, [['b']]);
+});
+
+test('period year grid replaces the repeated month list and custom calendar uses exact inclusive dates', () => {
+  const filter = createTransactionFilter('2026-12');
+  const events = [];
+  const render = harness('components/TransactionPeriodSheet.tsx', 'TransactionPeriodSheet',
+    { filter, months: ['2025-08', '2026-12'], onConfirm: (value) => events.push(value), onClose() {} });
+  let tree = render();
+  label(tree, 'ActionButton', '2026').onPress();
+  tree = render();
+  assert.equal(label(tree, 'ActionButton', 'Apply period').disabled, true);
+  label(tree, 'Pressable', '2025').onPress();
+  tree = render();
+  assert.equal(label(tree, 'Pressable', 'January').disabled, true);
+  label(tree, 'Pressable', 'August').onPress();
+  tree = render();
+  label(tree, 'ActionButton', 'Apply period').onPress();
+  assert.equal(events[0].month, '2025-08');
+  find(tree, 'SegmentedTabs')[0].onChange('custom');
+  tree = render();
+  label(tree, 'Pressable', '05 Dec 2026').onPress();
+  tree = render();
+  label(tree, 'Pressable', '19 Dec 2026').onPress();
+  label(render(), 'ActionButton', 'Apply period').onPress();
+  assert.equal(events[1].fromDate, '2026-12-05');
+  assert.equal(events[1].toDate, '2026-12-19');
+  assert.equal(formatting.dateRangeFilter(events[1]).toDate, '2026-12-19T23:59:59.999Z');
+});
+
+test('period helpers handle leap years, Monday-first placement and reversed range', () => {
+  const days = period.calendarMonthDates('2024-02');
+  assert.equal(days.indexOf('2024-02-01'), 3);
+  assert.ok(days.includes('2024-02-29'));
+  assert.equal(period.shiftCalendarMonth('2026-01', -1), '2025-12');
+  const changed = period.chooseRangeDate({ field: 'start', fromDate: '2026-12-01', toDate: '2026-12-05' }, '2026-12-10');
+  assert.equal(changed.toDate, '');
+  assert.deepEqual(period.chooseRangeDate(changed, '2026-12-03'), { fromDate: '2026-12-03', toDate: '2026-12-10', field: 'start' });
+});
+
+test('bank and custom tabs only offer scoped choices, keep actual icon and commit selection on Apply', () => {
+  const data = partitionFilterCategories(['Food', 'Car Wash', 'Transport'], [{ name: 'car wash', icon: 'custom-car-wash' }, { name: 'Unused' }]);
+  assert.deepEqual(data.bank.map(({ name }) => name), ['Food', 'Transport']);
+  assert.deepEqual(data.custom, [{ name: 'Car Wash', icon: 'custom-car-wash' }]);
+  const events = [];
+  const render = harness('components/TransactionFilterCategorySheet.tsx', 'TransactionFilterCategorySheet',
+    { selected: '', state: { data, activity: 'idle' }, onSelect: (name) => events.push(name), onClose() {} },
+    { GroupingCategoryFields: { GroupingHint: 'GroupingHint' } });
+  let tree = render();
+  assert.equal(label(tree, 'FilterChoiceRow', 'Food').leading.props.icon, 'groceries');
+  find(tree, 'UnderlineTabs')[0].onChange('custom');
+  tree = render();
+  assert.equal(label(tree, 'FilterChoiceRow', 'Car Wash').leading.props.icon, 'custom-car-wash');
+  label(tree, 'FilterChoiceRow', 'Car Wash').onPress();
+  assert.equal(events.length, 0);
+  label(render(), 'ActionButton', 'Apply').onPress();
+  assert.deepEqual(events, ['Car Wash']);
+});
+
+test('preview is debounced, uses the ledger query and search, hides stale counts and loads category choices on demand', async () => {
+  const source = readFileSync(new URL('../src/features/transactions/viewmodels/useTransactionFiltersViewModel.ts', import.meta.url), 'utf8');
+  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  const slots = [], deps = [], effects = [], timers = new Map();
+  let cursor = 0, boundary = 0, sequence = 0, calls = [], previewData = undefined, choicesOpen = false;
+  const accounts = [
+    { provider: 'Capitec', accountNumber: '1111', statementMonths: ['2026-12'] },
+    { provider: 'Discovery', accountNumber: '1111', statementMonths: ['2026-12'] },
+  ];
+  const initial = draft.withAccountKeys({ ...createTransactionFilter('2026-12'), description: 'Shop', flow: 'MoneyOut',
+    minimumAmount: '12.5', maximumAmount: '100' }, accounts, [draft.accountKey(accounts[1])]);
+  const client = { getAccounts: async () => accounts, getCustomCategories: async () => [],
+    queryTransactions: async (queries) => {
+      calls.push(queries);
+      return { transactions: [{ description: 'Shop groceries' }, { description: 'Shop transport' }], summaries: [] };
+    } };
+  const hooks = {
+    useCallback: (fn) => fn, useMemo: (fn) => fn(),
+    useState: (value) => { const i = cursor++; if (!(i in slots)) slots[i] = typeof value === 'function' ? value() : value;
+      return [slots[i], (next) => { slots[i] = typeof next === 'function' ? next(slots[i]) : next; }]; },
+    useEffect: (fn, current) => { const i = cursor++; if (!deps[i] || current.some((v, j) => v !== deps[i][j])) {
+      deps[i] = current; effects.push(fn);
+    } },
+  };
+  const boundaries = [];
+  const modules = {
+    react: hooks,
+    useLoadBoundary: { useLoadBoundary: (key, load, enabled = true) => {
+      const index = boundary++;
+      boundaries[index] = { key, load, enabled };
+      return { data: index === 0 ? accounts : index === 2 ? previewData : undefined, activity: 'idle', failure: null, refresh() {} };
+    } },
+    transactionFormatting: formatting, transactionFilterDraft: draft, transactionFilterCategories: { partitionFilterCategories },
+    transactionLedgerPresentation: { searchLedger: (records, search) => records.filter(({ description }) => description.includes(search)) },
+  };
+  const out = {};
+  new Function('require', 'exports', 'setTimeout', 'clearTimeout', js)((name) => modules[name.split('/').at(-1)], out,
+    (fn) => { timers.set(++sequence, fn); return sequence; }, (id) => timers.delete(id));
+  const render = () => {
+    cursor = boundary = 0;
+    const vm = out.useTransactionFiltersViewModel(client, initial, true, 'groceries', choicesOpen);
+    effects.splice(0).forEach((effect) => effect());
+    return vm;
+  };
+  const settle = () => { const pending = [...timers.values()]; timers.clear(); pending.forEach((fn) => fn()); };
+  let model = render();
+  assert.equal(boundaries[1].enabled, false);
+  assert.equal(boundaries[2].enabled, false);
+  assert.equal(model.resultCount, undefined);
+  settle(); model = render();
+  assert.equal(boundaries[2].enabled, true);
+  previewData = await boundaries[2].load(new AbortController().signal);
+  model = render();
+  assert.equal(model.resultCount, 1);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0].provider, 'Discovery');
+  assert.deepEqual(calls[0][0].filter.accountNumbers, ['1111']);
+  assert.equal(calls[0][0].filter.minimumAmount, 12.5);
+  assert.equal(calls[0][0].filter.description, 'Shop');
+  assert.equal(calls[0][0].filter.flow, 2);
+  model.setFilter({ ...model.filter, maximumAmount: '200' });
+  assert.equal(render().resultCount, undefined);
+  assert.equal(boundaries[2].enabled, false);
+  choicesOpen = true;
+  render();
+  assert.equal(boundaries[1].enabled, true);
+});

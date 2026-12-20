@@ -9,7 +9,6 @@ import { TransactionFilterState, TransactionOverrideRule, TransactionRecord, Tra
 
 export type TransactionStackParamList = {
   Ledger: { filter?: TransactionFilterState } | undefined;
-  Filters: { filter: TransactionFilterState };
   Summary: { filter: TransactionFilterState; summaries: TransactionSummary[]; searchActive: boolean };
   Details: { transaction: TransactionRecord; returnTab?: RecordReturnTab };
   ChangeCategory: { transaction: TransactionRecord; originRouteKey: string };
