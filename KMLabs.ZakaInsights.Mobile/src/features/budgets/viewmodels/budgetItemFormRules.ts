@@ -1,3 +1,4 @@
+import type { CreateBudgetRuleRequest } from '../models/CreateBudgetRuleRequest';
 import type { BudgetAmountEntryMode } from '../models/BudgetAmountEntryMode';
 
 export function roundBudgetAmount(value: number): number {
@@ -5,7 +6,9 @@ export function roundBudgetAmount(value: number): number {
 }
 
 export function resolveBudgetAmount(mode: BudgetAmountEntryMode, amount: string, percentage: string, available: number): number {
-  const value = Number(mode === 'amount' ? amount : percentage);
+  const input = (mode === 'amount' ? amount : percentage).trim();
+  if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(input)) return 0;
+  const value = Number(input.replace(',', '.'));
   if (!Number.isFinite(value) || value <= 0 || (mode === 'percentage' && value > 100)) return 0;
   return roundBudgetAmount(mode === 'percentage' ? value * available / 100 : value);
 }
@@ -28,4 +31,24 @@ export function applyComponentTreatment(id: number, treatment: ComponentTreatmen
     included: treatment === 'include' ? [...included.filter((value) => value !== id), id] : included.filter((value) => value !== id),
     excluded: treatment === 'exclude' ? [...excluded.filter((value) => value !== id), id] : excluded.filter((value) => value !== id),
   };
+}
+
+export function isBudgetRuleValid(providers: string[], category: string, description: string, match: number | null, exactOptions: string[]): boolean {
+  const value = description.trim();
+  if (!providers.length || (!category.trim() && !value)) return false;
+  if (!value) return true;
+  if (match === 1) return exactOptions.some((option) => option.trim() === value);
+  return match === 2 || match === 3;
+}
+
+export function groupMatchingRules(rules: CreateBudgetRuleRequest[]) {
+  const groups = new Map<string, { rule: CreateBudgetRuleRequest; indexes: number[]; providers: string[] }>();
+  rules.forEach((rule, index) => {
+    const key = JSON.stringify([rule.name ?? null, rule.category ?? null, rule.descriptionMatchType ?? null, rule.descriptionValue ?? null]);
+    const group = groups.get(key) ?? { rule, indexes: [], providers: [] };
+    group.indexes.push(index);
+    if (rule.provider && !group.providers.includes(rule.provider)) group.providers.push(rule.provider);
+    groups.set(key, group);
+  });
+  return [...groups.values()];
 }

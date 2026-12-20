@@ -1,3 +1,4 @@
+import type { CustomTransactionCategory } from '../../transactions/models/CustomTransactionCategory';
 import { Budget } from '../models/Budget';
 import type { BudgetPeriodOption } from '../models/BudgetPeriodOption';
 import type { CurrentBudget } from '../models/CurrentBudget';
@@ -24,6 +25,7 @@ export interface IBudgetsApiClient {
   getCurrentBudget(signal: AbortSignal): Promise<CurrentBudget>;
   getBudgetItemTransactions(id: number, signal: AbortSignal): Promise<BudgetTransaction[]>;
   getBudgetPeriodProposal(budgetMonth: string, signal: AbortSignal): Promise<BudgetPeriodProposal>;
+  getCustomCategories(signal: AbortSignal): Promise<CustomTransactionCategory[]>;
   getRuleOptions(signal: AbortSignal): Promise<BudgetRuleOptions[]>;
   getTransactionCategories(signal: AbortSignal): Promise<BudgetTransactionCategory[]>;
   updateBudget(id: number, request: UpdateBudgetRequest, signal: AbortSignal): Promise<Budget[]>;

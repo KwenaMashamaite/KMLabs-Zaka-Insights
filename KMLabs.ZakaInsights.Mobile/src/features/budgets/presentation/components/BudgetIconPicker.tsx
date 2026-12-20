@@ -11,8 +11,9 @@ import type { BudgetIconOption } from '../../models/BudgetIconOption';
 import { findBudgetIcon, searchBudgetIcons } from '../../viewmodels/budgetIconCatalog';
 import { BudgetItemIcon } from './BudgetItemIcon';
 
-export function BudgetIconPicker({ selected, onSelect, onClose }: {
+export function BudgetIconPicker({ selected, onSelect, onClose, actionLabel = 'Done' }: {
   selected: string;
+  actionLabel?: string;
   onSelect: (key: string) => void;
   onClose: () => void;
 }) {
@@ -32,10 +33,10 @@ export function BudgetIconPicker({ selected, onSelect, onClose }: {
 
   return <BottomSheet visible title="Choose an icon" onClose={onClose}
     footer={<SheetActionFooter>
-      <ActionButton label="Done" onPress={() => { onSelect(draft); onClose(); }} />
+      <ActionButton label={actionLabel} onPress={() => { onSelect(draft); onClose(); }} />
     </SheetActionFooter>}>
     <View style={styles.groups}>
-      <SearchField placeholder="Search budget icons" accessibilityLabel="Search budget icons" value={query} onChangeText={setQuery} />
+      <SearchField placeholder="Search icons" accessibilityLabel="Search budget icons" value={query} onChangeText={setQuery} />
       {!draftOption && !query.trim() ? (
         <View style={styles.current}>
           <BudgetItemIcon icon={draft} size={40} />
