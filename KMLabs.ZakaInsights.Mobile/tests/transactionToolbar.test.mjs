@@ -17,17 +17,20 @@ function find(node, type) {
 
 function harness(loaded) {
   let sortOpen = false;
+  let filtersOpen = false;
+  let hook = 0;
   const events = [];
   const filter = { sort: { sortBy: 1 } };
   const summaries = {};
   const modules = {
     'react/jsx-runtime': { jsx, jsxs: jsx },
     'kmlabs.components.reactnative': { SearchActionToolbar: 'SearchActionToolbar' },
-    react: { useCallback: (f) => f, useMemo: (f) => f(), useState: () => [sortOpen, (value) => { sortOpen = value; }] },
+    react: { useCallback: (f) => f, useMemo: (f) => f(), useState: () => hook++ === 0 ? [sortOpen, (value) => { sortOpen = value; }] : [filtersOpen, (value) => { filtersOpen = value; }] },
     'react-native': { StyleSheet: { create: (v) => v }, SectionList: 'SectionList', Text: 'Text', View: 'View' },
     AppThemeProvider: { useAppTheme: () => ({ colors: {} }) },
     layoutTokens: { spacing: {}, typography: {} },
     transactionStyles: { createTransactionStyles: () => ({}) },
+    TransactionFiltersView: { TransactionScopeView: 'TransactionScopeView' },
     useTransactionActionSheet: { useTransactionActionSheet: () => ({}) },
     useTransactionLedgerViewModel: { useTransactionLedgerViewModel: () => ({
       filter, summaries, search: 'Taxi', visibleTransactions: [], accounts: [], transactions: [],
@@ -46,7 +49,7 @@ function harness(loaded) {
     return modules[name] ?? modules[key] ?? { [key]: key };
   }, output);
   return {
-    render: () => output.TransactionsLedgerView({ routeKey: 'ledger-1', navigation: { navigate: (...args) => events.push(args) } }),
+    render: () => { hook = 0; return output.TransactionsLedgerView({ routeKey: 'ledger-1', navigation: { navigate: (...args) => events.push(args), setParams: (params) => events.push(['setParams', params]) } }); },
     events, filter, summaries,
   };
 }
@@ -66,10 +69,16 @@ test('ledger actions share a toolbar below the tabs, with existing search, artwo
   assert.deepEqual(actions.map(({ renderIcon }) => renderIcon('text', 22).props.name), ['filter', 'sort', 'chart', 'edit']);
   for (const action of actions) action.onPress();
   assert.deepEqual(events, [
-    ['search', 'Groceries'], ['Filters', { filter }], ['Summary', { filter, summaries, searchActive: true }],
+    ['search', 'Groceries'], ['Summary', { filter, summaries, searchActive: true }],
     ['TransactionNames', { originRouteKey: 'ledger-1' }],
   ]);
   assert.equal(find(render(), 'TransactionSortSheet').length, 1);
+  const [filters] = find(render(), 'TransactionScopeView');
+  assert.equal(filters.presentation, 'sheet');
+  assert.equal(filters.filter, filter);
+  filters.onApply({ ...filter, category: 'Food' });
+  assert.deepEqual(events.at(-1), ['setParams', { filter: { ...filter, category: 'Food' } }]);
+  assert.equal(find(render(), 'TransactionScopeView').length, 0);
 });
 
 test('Sort and Summary are unavailable until ledger data loads; Filters and Names remain enabled', () => {

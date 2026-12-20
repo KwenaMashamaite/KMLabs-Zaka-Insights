@@ -26,6 +26,7 @@ import { groupLedgerByDate, ledgerDateLabel, ledgerRowKey, ledgerSortLabel } fro
 import { TransactionChangeKind, useTransactionChangeListener } from '../TransactionChanges';
 import { TransactionActionSheet } from '../components/TransactionActionSheet';
 import { LedgerTransactionRow } from '../components/LedgerTransactionRow';
+import { TransactionScopeView } from './TransactionFiltersView';
 import { TransactionSortSheet } from '../components/TransactionSortSheet';
 import { TransactionTabs } from '../components/TransactionTabs';
 import { createTransactionStyles } from '../transactionStyles';
@@ -45,6 +46,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
   const sheet = useTransactionActionSheet(viewModel.transactions);
   const { finishAction } = sheet;
   const [sortOpen, setSortOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const handleChange = useCallback((transaction: TransactionRecord, kind: TransactionChangeKind) => {
     finishAction();
     viewModel.updateTransaction(transaction);
@@ -112,7 +114,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
               actions={[
                 { id: 'filters', label: 'Filters',
                   renderIcon: (color, size) => <ControlIcon name="filter" color={color} size={size} />,
-                  onPress: () => navigation.navigate('Filters', { filter: viewModel.filter }) },
+                  onPress: () => setFiltersOpen(true) },
                 { id: 'sort', label: 'Sort',
                   renderIcon: (color, size) => <ControlIcon name="sort" color={color} size={size} />,
                   disabled: !viewModel.state.data, onPress: () => setSortOpen(true) },
@@ -153,6 +155,8 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
           </Text>
         ) : null}
       />
+      {filtersOpen ? <TransactionScopeView presentation="sheet" client={client} filter={viewModel.filter} ledgerSearch={viewModel.search}
+        onCancel={() => setFiltersOpen(false)} onApply={(next) => { setFiltersOpen(false); navigation.setParams({ filter: next }); }} /> : null}
       {sortOpen ? <TransactionSortSheet sort={viewModel.filter.sort} singleAccount={singleAccount}
         onClose={() => setSortOpen(false)} onConfirm={(sort) => { viewModel.setSort(sort); setSortOpen(false); }} /> : null}
       {sheet.transaction ? (
