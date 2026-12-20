@@ -115,3 +115,28 @@ test('the workspace shows footer actions only for a selected idle batch, never a
   assert.equal(find(tree, 'UploadFileList').length, 0);
   assert.equal(find(tree, 'UploadProgress').length, 1);
 });
+
+test('import results show the reason inside its file card and use semantic icons in both themes', () => {
+  for (const theme of ['light', 'dark']) {
+    const colors = getAppColors(theme);
+    const Results = load('UploadResults', 'components/', { AppThemeProvider: { useAppTheme: () => ({ colors }) } });
+    const tree = Results({ results: [
+      { key: '1', fileName: 'ok.pdf', state: 'imported', message: 'Confirmed.' },
+      { key: '2', fileName: 'wrong.pdf', state: 'failed', message: 'Choose an original statement.' },
+      { key: '3', fileName: 'unknown.pdf', state: 'uncertain', message: 'Check your records before retrying.' },
+      { key: '4', fileName: 'queued.pdf', state: 'not-started', message: 'No import request was sent.' },
+    ] });
+    const cards = find(tree, 'Panel');
+    assert.equal(cards.length, 4);
+    assert.match(copy(cards[1].children), /wrong\.pdf Not imported Choose an original statement\./);
+    assert.match(copy(cards[2].children), /unknown\.pdf Not confirmed Check your records before retrying\./);
+    assert.match(copy(cards[3].children), /queued\.pdf Not sent No import request was sent\./);
+    assert.doesNotMatch(copy(cards[0].children), /original statement/);
+    assert.deepEqual(find(tree, 'ControlIcon').map(({ name, color }) => [name, color]), [
+      ['check', colors.feedback.success.foreground], ['alert', colors.feedback.error.foreground],
+      ['alert', colors.feedback.warning.foreground], ['receipt', colors.feedback.info.foreground],
+    ]);
+    assert.equal(find(tree, 'SheetAction').length, 0);
+    assert.equal(find(tree, 'Pressable').length, 0);
+  }
+});

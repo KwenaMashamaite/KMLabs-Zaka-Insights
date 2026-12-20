@@ -1,15 +1,17 @@
-import { StyleSheet, View } from 'react-native';
-import { SheetAction } from '../../../../shared/components/SheetAction';
+import { StyleSheet, Text, View } from 'react-native';
+import { ControlIcon } from '../../../../shared/components/ControlIcon';
+import { Panel } from '../../../../shared/components/Panel';
 import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
-import { spacing } from '../../../../theme/layoutTokens';
+import { useAppTheme } from '../../../../theme/AppThemeProvider';
+import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import { UploadOutcome } from '../../models/UploadOutcome';
 
 interface UploadResultsProps {
   results: UploadOutcome[];
-  onOpen: (outcome: UploadOutcome) => void;
 }
 
-export function UploadResults({ results, onOpen }: UploadResultsProps) {
+export function UploadResults({ results }: UploadResultsProps) {
+  const { colors } = useAppTheme();
   const imported = results.filter((result) => result.state === 'imported').length;
   const uncertain = results.filter((result) => result.state === 'uncertain').length;
   const notStarted = results.filter((result) => result.state === 'not-started').length;
@@ -24,13 +26,36 @@ export function UploadResults({ results, onOpen }: UploadResultsProps) {
   return (
     <View style={styles.stack}>
       <FeedbackNotice title={title} message={detail} tone={attention === 0 ? 'success' : imported || uncertain ? 'warning' : 'error'} />
-      {results.map((outcome) => (
-        <SheetAction key={outcome.key} icon={outcome.state === 'imported' ? 'check' : outcome.state === 'not-started' ? 'receipt' : 'alert'}
-          label={outcome.fileName} hint={outcome.state === 'imported' ? 'Imported' : outcome.state === 'uncertain' ? 'Not confirmed'
-            : outcome.state === 'not-started' ? 'Not sent' : 'Not imported'} onPress={() => onOpen(outcome)} />
-      ))}
+      {results.map(({ key, state, fileName, message }) => {
+        const tone = state === 'imported' ? 'success' : state === 'failed' ? 'error'
+          : state === 'uncertain' ? 'warning' : 'info';
+        const status = state === 'imported' ? 'Imported' : state === 'failed' ? 'Not imported'
+          : state === 'uncertain' ? 'Not confirmed' : state === 'not-started' ? 'Not sent'
+          : state === 'working' ? 'Waiting for confirmation' : 'Queued';
+        const { foreground, surface } = colors.feedback[tone];
+
+        return (
+          <Panel key={key} style={styles.card}>
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+              style={[styles.icon, { backgroundColor: surface }]}>
+              <ControlIcon name={tone === 'success' ? 'check' : tone === 'info' ? 'receipt' : 'alert'}
+                color={foreground} size={18} />
+            </View>
+            <View style={styles.copy}>
+              <Text style={[typography.compactLabel, { color: colors.text }]}>{fileName}</Text>
+              <Text style={[typography.caption, { color: foreground }]}>{status}</Text>
+              {state !== 'imported' && message ? <Text style={[typography.body, { color: colors.text }]}>{message}</Text> : null}
+            </View>
+          </Panel>
+        );
+      })}
     </View>
   );
 }
 
-const styles = StyleSheet.create({ stack: { gap: spacing.md } });
+const styles = StyleSheet.create({
+  stack: { gap: spacing.md },
+  card: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, padding: spacing.md },
+  icon: { width: 32, height: 32, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
+  copy: { flex: 1, minWidth: 0, gap: spacing.xs },
+});
