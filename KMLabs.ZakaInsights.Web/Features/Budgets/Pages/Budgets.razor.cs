@@ -145,6 +145,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private bool budgetIsMinimumAmount;
         private decimal? salaryAmount;
         private int? salaryPayDay = DateTime.Today.Day;
+        private bool hasRecurringBudgetGap;
         private DateTime? salaryFromMonth = DateTime.Today.AddDays(1 - DateTime.Today.Day);
         private DateTime? salaryToMonth = DateTime.Today.AddDays(1 - DateTime.Today.Day);
         private HashSet<string> ruleProviders = new(StringComparer.OrdinalIgnoreCase);
@@ -366,7 +367,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             SelectedComponentBudgetTotal > ResolvedBudgetAmount;
 
         private bool IsSaveSalaryDisabled =>
-            isSavingSalary ||
+            isSavingSalary || isLoadingSalarySetup ||
             salaryAmount is null or <= 0m ||
             salaryPayDay is null or < 1 or > 31 ||
             !salaryFromMonth.HasValue ||
@@ -1273,10 +1274,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                     $"api/budgets/proposal?budgetMonth={budgetMonth:yyyy-MM-dd}");
 
                 editingBudgetPeriodId = null;
-                salaryAmount = proposal.SalaryIncome > 0m ? proposal.SalaryIncome : null;
+                ApplySalaryProposal(proposal);
                 salaryPayDay = null;
-                salaryFromMonth = proposal.BudgetMonth;
-                salaryToMonth = proposal.BudgetMonth;
                 isSalaryDialogOpen = true;
             }
             catch (Exception ex)
@@ -1287,6 +1286,47 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             {
                 isLoadingSalarySetup = false;
             }
+        }
+
+        private async Task ChangeCreateSalaryMonthAsync(DateTime? selection)
+        {
+            if (!selection.HasValue || isLoadingSalarySetup || isSavingSalary)
+            {
+                return;
+            }
+
+            var month = new DateTime(selection.Value.Year, selection.Value.Month, 1);
+            salaryFromMonth = month;
+            salaryToMonth = null;
+            salaryAmount = null;
+            hasRecurringBudgetGap = false;
+            isLoadingSalarySetup = true;
+            actionErrorMessage = null;
+            try
+            {
+                var proposal = await ZakaInsightsClient.GetAsync<BudgetPeriodProposal>(
+                    $"api/budgets/proposal?budgetMonth={month:yyyy-MM-dd}");
+                if (isSalaryDialogOpen && !editingBudgetPeriodId.HasValue)
+                {
+                    ApplySalaryProposal(proposal);
+                }
+            }
+            catch
+            {
+                actionErrorMessage = "Couldn’t load that budget month. Choose the month again to retry.";
+            }
+            finally
+            {
+                isLoadingSalarySetup = false;
+            }
+        }
+
+        private void ApplySalaryProposal(BudgetPeriodProposal proposal)
+        {
+            salaryAmount = proposal.SalaryIncome > 0m ? proposal.SalaryIncome : null;
+            salaryFromMonth = proposal.BudgetMonth;
+            salaryToMonth = proposal.BudgetMonth;
+            hasRecurringBudgetGap = proposal.HasRecurringBudgetGap;
         }
 
         private async Task OpenSalaryDialog()
