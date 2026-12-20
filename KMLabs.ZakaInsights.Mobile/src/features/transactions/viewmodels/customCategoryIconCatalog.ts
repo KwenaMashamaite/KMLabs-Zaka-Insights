@@ -98,7 +98,20 @@ const miscellaneousIcons: CustomCategoryIconOption[] = [
     source: require('../../../../assets/about/documents.webp') },
 ];
 
-export const customCategoryIcons: readonly CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...entertainmentIcons, ...generalIcons, ...miscellaneousIcons];
+const lifestyleIcons: CustomCategoryIconOption[] = [
+  { key: 'custom-going-out', label: 'Going out', group: 'Lifestyle', keywords: 'night out nightlife social outings out and about dancing clubs bars lounge',
+    source: require('../../../../assets/category-icons/lifestyle/going-out.webp') },
+  { key: 'custom-sightseeing', label: 'Sightseeing', group: 'Lifestyle', keywords: 'sight seeing landmark visitor attraction city tour guided tour scenic viewpoints tourist',
+    source: require('../../../../assets/category-icons/lifestyle/sightseeing.webp') },
+  { key: 'custom-day-trips', label: 'Day trips', group: 'Lifestyle', keywords: 'day out day trip short trip weekend excursion getaway road trip backpack',
+    source: require('../../../../assets/category-icons/lifestyle/day-trips.webp') },
+  { key: 'custom-outdoor-outings', label: 'Outdoor outings', group: 'Lifestyle', keywords: 'hiking trail outdoors nature reserve park picnic walking scenic outdoor',
+    source: require('../../../../assets/category-icons/lifestyle/outdoor-outings.webp') },
+  { key: 'custom-markets', label: 'Markets', group: 'Lifestyle', keywords: 'markets flea market farmers market craft stalls market food market',
+    source: require('../../../../assets/category-icons/lifestyle/markets.webp') },
+];
+
+export const customCategoryIcons: readonly CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...entertainmentIcons, ...lifestyleIcons, ...generalIcons, ...miscellaneousIcons];
 
 const iconsByKey = new Map(customCategoryIcons.map((option) => [option.key, option]));
 function normalize(value: string): string {
