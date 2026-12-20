@@ -55,10 +55,6 @@ export function FutureOverridesView({ client, navigation, cancelledRule, month }
           if (value === 'derived') navigation.replace('DerivedCategories', { month });
           if (value === 'managed') navigation.replace('TransactionCategories', { month: month === 'all' ? undefined : month });
         }} />
-        <View style={styles.hint}>
-          <ControlIcon name="info" color={colors.informationText} size={18} />
-          <Text style={[typography.body, styles.copy, { color: colors.informationText }]}>Import rules are created when you change a transaction’s category, enable Future imports and save. On future imports, matching transactions use your chosen category instead of the bank’s.</Text>
-        </View>
         <SearchField placeholder="Search rules" value={vm.search} onChangeText={vm.setSearch} />
         <View style={styles.heading}>
           <Text accessibilityRole="header" style={[typography.contentHeading, styles.copy, { color: colors.text }]}>Active rules</Text>
@@ -88,7 +84,6 @@ export function FutureOverridesView({ client, navigation, cancelledRule, month }
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
   rows: { gap: spacing.sm },
-  hint: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
   heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   copy: { flex: 1, minWidth: 0 },
   sort: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, maxWidth: '60%' },

@@ -1,8 +1,9 @@
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { IconButton, UnderlineTabs } from 'kmlabs.components.reactnative';
+import { ContentTabs, IconButton } from 'kmlabs.components.reactnative';
 import { useWorkspacePosition } from '../../../../application/navigation/useWorkspacePosition';
+import { AppArtwork } from '../../../../shared/components/AppArtwork';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
@@ -33,7 +34,10 @@ interface DerivedCategoriesViewProps {
   initialMonth?: string;
 }
 
-const sources = [{ value: 'bank', label: 'Bank categories' }, { value: 'custom', label: 'Custom categories' }] as const;
+const sources = [
+  { value: 'bank', label: 'Bank categories', renderIcon: (_color: string, size: number) => <AppArtwork name="accounts" size={size} /> },
+  { value: 'custom', label: 'Custom categories', renderIcon: (_color: string, size: number) => <AppArtwork name="category" size={size} /> },
+] as const;
 
 export function DerivedCategoriesView({ client, navigation, initialMonth }: DerivedCategoriesViewProps) {
   const { colors } = useAppTheme();
@@ -67,13 +71,15 @@ export function DerivedCategoriesView({ client, navigation, initialMonth }: Deri
           if (value === 'managed') navigation.replace('TransactionCategories', { month: month === allCategoryPeriod ? undefined : month });
           if (value === 'importRules') navigation.replace('FutureOverrides', { month });
         }} />
-        <View accessibilityLabel="Transaction category source"><UnderlineTabs appearance="unfilled" options={[...sources]} value={source} onChange={setSource} /></View>
-        <View style={styles.hint}>
-          <ControlIcon name="info" color={colors.informationText} size={18} />
-          <Text style={[typography.body, styles.copy, { color: colors.informationText }]}>{source === 'custom'
-            ? 'Create a category once and use it across all your banks. For example, assign Car Wash to payments from both Capitec and Discovery.'
-            : 'Your bank assigns these categories on import. You can choose their icons and change a transaction’s category, but you can’t rename a bank category.'}</Text>
-        </View>
+        <ContentTabs accessibilityLabel="Transaction category source" options={sources} value={source} onChange={setSource}
+          panelColor={colors.informationSurface}>
+          <View style={styles.hint}>
+            <ControlIcon name="info" color={colors.informationText} size={18} />
+            <Text style={[typography.body, styles.copy, { color: colors.informationText }]}>{source === 'custom'
+              ? 'Create a category once and use it across all your banks. For example, assign Car Wash to payments from both Capitec and Discovery.'
+              : 'Your bank assigns these categories on import. You can choose their icons and change a transaction’s category, but you can’t rename a bank category.'}</Text>
+          </View>
+        </ContentTabs>
         <View style={styles.row}>
           <Pressable accessibilityRole="button" accessibilityLabel={'Choose a period, ' + (month ? formatCategoryPeriod(month) : 'Choose period')}
             accessibilityState={{ disabled: !state.data, expanded: periodOpen }} disabled={!state.data}

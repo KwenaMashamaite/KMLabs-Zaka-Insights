@@ -2,7 +2,6 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
-import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
@@ -47,10 +46,6 @@ export function TransactionCategoriesView({ client, navigation, initialMonth }: 
           if (value === 'derived') navigation.replace('DerivedCategories', { month });
           if (value === 'importRules') navigation.replace('FutureOverrides', { month });
         }} />
-        <View style={styles.hint}>
-          <ControlIcon name="info" color={colors.informationText} size={18} />
-          <Text style={[typography.body, styles.copy, { color: colors.muted }]}>Create category groups with rules to organise related transactions and track their combined spending.</Text>
-        </View>
         <View style={styles.controls}>
           <View style={styles.copy}><SearchField placeholder="Search category groups" value={vm.search} onChangeText={vm.setSearch} /></View>
           <ActionButton label="Add" icon="plus" disabled={!snapshot} onPress={() => setAdding(true)} />
@@ -79,7 +74,6 @@ export function TransactionCategoriesView({ client, navigation, initialMonth }: 
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
-  hint: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
   controls: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   copy: { flex: 1, minWidth: 0 },
 });
