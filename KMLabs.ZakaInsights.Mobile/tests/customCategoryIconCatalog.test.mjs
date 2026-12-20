@@ -38,6 +38,27 @@ test('sprite coordinates are unique and bounded, and granular keywords work afte
   assert.ok(search('Craft BEER').some(({ key }) => key === 'custom-beer'));
 });
 
+
+test('Personal care includes searchable grooming and beauty icons without changing budget groups', () => {
+  const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  const pairs = [
+    ['barber', 'barbershop'], ['hair-salon', 'braids'], ['makeup', 'make up'], ['skincare', 'moisturiser'],
+    ['nail-care', 'pedicure'], ['fragrance', 'cologne'], ['beard-care', 'razor'], ['spa', 'massage'], ['hair-products', 'shampoo'],
+  ];
+  const sources = pairs.map(([key, query]) => {
+    const savedKey = 'custom-' + key;
+    const option = find(savedKey);
+    assert.equal(option.group, 'Personal care');
+    assert.ok(search(query).some(({ key }) => key === savedKey));
+    assert.equal(budget.findBudgetIcon(savedKey), undefined);
+    return option.source;
+  });
+  assert.equal(new Set(sources).size, pairs.length);
+  assert.equal(find('personal-care').group, 'Personal care');
+  assert.equal(find('personal-care').source, budget.findBudgetIcon('personal-care').source);
+  assert.notEqual(budget.findBudgetIcon('personal-care').group, 'Personal care');
+});
+
 test('Money in and Money out are searchable category icons with distinct existing artwork', () => {
   const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
   const incoming = find('money-in');
