@@ -69,6 +69,8 @@ export function BudgetRuleSheet({ model, itemName, onClose, onRemove }: {
     : stage === 'description' ? ['', ...model.filteredDescriptions].map((value) => ({ value, label: value || 'Any description' }))
     : [];
   const matches = options.filter(({ label }) => label.toLowerCase().includes(query.trim().toLowerCase()));
+  const validDescriptionChoice = (choice?: string) => choice === '' || (choice !== undefined &&
+    model.filteredDescriptions.some((description) => categoryPickerKey(description) === categoryPickerKey(choice)));
 
   function applyChoice() {
     if (stage === 'providers') model.setRuleProviders(selection);
@@ -79,14 +81,15 @@ export function BudgetRuleSheet({ model, itemName, onClose, onRemove }: {
       model.setRuleCategory(category);
     }
     if (stage === 'description') {
-      const description = selection[0] ?? '';
+      const description = selection[0];
+      if (description === undefined || !validDescriptionChoice(description)) return;
       model.setRuleDescription(description);
       if (description) model.setDescriptionMatchType(1);
     }
     if (stage === 'match') {
       const match = descriptionMatchTypes.find(({ value }) => String(value) === selection[0]);
       model.setDescriptionMatchType(match?.value ?? null);
-      if (!match || (match.value === 1 && !model.filteredDescriptions.includes(model.ruleDescription))) model.setRuleDescription('');
+      if (!match || (match.value === 1 && !validDescriptionChoice(model.ruleDescription))) model.setRuleDescription('');
     }
     setStage('rule');
   }
@@ -104,7 +107,7 @@ export function BudgetRuleSheet({ model, itemName, onClose, onRemove }: {
             onPress={() => { if (model.addRule()) onClose(); }} />
         ) : <ActionButton label="Apply" onPress={applyChoice}
           disabled={!model.rulesState.data || (stage === 'category' && !categoryPickerHasSelection(choices, selection[0], true))
-            || ((stage === 'description' || stage === 'match') && !selection.length)} />}
+            || (stage === 'description' && !validDescriptionChoice(selection[0])) || (stage === 'match' && !selection.length)} />}
       </SheetActionFooter>}>
       {stage === 'category' ? <View style={styles.stack}>
         <TransactionCategoryPickerContent selected={selection[0]} state={categoryState} allowAny
@@ -151,7 +154,14 @@ export function BudgetRuleSheet({ model, itemName, onClose, onRemove }: {
             </>
           ) : (
             <>
-              {stage === 'description' ? <SearchField placeholder="Search descriptions" value={query} onChangeText={setQuery} /> : null}
+              {stage === 'description' ? <>
+                {model.ruleProviders.length > 1 ? (
+                  <Text style={[typography.caption, { color: colors.muted }]}>
+                    Only descriptions available at every selected bank are shown.
+                  </Text>
+                ) : null}
+                <SearchField placeholder="Search descriptions" value={query} onChangeText={setQuery} />
+              </> : null}
               {matches.length ? matches.map(({ value, label, description }) => {
                 const selected = selection.includes(value);
                 return <BudgetSetupChoice key={value} label={label} description={description} leading={stage === 'providers' ? <BankProviderIcon provider={value} /> : undefined} selected={selected} multiple={stage === 'providers'}

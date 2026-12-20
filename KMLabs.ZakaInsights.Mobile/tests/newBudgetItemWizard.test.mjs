@@ -138,7 +138,7 @@ test('editing a two-bank custom rule replaces both provider entries and saves th
     budgetIconCatalog: { defaultBudgetIconKey: 'budget' },
     useLoadBoundary: { useLoadBoundary: (key) => ({ data: key.includes('options') ? [
       { provider: 'Capitec', categories: ['Coffee'], descriptions: ['COFFEE SHOP'], descriptionsByCategory: [{ category: 'Coffee', descriptions: ['COFFEE SHOP'] }] },
-      { provider: 'Discovery', categories: ['Coffee'], descriptions: ['CAFE'], descriptionsByCategory: [{ category: 'Coffee', descriptions: ['CAFE'] }] },
+      { provider: 'Discovery', categories: ['Coffee'], descriptions: ['CAFE', 'coffee shop'], descriptionsByCategory: [{ category: 'Coffee', descriptions: ['CAFE', 'coffee shop'] }] },
     ] : [] }) },
   });
   const { useBudgetItemFormViewModel } = load('../src/features/budgets/viewmodels/useBudgetItemFormViewModel.ts', h.modules);
@@ -152,8 +152,11 @@ test('editing a two-bank custom rule replaces both provider entries and saves th
   model.setRuleName('Coffee purchases');
   model.setRuleProviders(['Capitec', 'Discovery']);
   model.setRuleCategory('Coffee');
-  model.setRuleDescription('COFFEE SHOP');
   model.setDescriptionMatchType(1);
+  assert.deepEqual(render().filteredDescriptions, ['COFFEE SHOP']);
+  model.setRuleDescription('CAFE');
+  assert.equal(render().addRule(), false);
+  model.setRuleDescription('COFFEE SHOP');
   assert.equal(render().addRule(), true);
   model = render();
   assert.equal(model.rules.length, 2);
@@ -201,4 +204,20 @@ test('bank categories are shared by every selected provider, but custom categori
   render().setRuleProviders(['Capitec', 'Discovery']);
   render().setRuleCategory('Discovery only');
   assert.equal(render().canAddRule, false);
+});
+
+test('exact descriptions intersect after applying the category scope', () => {
+  const options = [
+    { provider: 'A', descriptions: ['Shared', 'A only', 'Wrong scope'], descriptionsByCategory: [
+      { category: 'Groceries', descriptions: ['Shared', 'A only', 'Wrong scope'] },
+    ] },
+    { provider: 'B', descriptions: ['shared', 'B only', 'Wrong scope'], descriptionsByCategory: [
+      { category: 'Groceries', descriptions: ['shared', 'B only'] },
+      { category: 'Other', descriptions: ['Wrong scope'] },
+    ] },
+  ];
+  assert.deepEqual(formRules.sharedRuleDescriptions(['A'], options, 'Groceries'), ['A only', 'Shared', 'Wrong scope']);
+  assert.deepEqual(formRules.sharedRuleDescriptions(['A', 'B'], options, 'Groceries'), ['Shared']);
+  assert.deepEqual(formRules.sharedRuleDescriptions(['A', 'B'], options, ''), ['Shared', 'Wrong scope']);
+  assert.deepEqual(formRules.sharedRuleDescriptions(['A', 'B', 'C'], options, 'Groceries'), []);
 });

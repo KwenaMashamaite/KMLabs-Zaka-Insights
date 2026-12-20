@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
-import { budgetRuleCategoryKey, isBudgetRuleCategoryAvailable, isBudgetRuleValid, resolveBudgetAmount, roundBudgetAmount, sharedBankRuleCategories, validateItemDates } from './budgetItemFormRules';
+import { budgetRuleCategoryKey, isBudgetRuleCategoryAvailable, isBudgetRuleValid, resolveBudgetAmount, roundBudgetAmount, sharedBankRuleCategories, sharedRuleDescriptions, validateItemDates } from './budgetItemFormRules';
 import { Budget } from '../models/Budget';
 import { BudgetAmountEntryMode } from '../models/BudgetAmountEntryMode';
 import { BudgetItem } from '../models/BudgetItem';
@@ -51,10 +51,7 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
   const categories: BudgetTransactionCategory[] = categoriesState.data ?? [];
   const providers = unique(ruleOptions.map((option) => option.provider));
   const filteredCategories = sharedBankRuleCategories(ruleProviders, ruleOptions);
-  const filteredDescriptions = unique(ruleOptions.filter((option) => ruleProviders.includes(option.provider)).flatMap((option) => {
-    if (!ruleCategory) return option.descriptions;
-    return option.descriptionsByCategory.filter((group) => budgetRuleCategoryKey(group.category) === budgetRuleCategoryKey(ruleCategory)).flatMap((group) => group.descriptions);
-  }));
+  const filteredDescriptions = sharedRuleDescriptions(ruleProviders, ruleOptions, ruleCategory);
 
 
   const resolvedAmount = resolveBudgetAmount(amountEntryMode, amount, percentage, budget.availableAmount);
@@ -75,10 +72,13 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
   function changeRuleProviders(next: string[]) {
     if (next.length === ruleProviders.length && next.every((provider) => ruleProviders.includes(provider))) return;
     setRuleProviders(next);
-    if (!isBudgetRuleCategoryAvailable(ruleCategory, sharedBankRuleCategories(next, ruleOptions), customCategoriesState.data ?? [])) {
-      setRuleCategory('');
+    const nextCategory = isBudgetRuleCategoryAvailable(ruleCategory, sharedBankRuleCategories(next, ruleOptions), customCategoriesState.data ?? [])
+      ? ruleCategory : '';
+    if (nextCategory !== ruleCategory) setRuleCategory('');
+    if (descriptionMatchType !== 1 || !sharedRuleDescriptions(next, ruleOptions, nextCategory)
+      .some((option) => budgetRuleCategoryKey(option) === budgetRuleCategoryKey(ruleDescription))) {
+      setRuleDescription('');
     }
-    setRuleDescription('');
   }
 
   const resetRule = useCallback(() => {
