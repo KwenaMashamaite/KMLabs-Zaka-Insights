@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyComponentTreatment, isBudgetRuleValid, resolveBudgetAmount, validateItemDates } from '../src/features/budgets/viewmodels/budgetItemFormRules.ts';
+import { applyComponentTreatment, groupMatchingRules, isBudgetRuleValid, resolveBudgetAmount, validateItemDates } from '../src/features/budgets/viewmodels/budgetItemFormRules.ts';
 
 test('amount mode and percentages resolve against the available slice without accepting invalid numbers', () => {
   assert.equal(resolveBudgetAmount('amount', '350.25', '17.5', 1000), 350.25);
@@ -35,4 +35,15 @@ test('an exact rule accepts an imported description only in the current scope', 
   assert.equal(isBudgetRuleValid(['Discovery'], '', 'COFFEE', 2, options), true);
   assert.equal(isBudgetRuleValid(['Discovery'], '', 'COFFEE', null, options), false);
   assert.equal(isBudgetRuleValid([], 'Groceries', '', null, options), false);
+});
+
+test('one matching rule may display multiple banks without conflating different criteria', () => {
+  const rule = { name: 'Coffee', category: 'Food', descriptionMatchType: 2, descriptionValue: 'COFFEE' };
+  const groups = groupMatchingRules([
+    { ...rule, provider: 'Capitec' }, { ...rule, provider: 'Discovery' },
+    { ...rule, provider: 'Discovery', descriptionMatchType: 1 },
+  ]);
+  assert.deepEqual(groups.map(({ indexes, providers }) => ({ indexes, providers })), [
+    { indexes: [0, 1], providers: ['Capitec', 'Discovery'] }, { indexes: [2], providers: ['Discovery'] },
+  ]);
 });

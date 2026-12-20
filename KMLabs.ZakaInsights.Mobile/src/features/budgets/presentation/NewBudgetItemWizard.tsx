@@ -2,6 +2,8 @@ import { usePreventRemove } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
+import { bankProviderPresentation } from '../../../shared/components/bankProviderPresentation';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
@@ -22,11 +24,13 @@ import { TransactionCategoryArtwork } from '../../transactions/presentation/comp
 import type { Budget } from '../models/Budget';
 import type { BudgetItem } from '../models/BudgetItem';
 import type { IBudgetsApiClient } from '../services/IBudgetsApiClient';
+import { groupMatchingRules } from '../viewmodels/budgetItemFormRules';
 import { formatCurrency, formatLongMonth } from '../viewmodels/budgetFormatting';
 import { resolveBudgetIcon } from '../viewmodels/budgetIconCatalog';
 import { canonicalBudgetMonth } from '../viewmodels/budgetPeriodRules';
 import { useBudgetItemFormViewModel } from '../viewmodels/useBudgetItemFormViewModel';
 import { getBudgetKey } from '../viewmodels/useBudgetsOverviewViewModel';
+import { descriptionMatchTypes } from '../models/DescriptionMatchType';
 import type { BudgetStackParamList } from './BudgetNavigation';
 import { BudgetIconPicker } from './components/BudgetIconPicker';
 import { BudgetItemDatePicker } from './components/BudgetItemDatePicker';
@@ -36,6 +40,7 @@ import { BudgetSetupChoice } from './components/BudgetSetupChoice';
 import { BudgetSetupField } from './components/BudgetSetupField';
 
 const dayMonth = new Intl.DateTimeFormat('en-ZA', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const monthName = new Intl.DateTimeFormat('en-ZA', { month: 'long', timeZone: 'UTC' });
 const dayMonthYear = new Intl.DateTimeFormat('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 function displayDate(value: string, includeYear = false) {
@@ -43,7 +48,7 @@ function displayDate(value: string, includeYear = false) {
   return Number.isNaN(date.getTime()) ? 'Not set' : (includeYear ? dayMonthYear : dayMonth).format(date);
 }
 
-type Picker = 'from' | 'to' | 'icon' | 'category' | 'include' | 'exclude' | 'rule' | 'ruleActions';
+type Picker = 'from' | 'to' | 'icon' | 'category' | 'include' | 'exclude' | 'rule';
 interface NewBudgetItemWizardProps {
   budget: Budget;
   client: IBudgetsApiClient;
@@ -58,14 +63,14 @@ export function NewBudgetItemWizard({ budget, client, items, navigation }: NewBu
   const [saved, setSaved] = useState<BudgetItem | null>(null);
   const [categoryDraft, setCategoryDraft] = useState<number | null>(null);
   const [componentDraft, setComponentDraft] = useState<number[]>([]);
-  const [ruleIndex, setRuleIndex] = useState<number | null>(null);
+  const [rulesExpanded, setRulesExpanded] = useState(true);
   const [query, setQuery] = useState('');
   const [showHelp, setShowHelp] = useState<'minimum' | 'recurring' | null>(null);
   const month = canonicalBudgetMonth(budget.month);
   const periodLabel = formatLongMonth(budget.month);
   const loadItems = useCallback((signal: AbortSignal) => client.getBudgetItems(budget.id, month, signal), [client, budget.id, month]);
   const itemState = useLoadBoundary(`budget-component-options:${budget.id}:${month}`, loadItems,
-    !items && (picker === 'include' || picker === 'exclude'));
+    !items && matching && !budget.isFinalized);
   const model = useBudgetItemFormViewModel(client, budget, items ?? itemState.data ?? [], undefined,
     picker === 'rule' || picker === 'category' ? picker : undefined, !!(items ?? itemState.data));
   const { isSaving } = model;
@@ -78,6 +83,15 @@ export function NewBudgetItemWizard({ budget, client, items, navigation }: NewBu
 
   const closePicker = () => { setPicker(null); setQuery(''); };
   const search = query.trim().toLowerCase();
+  const componentItems = items ?? itemState.data;
+  const componentsLoaded = componentItems !== undefined;
+  const hasOtherItems = Boolean(componentItems?.some(({ isSystemGenerated }) => !isSystemGenerated));
+  const componentNames = (ids: number[]) => ids.flatMap((id) => {
+    const item = componentItems?.find((entry) => entry.id === id);
+    return item ? [item.name] : [];
+  }).join(', ');
+  const includedNames = componentNames(model.componentBudgetIds);
+  const excludedNames = componentNames(model.excludedComponentBudgetItemIds);
   const selection = model.categories.find(({ id }) => id === model.categoryId);
   const openComponents = (mode: 'include' | 'exclude') => {
     setComponentDraft(mode === 'include' ? model.componentBudgetIds : model.excludedComponentBudgetItemIds);
@@ -127,12 +141,15 @@ export function NewBudgetItemWizard({ budget, client, items, navigation }: NewBu
       }
       closePicker();
     };
-    return <BottomSheet visible title={include ? 'Include budget items' : 'Exclude budget items'} onClose={closePicker}
+    return <BottomSheet visible title={include ? 'Include budget items' : 'Exclude budget items'}
+      subtitle={include ? `Include transactions from these items in ${model.name.trim()}.`
+        : `Leave transactions from these items out of ${model.name.trim()}.`} onClose={closePicker}
       refreshControl={items ? undefined : componentRefresh} footer={apply('Apply', commit, !(items ?? itemState.data))}>
       <LoadBoundary state={items ? { ...itemState, data: items } : itemState} loadingLabel="Loading budget items" failureTitle="Couldn’t load budget items"
         empty={false} emptyTitle="" emptyMessage="" onRetry={() => { void itemState.refresh(); }}>
         <View style={styles.choices}>
           <SearchField placeholder="Search budget items" value={query} onChangeText={setQuery} />
+          {choices.length ? <Text accessibilityRole="header" style={[typography.compactLabel, { color: colors.informationText }]}>{periodLabel}</Text> : null}
           {choices.map((item) => <BudgetSetupChoice key={item.id} label={item.name} leading={<BudgetItemIcon icon={item.icon} size={32} />}
             multiple selected={componentDraft.includes(item.id)} onPress={() => setComponentDraft((ids) =>
               ids.includes(item.id) ? ids.filter((id) => id !== item.id) : [...ids, item.id])} />)}
@@ -141,11 +158,14 @@ export function NewBudgetItemWizard({ budget, client, items, navigation }: NewBu
       </LoadBoundary>
     </BottomSheet>;
   }
-  if (picker === 'rule') return <BudgetRuleSheet model={model} itemName={model.name} onClose={() => { model.resetRule(); closePicker(); }} />;
-  if (picker === 'ruleActions' && ruleIndex !== null) return <BottomSheet visible title="Matching rule actions" onClose={closePicker}>
-    <SheetAction icon="edit" label="Edit rule" onPress={() => { model.editRule(ruleIndex); setPicker('rule'); }} />
-    <SheetAction icon="trash" label="Remove from draft" onPress={() => { model.removeRule(ruleIndex); closePicker(); }} />
-  </BottomSheet>;
+  if (picker === 'rule') {
+    const dismissRule = () => { model.resetRule(); closePicker(); };
+    return <BudgetRuleSheet model={model} itemName={model.name} onClose={dismissRule}
+      onRemove={model.editingRuleIndex === null ? undefined : () => {
+        model.removeEditingRules();
+        dismissRule();
+      }} />;
+  }
 
   const percentage = model.amountEntryMode === 'percentage';
   const amountInput = percentage ? model.percentage : model.amount;
@@ -183,31 +203,53 @@ export function NewBudgetItemWizard({ budget, client, items, navigation }: NewBu
           <View style={styles.row}>
             <ControlIcon name="info" size={16} color={colors.informationText} />
             <Text style={[typography.caption, styles.fill, { color: colors.informationText }]}>
-              Choose a category group, add a rule or include other budget items. You can combine these options.
+              {hasOtherItems ? 'Choose a category group, add a rule or include other budget items. You can combine these options.'
+                : 'Choose a category group or add a rule to match transactions.'}
             </Text>
           </View>
           <BudgetSetupField label="Category group (optional)" value={selection?.name ?? 'Choose a category group'}
             leading={selection ? <TransactionCategoryArtwork category={selection.name} icon={selection.icon} /> : undefined}
             onPress={() => { if (!isSaving && !saved) { setCategoryDraft(model.categoryId); setPicker('category'); } }} />
-          <Panel>
+          {componentsLoaded && hasOtherItems ? <Panel>
             <SheetAction icon="plus" label="Include budget items"
-              hint={model.componentBudgetIds.length ? `${model.componentBudgetIds.length} selected` : 'Count their transactions here'}
+              hint={includedNames || 'Count their transactions here'}
               onPress={() => { if (!isSaving && !saved) openComponents('include'); }} />
             <View style={[styles.divider, { backgroundColor: colors.softBorder }]} />
-            <SheetAction icon="split" label="Exclude budget items"
-              hint={model.excludedComponentBudgetItemIds.length ? `${model.excludedComponentBudgetItemIds.length} selected` : 'Leave their transactions out'}
+            <SheetAction leading={<Text style={[typography.contentHeading, { color: colors.informationText }]}>−</Text>} label="Exclude budget items"
+              hint={excludedNames || 'Leave their transactions out'}
               onPress={() => { if (!isSaving && !saved) openComponents('exclude'); }} />
-          </Panel>
+          </Panel> : componentsLoaded ? <FeedbackNotice title="No other budget items yet"
+            message={`Once you have other items in ${monthName.format(new Date(budget.month.slice(0, 10) + 'T00:00:00Z'))}, you can include or exclude them here.`}
+            tone="info" variant="panel" /> : <LoadBoundary state={itemState} loadingLabel="Loading budget items"
+              failureTitle="Couldn’t load budget items" empty={false} emptyTitle="" emptyMessage="" onRetry={() => { void itemState.refresh(); }}>{null}</LoadBoundary>}
           <View style={styles.row}>
-            <Text accessibilityRole="header" style={[typography.contentHeading, styles.fill, { color: colors.text }]}>Matching rules</Text>
+            {model.rules.length ? <Pressable accessibilityRole="button" accessibilityLabel="Matching rules" accessibilityState={{ expanded: rulesExpanded }}
+              style={[styles.row, styles.fill, styles.ruleToggle]} onPress={() => setRulesExpanded((expanded) => !expanded)}>
+              <Text style={[typography.contentHeading, { color: colors.text }]}>Matching rules</Text>
+              <View style={rulesExpanded ? styles.up : undefined}><ControlIcon name="chevron-down" color={colors.muted} size={16} /></View>
+            </Pressable> : <Text accessibilityRole="header" style={[typography.contentHeading, styles.fill, { color: colors.text }]}>Matching rules</Text>}
             <ActionButton label="Add rule" icon="plus" variant="secondary" disabled={isSaving || !!saved}
-              onPress={() => { model.resetRule(); setPicker('rule'); }} />
+              onPress={() => { model.resetRule(); setRulesExpanded(true); setPicker('rule'); }} />
           </View>
-          <Text style={[typography.caption, { color: colors.muted }]}>Match transactions by bank category, description or both.</Text>
-          {model.rules.map((rule, index) => <SheetAction key={index} icon="category"
-            label={rule.name || rule.category || rule.descriptionValue || 'Matching rule'}
-            hint={[rule.provider, rule.category, rule.descriptionValue].filter(Boolean).join(' · ')}
-            onPress={() => { if (!isSaving && !saved) { setRuleIndex(index); setPicker('ruleActions'); } }} />)}
+          {!model.rules.length ? <Text style={[typography.caption, { color: colors.muted }]}>Match transactions by bank category, description or both.</Text> : null}
+          {rulesExpanded ? groupMatchingRules(model.rules).map(({ rule, indexes, providers }) => {
+            const label = rule.name || rule.category || rule.descriptionValue || 'Matching rule';
+            const provider = providers.map((name) => bankProviderPresentation(name).label).join(', ');
+            const match = descriptionMatchTypes.find(({ value }) => value === rule.descriptionMatchType)?.label;
+            return <Panel key={indexes[0]} style={styles.row}>
+              {providers.length ? <View style={styles.ruleProviders}>{providers.slice(0, 3).map((name) =>
+                <BankProviderIcon key={name} provider={name} size={providers.length > 1 ? 24 : 36} />)}</View> : <ControlIcon name="category" color={colors.muted} />}
+              <View style={styles.fill}>
+                <Text style={[typography.contentHeading, { color: colors.text }]}>{label}</Text>
+                {provider || rule.category ? <Text style={[typography.caption, { color: colors.muted }]}>{[provider, rule.category].filter(Boolean).join(' · ')}</Text> : null}
+                {match && rule.descriptionValue ? <Text style={[typography.caption, { color: colors.muted }]}>{match} “{rule.descriptionValue}”</Text> : null}
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Edit rule: ${label}`} disabled={isSaving || !!saved}
+                style={styles.edit} onPress={() => { model.editRule(indexes[0], indexes); setPicker('rule'); }}>
+                <ControlIcon name="edit" color={colors.text} size={20} />
+              </Pressable>
+            </Panel>;
+          }) : null}
           {model.selectedComponentTotal > model.resolvedAmount ? <FeedbackNotice title="Included items exceed the planned amount" /> : null}
           {model.componentDatesError ? <FeedbackNotice title={model.componentDatesError} /> : null}
           {model.error ? <FeedbackNotice title={model.error} message="Your draft is still here." /> : null}
@@ -298,6 +340,10 @@ const styles = StyleSheet.create({
   amountOption: { flex: 1, minHeight: 44 },
   divider: { height: StyleSheet.hairlineWidth },
   progress: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  ruleProviders: { flexDirection: 'row', gap: spacing.xs },
+  ruleToggle: { minHeight: 44 },
+  up: { transform: [{ rotate: '180deg' }] },
+  edit: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   stepBadge: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   stepLine: { width: 24, height: StyleSheet.hairlineWidth },
   back: { position: 'absolute', left: 0, paddingHorizontal: spacing.md, height: 44, justifyContent: 'center', borderRadius: radius.sm },

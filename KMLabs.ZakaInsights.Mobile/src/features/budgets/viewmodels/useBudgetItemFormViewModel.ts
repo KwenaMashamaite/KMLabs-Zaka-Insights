@@ -38,9 +38,12 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
   const [ruleDescription, setRuleDescription] = useState('');
   const [descriptionMatchType, setDescriptionMatchType] = useState<DescriptionMatchType | null>(null);
   const [descriptionSearch, setDescriptionSearch] = useState('');
-  const [editingRuleIndex, setEditingRuleIndex] = useState<number | null>(null);
+  const [editingRuleIndexes, setEditingRuleIndexes] = useState<number[]>([]);
+  const editingRuleIndex = editingRuleIndexes[0] ?? null;
 
   const loadRuleOptions = useCallback((signal: AbortSignal) => client.getRuleOptions(signal), [client]);
+  const loadCustomCategories = useCallback((signal: AbortSignal) => client.getCustomCategories(signal), [client]);
+  const customCategoriesState = useLoadBoundary(`budget-rule-custom-categories:${budget.id}:${budget.month}`, loadCustomCategories, picker === 'rule');
   const loadCategories = useCallback((signal: AbortSignal) => client.getTransactionCategories(signal), [client]);
   const rulesState = useLoadBoundary(`budget-rule-options:${budget.id}:${budget.month}`, loadRuleOptions, picker === 'rule');
   const categoriesState = useLoadBoundary(`budget-categories:${budget.id}:${budget.month}`, loadCategories, picker === 'category');
@@ -75,7 +78,7 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
     setRuleDescription('');
     setDescriptionMatchType(null);
     setDescriptionSearch('');
-    setEditingRuleIndex(null);
+    setEditingRuleIndexes([]);
   }, []);
 
   const addRule = useCallback(() => {
@@ -95,26 +98,27 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
       if (editingRuleIndex == null) {
         return [...current, ...newRules];
       }
-      return current.flatMap((rule, index) => index === editingRuleIndex ? newRules : [rule]);
+      return current.flatMap((rule, index) => index === editingRuleIndex ? newRules : editingRuleIndexes.includes(index) ? [] : [rule]);
     });
     resetRule();
     return true;
-  }, [canAddRule, descriptionMatchType, editingRuleIndex, resetRule, ruleCategory, ruleDescription, ruleName, ruleProviders]);
+  }, [canAddRule, descriptionMatchType, editingRuleIndex, editingRuleIndexes, resetRule, ruleCategory, ruleDescription, ruleName, ruleProviders]);
 
-  const editRule = useCallback((index: number) => {
+  const editRule = useCallback((index: number, relatedIndexes = [index]) => {
     const rule = rules[index];
     if (!rule) {
       return;
     }
-    setEditingRuleIndex(index);
+    setEditingRuleIndexes(relatedIndexes);
     setRuleName(rule.name ?? '');
-    setRuleProviders(rule.provider ? [rule.provider] : []);
+    setRuleProviders(unique(relatedIndexes.map((itemIndex) => rules[itemIndex]?.provider ?? '')));
     setRuleCategory(rule.category ?? '');
     setRuleDescription(rule.descriptionValue ?? '');
     setDescriptionMatchType(rule.descriptionMatchType ?? null);
     setError(null);
   }, [rules]);
 
+  const removeEditingRules = useCallback(() => setRules((current) => current.filter((_, index) => !editingRuleIndexes.includes(index))), [editingRuleIndexes]);
   const removeRule = useCallback((index: number) => setRules((current) => current.filter((_, itemIndex) => itemIndex !== index)), []);
 
   const save = useCallback(async () => {
@@ -183,6 +187,7 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
     icon,
     rulesState,
     categoriesState,
+    customCategoriesState,
     readOnly,
     resetRule,
     selectedComponentTotal,
@@ -194,6 +199,7 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
     percentage,
     providers,
     removeRule,
+    removeEditingRules,
     resolvedAmount,
     ruleCategory,
     ruleDescription,

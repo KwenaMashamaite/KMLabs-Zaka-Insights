@@ -17,6 +17,7 @@ interface TransactionCategoryPickerContentProps {
   state?: LoadSnapshot<FilterCategoryChoices> & { refresh: () => Promise<void> };
   allowAny?: boolean;
   bankGuidance: string;
+  customGuidance?: string;
   onSelect: (category: string) => void;
 }
 
@@ -24,7 +25,7 @@ const tabs = [{ value: 'bank', label: 'Bank categories' }, { value: 'custom', la
 const equals = (a: string, b?: string) => b !== undefined && categoryPickerKey(a) === categoryPickerKey(b);
 
 /** One category-choice design for transaction filters, edits, split lines and matching rules. */
-export function TransactionCategoryPickerContent({ selected, choices, state, allowAny = false, bankGuidance, onSelect }: TransactionCategoryPickerContentProps) {
+export function TransactionCategoryPickerContent({ selected, choices, state, allowAny = false, bankGuidance, customGuidance = 'Your own categories are available across all banks.', onSelect }: TransactionCategoryPickerContentProps) {
   const data = choices ?? state?.data;
   const [tab, setTab] = useState<'bank' | 'custom'>(() => data?.custom.some(({ name }) => equals(name, selected)) ? 'custom' : 'bank');
   const initialTabResolved = useRef(Boolean(data));
@@ -40,7 +41,7 @@ export function TransactionCategoryPickerContent({ selected, choices, state, all
   const matches = options.filter(({ name }) => categoryPickerKey(name).includes(categoryPickerKey(search)));
   return <>
     <UnderlineTabs appearance="unfilled" options={tabs} value={tab} onChange={(value) => { initialTabResolved.current = true; setTab(value); setSearch(''); }} />
-    <GroupingHint>{tab === 'bank' ? bankGuidance : 'Your own categories are available across all banks.'}</GroupingHint>
+    <GroupingHint>{tab === 'bank' ? bankGuidance : customGuidance}</GroupingHint>
     <SearchField accessibilityLabel={'Search ' + tab + ' categories'} placeholder={'Search ' + tab + ' categories'} value={search} onChangeText={setSearch} />
     {allowAny ? <FilterChoiceRow label="Any category" leading={<TransactionCategoryArtwork category="Any category" size={30} />}
       selected={selected === ''} onPress={() => onSelect('')} /> : null}

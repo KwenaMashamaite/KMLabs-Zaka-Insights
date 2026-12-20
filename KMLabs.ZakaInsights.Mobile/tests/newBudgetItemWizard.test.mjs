@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
+import * as formRules from '../src/features/budgets/viewmodels/budgetItemFormRules.ts';
+const { groupMatchingRules } = formRules;
 
 const element = (type, props, key) => ({ type, props, key });
 const find = (node, type) => Array.isArray(node) ? node.flatMap((child) => find(child, type))
@@ -36,6 +38,7 @@ function harness(extra = {}) {
         },
         useCallback: (callback) => callback,
         useEffect() {},
+        useRef: (initial) => ({ current: initial }),
       },
       AppThemeProvider: { useAppTheme: () => ({ colors: {} }) },
       layoutTokens: { spacing: {}, radius: {}, typography: {} },
@@ -82,6 +85,9 @@ test('new item moves from Details to Matching, applies a category and preserves 
     save: async () => { model.saved = { name: model.name, categoryId: model.categoryId }; return { id: 1, name: model.name }; },
   };
   const h = harness({
+    budgetItemFormRules: { groupMatchingRules },
+    DescriptionMatchType: { descriptionMatchTypes: [{ value: 2, label: 'Contains' }] },
+    bankProviderPresentation: { bankProviderPresentation: (name) => ({ label: name }) },
     native: { usePreventRemove() {} },
     budgetPeriodRules: { canonicalBudgetMonth: () => '2026-11' },
     useLoadBoundary: { useLoadBoundary: () => ({}) },
@@ -103,6 +109,16 @@ test('new item moves from Details to Matching, applies a category and preserves 
   render().props.onClose();
   action(render(), 'Continue').onPress();
   assert.equal(action(render(), 'Create budget item').disabled, true);
+  assert.equal(find(render(), 'FeedbackNotice').some(({ title }) => title === 'No other budget items yet'), true);
+  assert.equal(find(render(), 'SheetAction').some(({ label }) => label === 'Include budget items'), false);
+  model.rules = [
+    { provider: 'Capitec', descriptionValue: 'COFFEE', descriptionMatchType: 2, name: 'Coffee purchases' },
+    { provider: 'Discovery', descriptionValue: 'COFFEE', descriptionMatchType: 2, name: 'Coffee purchases' },
+  ];
+  assert.equal(find(render(), 'Pressable').filter(({ accessibilityLabel }) => accessibilityLabel === 'Edit rule: Coffee purchases').length, 1);
+  find(render(), 'Pressable').find(({ accessibilityLabel }) => accessibilityLabel === 'Matching rules').onPress();
+  assert.equal(find(render(), 'Pressable').some(({ accessibilityLabel }) => accessibilityLabel === 'Edit rule: Coffee purchases'), false);
+  model.rules = [];
   find(render(), 'BudgetSetupField').find(({ label }) => label.startsWith('Category group')).onPress();
   find(render(), 'BudgetSetupChoice').find(({ label }) => label === 'Dining Out').onPress();
   assert.equal(model.categoryId, null);
@@ -113,4 +129,43 @@ test('new item moves from Details to Matching, applies a category and preserves 
   action(render(), 'Continue').onPress();
   await action(render(), 'Create budget item').onPress();
   assert.deepEqual(model.saved, { name: 'Food & dining', categoryId: 7 });
+});
+
+test('editing a two-bank custom rule replaces both provider entries and saves the real request', async () => {
+  const h = harness({
+    budgetItemFormRules: formRules,
+    budgetFormatting: { monthInputDate: (value) => value },
+    budgetIconCatalog: { defaultBudgetIconKey: 'budget' },
+    useLoadBoundary: { useLoadBoundary: (key) => ({ data: key.includes('options') ? [
+      { provider: 'Capitec', categories: ['Coffee'], descriptions: ['COFFEE SHOP'], descriptionsByCategory: [{ category: 'Coffee', descriptions: ['COFFEE SHOP'] }] },
+      { provider: 'Discovery', categories: ['Coffee'], descriptions: ['CAFE'], descriptionsByCategory: [{ category: 'Coffee', descriptions: ['CAFE'] }] },
+    ] : [] }) },
+  });
+  const { useBudgetItemFormViewModel } = load('../src/features/budgets/viewmodels/useBudgetItemFormViewModel.ts', h.modules);
+  let sent;
+  const client = { createBudgetItem: async (request) => { sent = request; return { id: 1 }; } };
+  const period = { id: 1, month: '2026-11-01', availableAmount: 33000, periodStartDate: '2026-10-25', periodEndDate: '2026-11-24' };
+  const render = () => { h.reset(); return useBudgetItemFormViewModel(client, period, [], undefined, 'rule'); };
+  let model = render();
+  model.setName('Food & dining');
+  model.setAmount('5000');
+  model.setRuleName('Coffee purchases');
+  model.setRuleProviders(['Capitec', 'Discovery']);
+  model.setRuleCategory('Coffee');
+  model.setRuleDescription('COFFEE SHOP');
+  model.setDescriptionMatchType(1);
+  assert.equal(render().addRule(), true);
+  model = render();
+  assert.equal(model.rules.length, 2);
+  model.editRule(0, [0, 1]);
+  model = render();
+  assert.deepEqual(model.ruleProviders, ['Capitec', 'Discovery']);
+  model.setDescriptionMatchType(2);
+  model.setRuleDescription('COFFEE');
+  assert.equal(render().addRule(), true);
+  await render().save();
+  assert.deepEqual(sent.rules.map(({ provider, category, descriptionMatchType, descriptionValue }) =>
+    [provider, category, descriptionMatchType, descriptionValue]), [
+    ['Capitec', 'Coffee', 2, 'COFFEE'], ['Discovery', 'Coffee', 2, 'COFFEE'],
+  ]);
 });

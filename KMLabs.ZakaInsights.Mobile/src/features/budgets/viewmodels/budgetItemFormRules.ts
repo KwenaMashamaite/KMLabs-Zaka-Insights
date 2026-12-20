@@ -1,3 +1,4 @@
+import type { CreateBudgetRuleRequest } from '../models/CreateBudgetRuleRequest';
 import type { BudgetAmountEntryMode } from '../models/BudgetAmountEntryMode';
 
 export function roundBudgetAmount(value: number): number {
@@ -38,4 +39,16 @@ export function isBudgetRuleValid(providers: string[], category: string, descrip
   if (!value) return true;
   if (match === 1) return exactOptions.some((option) => option.trim() === value);
   return match === 2 || match === 3;
+}
+
+export function groupMatchingRules(rules: CreateBudgetRuleRequest[]) {
+  const groups = new Map<string, { rule: CreateBudgetRuleRequest; indexes: number[]; providers: string[] }>();
+  rules.forEach((rule, index) => {
+    const key = JSON.stringify([rule.name ?? null, rule.category ?? null, rule.descriptionMatchType ?? null, rule.descriptionValue ?? null]);
+    const group = groups.get(key) ?? { rule, indexes: [], providers: [] };
+    group.indexes.push(index);
+    if (rule.provider && !group.providers.includes(rule.provider)) group.providers.push(rule.provider);
+    groups.set(key, group);
+  });
+  return [...groups.values()];
 }
