@@ -39,12 +39,35 @@ export function sharedBankRuleCategories(
   providers: readonly string[],
   options: readonly { provider: string; categories: readonly string[] }[],
 ): string[] {
+  return sharedProviderRuleValues(providers, (provider) => options.find((option) => option.provider === provider)?.categories ?? []);
+}
+
+export function sharedRuleDescriptions(
+  providers: readonly string[],
+  options: readonly {
+    provider: string;
+    descriptions: readonly string[];
+    descriptionsByCategory: readonly { category: string; descriptions: readonly string[] }[];
+  }[],
+  category: string,
+): string[] {
+  const key = budgetRuleCategoryKey(category);
+  return sharedProviderRuleValues(providers, (provider) => {
+    const option = options.find((entry) => entry.provider === provider);
+    if (!option) return [];
+    if (!key) return option.descriptions;
+    return option.descriptionsByCategory
+      .filter((group) => budgetRuleCategoryKey(group.category) === key)
+      .flatMap((group) => group.descriptions);
+  }).sort((a, b) => a.localeCompare(b));
+}
+
+function sharedProviderRuleValues(providers: readonly string[], valuesFor: (provider: string) => readonly string[]): string[] {
   const [first, ...rest] = [...new Set(providers)];
   if (!first) return [];
-  const categoriesFor = (provider: string) => options.find((option) => option.provider === provider)?.categories ?? [];
-  const common = new Map(categoriesFor(first).filter((name) => name.trim()).map((name) => [budgetRuleCategoryKey(name), name.trim()]));
+  const common = new Map(valuesFor(first).filter((name) => name.trim()).map((name) => [budgetRuleCategoryKey(name), name.trim()]));
   for (const provider of rest) {
-    const available = new Set(categoriesFor(provider).map(budgetRuleCategoryKey));
+    const available = new Set(valuesFor(provider).map(budgetRuleCategoryKey));
     for (const key of common.keys()) {
       if (!available.has(key)) common.delete(key);
     }
@@ -64,7 +87,7 @@ export function isBudgetRuleValid(providers: string[], category: string, descrip
   const value = description.trim();
   if (!providers.length || (!category.trim() && !value)) return false;
   if (!value) return true;
-  if (match === 1) return exactOptions.some((option) => option.trim() === value);
+  if (match === 1) return exactOptions.some((option) => budgetRuleCategoryKey(option) === budgetRuleCategoryKey(value));
   return match === 2 || match === 3;
 }
 
