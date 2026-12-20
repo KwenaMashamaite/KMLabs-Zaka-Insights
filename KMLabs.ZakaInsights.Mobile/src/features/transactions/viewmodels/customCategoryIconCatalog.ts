@@ -34,12 +34,34 @@ const granularIcons: CustomCategoryIconOption[] = granular.map(([key, label, gro
   sprite: { column: index % customCategoryAtlasColumns, row: Math.floor(index / customCategoryAtlasColumns) },
 }));
 
+const personalCareIcons: CustomCategoryIconOption[] = [
+  { key: 'custom-barber', label: 'Barber', group: 'Personal care', keywords: 'barbershop fade lineup men haircut buzz cut clipper',
+    source: require('../../../../assets/category-icons/personal-care/barber.webp') },
+  { key: 'custom-hair-salon', label: 'Hair salon', group: 'Personal care', keywords: 'hairdresser haircut styling braids weave extensions colouring colour blow dry',
+    source: require('../../../../assets/category-icons/personal-care/hair-salon.webp') },
+  { key: 'custom-makeup', label: 'Makeup', group: 'Personal care', keywords: 'make up cosmetics lipstick mascara foundation eyeshadow beauty',
+    source: require('../../../../assets/category-icons/personal-care/makeup.webp') },
+  { key: 'custom-skincare', label: 'Skincare', group: 'Personal care', keywords: 'skin care cleanser moisturiser moisturizer sunscreen serum lotion skincare products',
+    source: require('../../../../assets/category-icons/personal-care/skincare.webp') },
+  { key: 'custom-nail-care', label: 'Nail care', group: 'Personal care', keywords: 'nails manicure pedicure nail salon acrylic gel polish',
+    source: require('../../../../assets/category-icons/personal-care/nail-care.webp') },
+  { key: 'custom-fragrance', label: 'Fragrance', group: 'Personal care', keywords: 'perfume cologne aftershave scent eau de toilette parfum',
+    source: require('../../../../assets/category-icons/personal-care/fragrance.webp') },
+  { key: 'custom-beard-care', label: 'Beard and shaving', group: 'Personal care', keywords: 'beard trim beard oil shaving razor grooming beard care',
+    source: require('../../../../assets/category-icons/personal-care/beard-care.webp') },
+  { key: 'custom-spa', label: 'Spa and massage', group: 'Personal care', keywords: 'massage spa wellness treatment facial salon relaxation',
+    source: require('../../../../assets/category-icons/personal-care/spa.webp') },
+  { key: 'custom-hair-products', label: 'Hair products', group: 'Personal care', keywords: 'shampoo conditioner hair oil gel hair care products',
+    source: require('../../../../assets/category-icons/personal-care/hair-products.webp') },
+];
+
 const generalIcons: CustomCategoryIconOption[] = budgetIconOptions.map((option) => {
+  if (option.key === 'personal-care') return { ...option, group: 'Personal care' };
   if (['phone', 'internet'].includes(option.key)) return { ...option, group: 'Phone and internet' };
   if (option.group === 'Transport') return { ...option, group: 'Car and transport' };
   if (['entertainment', 'events', 'gaming', 'streaming', 'sports'].includes(option.key)) return { ...option, group: 'Entertainment' };
   return option;
-});
+}).concat(personalCareIcons);
 
 const moneyFlowIcons: CustomCategoryIconOption[] = [
   { key: 'money-in', label: 'Money in', group: 'Money flow', keywords: 'inflow incoming credit received deposit income',
