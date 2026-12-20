@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
-import { resolveBudgetAmount, roundBudgetAmount, validateItemDates } from './budgetItemFormRules';
+import { isBudgetRuleValid, resolveBudgetAmount, roundBudgetAmount, validateItemDates } from './budgetItemFormRules';
 import { Budget } from '../models/Budget';
 import { BudgetAmountEntryMode } from '../models/BudgetAmountEntryMode';
 import { BudgetItem } from '../models/BudgetItem';
@@ -66,8 +66,7 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
   const isSaveDisabled = readOnly || (!componentDataAvailable && selectedIds.size > 0) || isSaving || !name.trim() || resolvedAmount <= 0 || !!datesError || !!componentDatesError ||
     (!categoryId && rules.length === 0 && componentBudgetIds.length === 0 && excludedComponentBudgetItemIds.length === 0) ||
     selectedComponentTotal > resolvedAmount;
-  const canAddRule = ruleProviders.length > 0 && (!!ruleCategory.trim() || !!ruleDescription.trim()) &&
-    (!ruleDescription.trim() || descriptionMatchType !== null);
+  const canAddRule = isBudgetRuleValid(ruleProviders, ruleCategory, ruleDescription, descriptionMatchType, filteredDescriptions);
 
   const resetRule = useCallback(() => {
     setRuleName('');
@@ -81,7 +80,7 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
 
   const addRule = useCallback(() => {
     const value = ruleDescription.trim();
-    if (ruleProviders.length === 0 || (!ruleCategory.trim() && !value) || (value && !descriptionMatchType)) {
+    if (!canAddRule) {
       return false;
     }
 
@@ -100,7 +99,7 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
     });
     resetRule();
     return true;
-  }, [descriptionMatchType, editingRuleIndex, resetRule, ruleCategory, ruleDescription, ruleName, ruleProviders]);
+  }, [canAddRule, descriptionMatchType, editingRuleIndex, resetRule, ruleCategory, ruleDescription, ruleName, ruleProviders]);
 
   const editRule = useCallback((index: number) => {
     const rule = rules[index];

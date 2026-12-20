@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { applyComponentTreatment, resolveBudgetAmount, validateItemDates } from '../src/features/budgets/viewmodels/budgetItemFormRules.ts';
+import { applyComponentTreatment, isBudgetRuleValid, resolveBudgetAmount, validateItemDates } from '../src/features/budgets/viewmodels/budgetItemFormRules.ts';
 
 test('amount mode and percentages resolve against the available slice without accepting invalid numbers', () => {
   assert.equal(resolveBudgetAmount('amount', '350.25', '17.5', 1000), 350.25);
   assert.equal(resolveBudgetAmount('percentage', '350.25', '17.5', 1000), 175);
   assert.equal(resolveBudgetAmount('percentage', '350.25', '100', 1000), 1000);
+  assert.equal(resolveBudgetAmount('amount', '350,25', '', 1000), 350.25);
+  assert.equal(resolveBudgetAmount('percentage', '', '17,5', 1000), 175);
   for (const value of ['101', 'Infinity', 'NaN', '-1', '0', '']) {
     assert.equal(resolveBudgetAmount('percentage', '350.25', value, 1000), 0);
   }
@@ -23,4 +25,14 @@ test('include, exclude and neither never send the same component in both arrays'
   assert.deepEqual(applyComponentTreatment(4, 'exclude', [2, 4], [3]), { included: [2], excluded: [3, 4] });
   assert.deepEqual(applyComponentTreatment(4, 'include', [2], [3, 4]), { included: [2, 4], excluded: [3] });
   assert.deepEqual(applyComponentTreatment(4, 'neither', [2], [3, 4]), { included: [2], excluded: [3] });
+});
+
+test('an exact rule accepts an imported description only in the current scope', () => {
+  const options = ['COFFEE SHOP'];
+  assert.equal(isBudgetRuleValid(['Discovery'], '', 'COFFEE SHOP', 1, options), true);
+  assert.equal(isBudgetRuleValid(['Discovery'], 'Groceries', 'UNKNOWN', 1, options), false);
+  assert.equal(isBudgetRuleValid(['Discovery'], 'Groceries', '', null, options), true);
+  assert.equal(isBudgetRuleValid(['Discovery'], '', 'COFFEE', 2, options), true);
+  assert.equal(isBudgetRuleValid(['Discovery'], '', 'COFFEE', null, options), false);
+  assert.equal(isBudgetRuleValid([], 'Groceries', '', null, options), false);
 });

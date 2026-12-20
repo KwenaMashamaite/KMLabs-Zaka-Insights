@@ -19,9 +19,12 @@ function editor() {
   const slots = [];
   const model = {
     providers: ['Discovery'], ruleProviders: [], ruleCategory: '', filteredCategories: ['Groceries'],
-    ruleName: 'Keep draft', ruleDescription: '', filteredDescriptions: [], descriptionMatchType: null,
+    ruleName: 'Keep draft', ruleDescription: '', filteredDescriptions: ['COFFEE SHOP', 'GROCERY STORE'], descriptionMatchType: null,
     editingRuleIndex: null, canAddRule: false, rulesState: { data: {} },
     setRuleProviders: (providers) => { model.ruleProviders = providers; },
+    setRuleCategory: (category) => { model.ruleCategory = category; },
+    setRuleDescription: (description) => { model.ruleDescription = description; },
+    setDescriptionMatchType: (match) => { model.descriptionMatchType = match; },
   };
   const modules = {
     'react/jsx-runtime': { jsx: element, jsxs: element, Fragment: 'Fragment' },
@@ -31,9 +34,11 @@ function editor() {
       if (!(id in slots)) slots[id] = initial;
       return [slots[id], (value) => { slots[id] = typeof value === 'function' ? value(slots[id]) : value; }];
     } },
+    bankProviderPresentation: { bankProviderPresentation: (name) => ({ label: name }) },
     AppThemeProvider: { useAppTheme: () => ({ colors: {} }) },
     layoutTokens: { spacing: {}, typography: {} },
-    DescriptionMatchType: { descriptionMatchTypes: [] },
+    useLoadRefreshControl: { useLoadRefreshControl: () => null },
+    DescriptionMatchType: { descriptionMatchTypes: [{ value: 1, label: 'Equals' }, { value: 2, label: 'Contains' }] },
   };
   const exports = {};
   new Function('require', 'exports', js)((path) => {
@@ -70,8 +75,8 @@ test('close dismisses an untouched rule editor without needing a valid rule', ()
 test('after dismissing a picker, close still dismisses the rule editor', () => {
   const { render, dismiss, model, closed } = editor();
   const choose = (label) => find(render(), 'SelectField').find((f) => f.label === label).onPress();
-  choose('Providers');
-  find(render(), 'SelectablePanel')[0].onPress();
+  choose('Statement providers');
+  find(render(), 'BudgetSetupChoice')[0].onPress();
   dismiss();
   assert.equal(render().props.title, 'Add matching rule');
   assert.equal(closed(), 0);
@@ -84,13 +89,52 @@ test('after dismissing a picker, close still dismisses the rule editor', () => {
   assert.equal(closed(), 1);
 });
 
-test('Done applies the choice and leaves the form dismissible', () => {
+test('Apply commits the choice and leaves the form dismissible', () => {
   const { render, dismiss, model, closed } = editor();
-  find(render(), 'SelectField').find((f) => f.label === 'Providers').onPress();
-  find(render(), 'SelectablePanel')[0].onPress();
-  find(render(), 'ActionButton').find((a) => a.label === 'Done').onPress();
+  find(render(), 'SelectField').find((f) => f.label === 'Statement providers').onPress();
+  find(render(), 'BudgetSetupChoice')[0].onPress();
+  find(render(), 'ActionButton').find((a) => a.label === 'Apply').onPress();
   assert.deepEqual(model.ruleProviders, ['Discovery']);
   assert.equal(render().props.title, 'Add matching rule');
   dismiss();
   assert.equal(closed(), 1);
+});
+
+test('Equals only selects real imported descriptions, and the search narrows the draft choices', () => {
+  const { render, model } = editor();
+  model.ruleProviders = ['Discovery'];
+  model.ruleCategory = 'Groceries';
+  model.descriptionMatchType = 1;
+  assert.equal(find(render(), 'TextField').some(({ label }) => label === 'Transaction description (optional)'), false);
+  find(render(), 'SelectField').find(({ label }) => label === 'Transaction description (optional)').onPress();
+  assert.equal(render().props.subtitle, 'Discovery · Groceries');
+  find(render(), 'SearchField')[0].onChangeText('coffee');
+  assert.deepEqual(find(render(), 'BudgetSetupChoice').map(({ label }) => label), ['COFFEE SHOP']);
+  find(render(), 'BudgetSetupChoice')[0].onPress();
+  assert.equal(model.ruleDescription, '');
+  find(render(), 'ActionButton').find(({ label }) => label === 'Apply').onPress();
+  assert.equal(model.ruleDescription, 'COFFEE SHOP');
+  assert.equal(model.descriptionMatchType, 1);
+});
+
+test('changing statement category clears an exact description from the old scope', () => {
+  const { render, model } = editor();
+  model.ruleProviders = ['Discovery'];
+  model.ruleCategory = 'Old category';
+  model.ruleDescription = 'COFFEE SHOP';
+  model.descriptionMatchType = 1;
+  find(render(), 'SelectField').find(({ label }) => label === 'Statement category (optional)').onPress();
+  find(render(), 'BudgetSetupChoice').find(({ label }) => label === 'Groceries').onPress();
+  find(render(), 'ActionButton').find(({ label }) => label === 'Apply').onPress();
+  assert.equal(model.ruleCategory, 'Groceries');
+  assert.equal(model.ruleDescription, '');
+});
+
+test('Contains still allows text rather than requiring an imported description', () => {
+  const { render, model } = editor();
+  model.ruleProviders = ['Discovery'];
+  model.descriptionMatchType = 2;
+  assert.equal(find(render(), 'SelectField').some(({ label }) => label === 'Transaction description (optional)'), false);
+  find(render(), 'TextField').find(({ label }) => label === 'Transaction description (optional)').onChangeText('COFFEE');
+  assert.equal(model.ruleDescription, 'COFFEE');
 });

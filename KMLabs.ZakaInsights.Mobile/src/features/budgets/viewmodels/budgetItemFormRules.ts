@@ -5,7 +5,9 @@ export function roundBudgetAmount(value: number): number {
 }
 
 export function resolveBudgetAmount(mode: BudgetAmountEntryMode, amount: string, percentage: string, available: number): number {
-  const value = Number(mode === 'amount' ? amount : percentage);
+  const input = (mode === 'amount' ? amount : percentage).trim();
+  if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(input)) return 0;
+  const value = Number(input.replace(',', '.'));
   if (!Number.isFinite(value) || value <= 0 || (mode === 'percentage' && value > 100)) return 0;
   return roundBudgetAmount(mode === 'percentage' ? value * available / 100 : value);
 }
@@ -28,4 +30,12 @@ export function applyComponentTreatment(id: number, treatment: ComponentTreatmen
     included: treatment === 'include' ? [...included.filter((value) => value !== id), id] : included.filter((value) => value !== id),
     excluded: treatment === 'exclude' ? [...excluded.filter((value) => value !== id), id] : excluded.filter((value) => value !== id),
   };
+}
+
+export function isBudgetRuleValid(providers: string[], category: string, description: string, match: number | null, exactOptions: string[]): boolean {
+  const value = description.trim();
+  if (!providers.length || (!category.trim() && !value)) return false;
+  if (!value) return true;
+  if (match === 1) return exactOptions.some((option) => option.trim() === value);
+  return match === 2 || match === 3;
 }
