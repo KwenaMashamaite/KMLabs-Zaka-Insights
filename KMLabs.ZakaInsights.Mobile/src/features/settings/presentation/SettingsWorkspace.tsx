@@ -1,3 +1,4 @@
+import { SuccessToastScope } from '../../../shared/feedback/SuccessToastScope';
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { BackLink, SegmentedControl, SettingRow, SettingsLayout, SettingsNotice } from 'kmlabs.components.reactnative';
@@ -97,7 +98,7 @@ export function SettingsWorkspace({ client, chatClient, passwordClient, tokenCli
   };
 
   return <SettingsPanelContext.Provider value={panelContext}>
-    <SettingsLayout tabAppearance="unfilled" screen={{ title: 'Settings', subtitle: 'Tune how ZakaInsights works for you.',
+    <SuccessToastScope><SettingsLayout tabAppearance="unfilled" screen={{ title: 'Settings', subtitle: 'Tune how ZakaInsights works for you.',
       description: 'Configure application behaviour and preferences.',
       onRefresh: query.trim() ? undefined : () => void refresh(), refreshing }}
       query={query} results={results} onSearch={(value) => { if (!blocked) setQuery(value); }}
@@ -118,7 +119,7 @@ export function SettingsWorkspace({ client, chatClient, passwordClient, tokenCli
           description="Choose how long to keep saved chats." icon="clock">
           <SettingsNotice text="Chat history preferences are unavailable." />
         </SettingsPanelFrame> : child === 'history' ? <>{show('chatRetention')}<ChatHistoryDeletionSettings client={chatClient} /></> : show(child)}
-    </SettingsLayout>
+    </SettingsLayout></SuccessToastScope>
   </SettingsPanelContext.Provider>;
 }
 

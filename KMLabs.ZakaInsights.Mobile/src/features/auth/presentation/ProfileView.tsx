@@ -1,3 +1,4 @@
+import { SuccessFeedback } from '../../../shared/feedback/SuccessFeedback';
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import type { AppError } from '../../../shared/errors/AppError';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
@@ -97,7 +98,7 @@ export function ProfileView({ client, onBack, onProfileSaved, onAccountDeleted }
       refreshControl={busy ? undefined : refreshControl} contentStyle={styles.content}>
       <View style={styles.content}>
         <View style={styles.stack}>
-          {saved ? <FeedbackNotice title="Profile updated" tone="success" actionLabel="Dismiss" onAction={() => setSaved(false)} /> : null}
+          {saved ? <SuccessFeedback title="Profile updated" onShown={() => setSaved(false)} /> : null}
           <LoadBoundary state={state} loadingLabel="Loading profile" failureTitle="Couldn’t load your profile" empty={!profile}
             emptyTitle="No profile available" emptyMessage="Refresh to check your profile." onRetry={refresh}>
             {profile ? <>

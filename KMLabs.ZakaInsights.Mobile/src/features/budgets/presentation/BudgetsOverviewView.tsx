@@ -4,7 +4,7 @@ import { useWorkspacePosition } from '../../../application/navigation/useWorkspa
 import { BudgetItemListCard } from './components/BudgetItemListCard';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { Screen } from '../../../shared/components/Screen';
@@ -30,7 +30,7 @@ import { BudgetHealthView } from './components/BudgetHealthView';
 import { BudgetConfirmationSheet } from './components/BudgetConfirmationSheet';
 import { BudgetPeriodCard } from './components/BudgetPeriodCard';
 import { BudgetPeriodSheet } from './components/BudgetPeriodSheet';
-import { BudgetSuccessToast, type BudgetSuccessMessage } from './components/BudgetSuccessToast';
+import { SuccessFeedback } from '../../../shared/feedback/SuccessFeedback';
 import { BudgetWorkspaceTabs } from './components/BudgetWorkspaceTabs';
 
 interface BudgetsOverviewViewProps {
@@ -41,7 +41,6 @@ interface BudgetsOverviewViewProps {
 
 export function BudgetsOverviewView({ client, navigation, savedPeriod }: BudgetsOverviewViewProps) {
   const { colors } = useAppTheme();
-  const [success, setSuccess] = useState<BudgetSuccessMessage | null>(null);
   const [periodSheetVisible, setPeriodSheetVisible] = useState(false);
   const [finalizeKey, setFinalizeKey] = useState<string | null>(null);
   const [deleteKey, setDeleteKey] = useState<string | null>(null);
@@ -63,25 +62,14 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
   const amounts = budget ? budgetAmounts(budget, items) : null;
   const budgetStyles = createBudgetStyles(colors);
 
-  useEffect(() => {
-    const next = savedPeriod?.savedBudgetMonth ? {
-      title: savedPeriod.editedBudget ? 'Budget period updated' : 'Budget period created',
-      detail: formatLongMonth(savedPeriod.savedBudgetMonth),
-    } : savedPeriod?.removedItemName ? {
-      title: 'Budget item removed', detail: savedPeriod.removedItemName,
-    } : savedPeriod?.savedItemName ? {
-      title: 'Budget item saved', detail: savedPeriod.savedItemName,
-    } : null;
-    if (!next) return;
-    setSuccess(next);
-    navigation.setParams({ savedBudgetMonth: undefined, removedItemName: undefined, savedItemName: undefined });
-  }, [navigation, savedPeriod]);
-
-  useEffect(() => {
-    if (!success) return;
-    const timeout = setTimeout(() => setSuccess(null), 2000);
-    return () => clearTimeout(timeout);
-  }, [success]);
+  const success = savedPeriod?.savedBudgetMonth ? {
+    title: savedPeriod.editedBudget ? 'Budget period updated' : 'Budget period created',
+    detail: formatLongMonth(savedPeriod.savedBudgetMonth),
+  } : savedPeriod?.removedItemName ? {
+    title: 'Budget item removed', detail: savedPeriod.removedItemName,
+  } : savedPeriod?.savedItemName ? {
+    title: 'Budget item saved', detail: savedPeriod.savedItemName,
+  } : null;
   const addPeriod = () => navigation.navigate('BudgetPeriodForm', { budgets });
   const addItem = () => {
     if (budget && !budget.isFinalized) navigation.navigate('BudgetItemForm', { budget, items: allItems });
@@ -89,7 +77,6 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
 
   return (
     <Screen edges={['top', 'left', 'right']} refreshControl={refreshControl}
-      overlay={success ? <BudgetSuccessToast message={success} /> : null}
       header={<ScreenHeader title="Budgets" description="Plan your spending and compare it with actual transactions." />}>
       <View style={styles.workspaceTabs}>
         <BudgetWorkspaceTabs active={model.workspaceView} onChange={model.setWorkspaceView} />
@@ -155,6 +142,8 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
         onCancel={() => { setDeleteKey(null); model.clearActionError(); }}
         onConfirm={async () => { if (await model.deletePeriod(deleteKey)) setDeleteKey(null); }}
         styles={budgetStyles} visible={budget !== null && !budget.isFinalized && getBudgetKey(budget) === deleteKey} /> : null}
+      {success ? <SuccessFeedback title={success.title} message={success.detail} onShown={() =>
+        navigation.setParams({ savedBudgetMonth: undefined, removedItemName: undefined, savedItemName: undefined })} /> : null}
     </Screen>
   );
 }

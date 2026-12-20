@@ -1,3 +1,4 @@
+import { SuccessFeedback } from '../../../shared/feedback/SuccessFeedback';
 import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
@@ -6,7 +7,6 @@ import { ActionButton } from '../../../shared/components/ActionButton';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../shared/components/SearchField';
-import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { spacing } from '../../../theme/layoutTokens';
@@ -60,9 +60,8 @@ export function SalaryPayslipsView({ client, navigation, removedPayslips, lastRe
               disabled={!hasPayslips && !filtered} onPress={() => { Keyboard.dismiss(); setChoosingProvider(true); }} />
           </View>
         </View>
-        {lastRemovedPayslip ? <FeedbackNotice title="Payslip deleted" tone="success"
-          message={lastRemovedPayslip.provider + ' · ' + formatSalaryMonth(lastRemovedPayslip.salaryMonth)}
-          actionLabel="Dismiss" onAction={onDismissRemoval} /> : null}
+        {lastRemovedPayslip ? <SuccessFeedback title="Payslip deleted" message={lastRemovedPayslip.provider + ' · ' + formatSalaryMonth(lastRemovedPayslip.salaryMonth)}
+          onShown={onDismissRemoval} /> : null}
         <LoadBoundary state={model.state} loadingLabel="Loading payslips" failureTitle="Couldn’t load payslips" empty={!hasPayslips}
           emptyTitle="No payslips yet" emptyMessage="Import a payslip from Uploads to see it here." onRetry={refresh}>
           {visiblePaySlips.length === 0 ? (

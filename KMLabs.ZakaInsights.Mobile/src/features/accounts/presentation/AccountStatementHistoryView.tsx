@@ -1,3 +1,4 @@
+import { SuccessFeedback } from '../../../shared/feedback/SuccessFeedback';
 import { StateText } from '../../../shared/feedback/StateText';
 import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { errorMessageOf } from '../../../shared/errors/errors';
@@ -78,7 +79,7 @@ export function AccountStatementHistoryView({ identity, client, writer, onBack, 
   }
 
   return <Screen backdrop="home" header={<ScreenHeader title="Statement history" description="Open transactions and saved statement PDFs." onBack={busy ? undefined : onBack} />} refreshControl={busy ? undefined : refreshControl}>
-    {removed ? <FeedbackNotice title="Statement removed" message={formatMonth(removed) + ' was removed from this account.'} tone="success" /> : null}
+    {removed ? <SuccessFeedback title="Statement removed" message={formatMonth(removed) + ' was removed from this account.'} onShown={() => setRemoved(undefined)} /> : null}
     <LoadBoundary state={state} loadingLabel="Loading statement history" failureTitle="Couldn’t load statement history"
       empty={!state.data?.statements.length} emptyTitle={state.data === null ? 'Account unavailable' : 'No imported statements'}
       emptyMessage="Imported periods will appear when available for this account." onRetry={refresh}>

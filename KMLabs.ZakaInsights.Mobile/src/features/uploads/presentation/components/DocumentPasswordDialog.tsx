@@ -37,6 +37,7 @@ export function DocumentPasswordDialog({ client, required, visible, onCancel, on
     <BottomSheet visible={visible} title={required ? 'Set a PDF password' : 'Reset document password'}
       eyebrow="Document security" subtitle="This password is separate from your sign-in password."
       onClose={onCancel} dismissible={!busy}
+      successToast={model.otpSent ? { title: 'One-time code sent', detail: 'Check the email address on your account.' } : null}
       footer={<SheetActionFooter>
         <ActionButton label={model.activity === 'saving' ? 'Saving…' : 'Save password'}
           disabled={!model.canSave} busy={model.activity === 'saving'} onPress={() => { void save(); }} />
@@ -48,7 +49,6 @@ export function DocumentPasswordDialog({ client, required, visible, onCancel, on
             <TextField {...secure} label="Current password or one-time code" value={model.current} onChangeText={model.setCurrent} />
             <ActionButton label="Email one-time code" variant="secondary" disabled={busy} busy={model.activity === 'requesting-code'}
               onPress={() => { void model.requestOtp(); }} />
-            {model.otpSent ? <FeedbackNotice title="One-time code sent" message="Check the email address on your account." tone="success" compact /> : null}
           </>
         ) : null}
         <TextField {...secure} label="New password" placeholder="At least 8 characters" value={model.password}

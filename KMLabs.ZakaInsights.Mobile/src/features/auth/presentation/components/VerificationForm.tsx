@@ -1,3 +1,4 @@
+import { SuccessFeedback } from '../../../../shared/feedback/SuccessFeedback';
 import { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
@@ -34,7 +35,7 @@ export function VerificationForm({
         invalid={!!feedback?.codeInvalid && !codeVerified}
       />
       {feedback ? <FeedbackNotice title={feedback.title} message={feedback.message} compact /> : null}
-      {notice ? <FeedbackNotice title="New code requested" message={notice} tone="success" compact /> : null}
+      {notice ? <SuccessFeedback title="New code requested" message={notice} /> : null}
       <ActionButton
         label={verifying ? 'Verifying…' : codeVerified ? 'Try again' : verifyLabel}
         busy={verifying}

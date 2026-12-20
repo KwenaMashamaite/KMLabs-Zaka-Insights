@@ -1,3 +1,4 @@
+import { SuccessFeedback } from '../../../shared/feedback/SuccessFeedback';
 import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
@@ -94,7 +95,7 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
               setLimitSaved(false);
               setLimitDraft(Number.isFinite(card.companyLimit) ? String(card.companyLimit) : '');
             }} />
-            {limitSaved ? <FeedbackNotice title="Company limit updated" message="The contribution shown uses the saved limit." tone="success" /> : null}
+            {limitSaved ? <SuccessFeedback title="Company limit updated" message="The contribution shown uses the saved limit." onShown={() => setLimitSaved(false)} /> : null}
             <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Statement transactions</Text>
             <PetrolSortControl sort={sort} expanded={sortOpen} onPress={() => setSortOpen(true)} />
             {!transactions.length ? <EmptyState icon="receipt" compact title="No transactions on this statement" /> : transactions.map((item) => (

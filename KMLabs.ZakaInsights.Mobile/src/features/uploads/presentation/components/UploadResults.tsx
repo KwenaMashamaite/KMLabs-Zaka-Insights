@@ -1,3 +1,4 @@
+import { SuccessFeedback } from '../../../../shared/feedback/SuccessFeedback';
 import { StyleSheet, Text, View } from 'react-native';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { Panel } from '../../../../shared/components/Panel';
@@ -8,9 +9,10 @@ import { UploadOutcome } from '../../models/UploadOutcome';
 
 interface UploadResultsProps {
   results: UploadOutcome[];
+  announceSuccess?: boolean;
 }
 
-export function UploadResults({ results }: UploadResultsProps) {
+export function UploadResults({ results, announceSuccess = false }: UploadResultsProps) {
   const { colors } = useAppTheme();
   const imported = results.filter((result) => result.state === 'imported').length;
   const uncertain = results.filter((result) => result.state === 'uncertain').length;
@@ -25,7 +27,8 @@ export function UploadResults({ results }: UploadResultsProps) {
 
   return (
     <View style={styles.stack}>
-      <FeedbackNotice title={title} message={detail} tone={attention === 0 ? 'success' : imported || uncertain ? 'warning' : 'error'} />
+      {attention === 0 ? (announceSuccess && imported > 0 ? <SuccessFeedback title={title} message={detail} /> : null)
+        : <FeedbackNotice title={title} message={detail} tone={imported || uncertain ? 'warning' : 'error'} />}
       {results.map(({ key, state, fileName, message }) => {
         const tone = state === 'imported' ? 'success' : state === 'failed' ? 'error'
           : state === 'uncertain' ? 'warning' : 'info';

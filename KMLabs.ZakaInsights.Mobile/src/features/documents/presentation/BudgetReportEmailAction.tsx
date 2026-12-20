@@ -1,3 +1,4 @@
+import { SuccessFeedback } from '../../../shared/feedback/SuccessFeedback';
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { errorMessageOf } from '../../../shared/errors/errors';
 import { usePreventRemove } from '@react-navigation/native';
@@ -43,8 +44,7 @@ export function BudgetReportEmailAction({ client, document }: { client: BudgetRe
 
   if (capability.data === false && !queued) return null;
   return <View style={{ gap: spacing.sm }}>
-    {queued ? <FeedbackNotice title="Email queued" message="The report was accepted for delivery to your registered email address." tone="success"
-      actionLabel="Dismiss" onAction={() => setQueued(false)} /> : null}
+    {queued ? <SuccessFeedback title="Email queued" message="The report was accepted for delivery to your registered email address." onExpire={() => setQueued(false)} /> : null}
     {capability.failure ? <ErrorNotice title="Couldn’t verify report email availability" error={capability.failure}
       busy={capability.activity !== 'idle'} onRetry={() => { void capability.refresh(); }} /> : null}
     {capability.data === true && !capability.failure ? <ActionButton label={document ? 'Email budget report' : 'Email current budget progress'}

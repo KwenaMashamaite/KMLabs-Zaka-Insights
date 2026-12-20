@@ -1,3 +1,4 @@
+import { SuccessToastScope } from '../feedback/SuccessToastScope';
 import { ReactElement, ReactNode } from 'react';
 import {
   Platform,
@@ -18,7 +19,6 @@ interface ScreenProps {
   children: ReactNode;
   header?: ReactNode;
   footer?: ReactNode;
-  overlay?: ReactNode;
   backdrop?: ScreenBackdropMode;
   edges?: Edge[];
   scroll?: boolean;
@@ -30,7 +30,6 @@ export function Screen({
   children,
   header,
   footer,
-  overlay,
   backdrop = 'subtle',
   edges = ['top', 'right', 'bottom', 'left'],
   scroll = true,
@@ -59,7 +58,7 @@ export function Screen({
     </ScreenFrame>
   );
 
-  return overlay !== undefined ? <View style={styles.viewport}>{frame}{overlay}</View> : frame;
+  return <SuccessToastScope>{frame}</SuccessToastScope>;
 }
 
 const styles = StyleSheet.create({

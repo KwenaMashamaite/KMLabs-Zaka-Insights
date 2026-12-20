@@ -1,3 +1,4 @@
+import { SuccessFeedback } from '../../../shared/feedback/SuccessFeedback';
 import { ActionButton, SettingRow, SettingsNotice } from 'kmlabs.components.reactnative';
 import { SettingsPanelFrame } from './SettingsPanelFrame';
 import { settingsHelp } from './SettingsInformation';
@@ -20,7 +21,8 @@ export function DocumentSecurityView({ client, onBack }: { client: IUploadsApiCl
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
   return <SettingsPanelFrame title="Document security" description="Manage the password that protects your financial documents." icon="lock" onBack={onBack}
-    status={saved ? 'Document password saved' : undefined} refresh={state.refresh} refreshControl={refreshControl}>
+    refresh={state.refresh} refreshControl={refreshControl}>
+    {saved ? <SuccessFeedback title="Document password saved" onShown={() => setSaved(false)} /> : null}
     <LoadBoundary state={state} loadingLabel="Checking document protection" failureTitle="Couldn’t check document protection"
       empty={false} emptyTitle="No document protection data" emptyMessage="" onRetry={refresh}>
       {state.data ? <SettingRow label="Document password" hint={state.data.isSet ? 'Password configured' : 'No password set'}

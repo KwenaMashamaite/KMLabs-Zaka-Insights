@@ -1,3 +1,4 @@
+import { SuccessFeedback } from '../../../shared/feedback/SuccessFeedback';
 import { StateText } from '../../../shared/feedback/StateText';
 import { ActionButton, BackLink, FloatingField, SettingRow, SettingsNotice, SelectField, TimeField, Toggle } from 'kmlabs.components.reactnative';
 import { SettingsPanelFrame } from './SettingsPanelFrame';
@@ -74,7 +75,7 @@ export function SettingsEditor({ client, definition, onBack, onReportSections, a
 
   return <SettingsPanelFrame blocked={busy} title={definition.title} description={definition.description} icon="sliders"
     information={definition.notice?.length ? settingHelp(definition.title, definition.description, definition.notice) : undefined}
-    status={busy ? 'Saving…' : saved} onBack={busy ? undefined : onBack}
+    status={busy ? 'Saving…' : undefined} onBack={busy ? undefined : onBack}
     refresh={busy ? undefined : state.refresh} refreshControl={busy ? undefined : refreshControl}
     footer={<ActionButton label="Save preferences" onPress={() => void save()} loading={busy}
       disabled={!state.data || !!locked || !dirty || invalid || state.activity !== 'idle'} />}>
@@ -85,6 +86,7 @@ export function SettingsEditor({ client, definition, onBack, onReportSections, a
           : 'Automatic budget report emails are off. You can set a schedule now and enable delivery under Email preferences.'}</StateText> : null}
       {definition.showTimeZone && typeof values.timeZoneId === 'string' ? <StateText>{'Schedule time zone: ' + values.timeZoneId}</StateText> : null}
       <StateText>{state.data ? definition.stateNotice?.(state.data) : undefined}</StateText>
+      {saved ? <SuccessFeedback title={saved} onShown={() => setSaved(undefined)} /> : null}
       <SettingsNotice text={definition.notice?.join(' ') ?? ''} />
       <StateText>{locked}</StateText>
       <SettingsNotice error text={failure ?? ''} />

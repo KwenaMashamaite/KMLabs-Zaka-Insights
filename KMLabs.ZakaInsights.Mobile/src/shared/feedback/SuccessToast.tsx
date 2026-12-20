@@ -1,20 +1,20 @@
 import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated, Platform, StyleSheet, Text, View } from 'react-native';
-import { ControlIcon } from '../../../../shared/components/ControlIcon';
-import { useReducedMotion } from '../../../../shared/motion/useReducedMotion';
-import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { radius, spacing, typography } from '../../../../theme/layoutTokens';
+import { ControlIcon } from '../components/ControlIcon';
+import { useReducedMotion } from '../motion/useReducedMotion';
+import { useAppTheme } from '../../theme/AppThemeProvider';
+import { radius, spacing, typography } from '../../theme/layoutTokens';
 
-export interface BudgetSuccessMessage {
+export interface SuccessToastMessage {
   title: string;
-  detail: string;
+  detail?: string;
 }
 
-export function BudgetSuccessToast({ message }: { message: BudgetSuccessMessage }) {
+export function SuccessToast({ message }: { message: SuccessToastMessage }) {
   const { colors } = useAppTheme();
   const reducedMotion = useReducedMotion();
   const offset = useRef(new Animated.Value(0)).current;
-  const label = `${message.title}. ${message.detail}`;
+  const label = [message.title, message.detail].filter(Boolean).join('. ');
   const foreground = colors.feedback.success.foreground;
 
   useEffect(() => {
@@ -34,7 +34,7 @@ export function BudgetSuccessToast({ message }: { message: BudgetSuccessMessage 
     <ControlIcon name="check" size={18} color={foreground} />
     <View style={styles.content}>
       <Text style={[typography.compactLabel, { color: foreground }]}>{message.title}</Text>
-      <Text numberOfLines={1} style={[typography.caption, { color: colors.text }]}>{message.detail}</Text>
+      {message.detail ? <Text numberOfLines={2} style={[typography.caption, { color: colors.text }]}>{message.detail}</Text> : null}
     </View>
   </Animated.View>;
 }

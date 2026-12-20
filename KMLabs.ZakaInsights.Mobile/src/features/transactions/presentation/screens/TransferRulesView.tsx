@@ -1,3 +1,4 @@
+import { SuccessFeedback } from '../../../../shared/feedback/SuccessFeedback';
 import { useWorkspacePosition } from '../../../../application/navigation/useWorkspacePosition';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -68,9 +69,9 @@ export function TransferRulesView({ client, navigation, deletedRuleId, deletedRu
           <View style={styles.flex}><SearchField placeholder="Search rules" value={search} onChangeText={setSearch} /></View>
           <ActionButton label="Add" accessibilityLabel="Add transfer rule" icon="plus" onPress={() => navigation.navigate('TransferRuleForm')} />
         </View> : null}
-        {tab === 'personal' && savedRule ? <FeedbackNotice title="Transfer rule saved" tone="success" /> : null}
-        {tab === 'personal' && deletedRuleName ? <FeedbackNotice title="Transfer rule deleted" tone="success"
-          message={deletedRuleName + ' · Imported transactions were not deleted.'} /> : null}
+        {tab === 'personal' && savedRule ? <SuccessFeedback title="Transfer rule saved" onShown={() => navigation.setParams({ savedRule: undefined })} /> : null}
+        {tab === 'personal' && deletedRuleName ? <SuccessFeedback title="Transfer rule deleted" message={deletedRuleName + ' · Imported transactions were not deleted.'}
+          onShown={() => navigation.setParams({ deletedRuleName: undefined })} /> : null}
         <LoadBoundary state={state} empty={tab === 'personal' ? !matching.length : !state.data?.system.length} loadingLabel="Loading transfer rules" failureTitle="Couldn’t load transfer rules"
           emptyTitle={tab === 'system' ? 'No built-in rules' : search.trim() ? 'No matching rules' : 'No personal transfer rules'} emptyMessage={tab === 'system'
             ? 'The server has not supplied system rules for this account.' : search.trim() ? 'Try another name, bank or account.' : 'Your saved transfer rules will appear here.'} onRetry={refresh}>
