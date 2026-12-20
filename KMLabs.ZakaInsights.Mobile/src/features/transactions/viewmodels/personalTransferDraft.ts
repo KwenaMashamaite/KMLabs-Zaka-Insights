@@ -12,15 +12,14 @@ export function canPairTransferAccounts(source: Account | undefined, destination
 }
 
 export function transferExamples(rows: TransactionRecord[], account: Account, direction: 'out' | 'in') {
-  const seen = new Set<string>();
+  const seen = new Set<number>();
   return rows.filter((row) => !row.isSplitParent && Number.isInteger(row.id) && row.id > 0
     && transferAccountKey(row) === transferAccountKey(account)
     && (direction === 'out' ? Number(row.moneyOut) !== 0 && row.moneyOut != null : Number(row.moneyIn) !== 0 && row.moneyIn != null))
     .sort((left, right) => right.date.localeCompare(left.date) || right.id - left.id)
     .filter((row) => {
-      const key = JSON.stringify([row.description.trim().toLowerCase(), row.category.trim().toLowerCase()]);
-      if (seen.has(key)) return false;
-      seen.add(key);
+      if (seen.has(row.id)) return false;
+      seen.add(row.id);
       return true;
     });
 }

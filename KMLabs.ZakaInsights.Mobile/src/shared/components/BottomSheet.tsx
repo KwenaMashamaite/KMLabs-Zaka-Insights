@@ -16,12 +16,13 @@ interface BottomSheetProps {
   purposeTone?: Extract<FeedbackTone, 'info' | 'warning'>;
   children?: ReactNode;
   footer?: ReactNode;
+  pinned?: ReactNode;
   dismissible?: boolean;
   onClose: () => void;
 }
 
 export function BottomSheet({
-  visible, title, eyebrow, subtitle, purposeTone, children, footer, dismissible = true, onClose,
+  visible, title, eyebrow, subtitle, purposeTone, children, footer, pinned, dismissible = true, onClose,
 }: BottomSheetProps) {
   const { colors } = useAppTheme();
   const recordInteraction = useSessionInteraction();
@@ -40,7 +41,7 @@ export function BottomSheet({
 
   return (
     <SharedBottomSheet key={frameKey} visible closeDisabled={!dismissible} title={title} subtitle={subtitle}
-      eyebrow={eyebrow} footer={footer ? <View style={styles.footerContent}>{footer}</View> : undefined} onClose={closeFrame} onInteraction={recordInteraction}
+      eyebrow={eyebrow} pinned={pinned} footer={footer ? <View style={styles.footerContent}>{footer}</View> : undefined} onClose={closeFrame} onInteraction={recordInteraction}
       leading={purposeColors && purposeTone ? (
         <View style={[styles.purposeIcon, { backgroundColor: purposeColors.surface, borderColor: purposeColors.border }]}>
           <ControlIcon name={feedbackPresentation[purposeTone].icon} color={purposeColors.foreground} />

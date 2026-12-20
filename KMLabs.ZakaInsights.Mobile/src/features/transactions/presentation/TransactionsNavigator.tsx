@@ -53,7 +53,7 @@ export function TransactionsNavigator({ session }: TransactionsNavigatorProps) {
     <Stack.Screen name="CategoryBreakdown">{({ navigation, route }) => <CategoryBreakdownView category={route.params.category} customCategory={route.params.customCategory} bankIcon={route.params.bankIcon} matches={route.params.matches} client={client} month={route.params.month} navigation={navigation} routeKey={route.key} />}</Stack.Screen>
     <Stack.Screen name="TransferRules">{({ navigation, route }) => <TransferRulesView client={client} navigation={navigation}
       deletedRuleId={route.params?.deletedRuleId} deletedRuleName={route.params?.deletedRuleName} savedRule={route.params?.savedRule} />}</Stack.Screen>
-    <Stack.Screen name="TransferRuleForm">{({ navigation, route }) => <PersonalTransferForm client={client} rule={route.params?.rule}
+    <Stack.Screen name="TransferRuleForm" options={{ presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } }}>{({ navigation, route }) => <PersonalTransferForm client={client} rule={route.params?.rule}
       onBack={navigation.goBack} onSaved={() => navigation.popTo('TransferRules', { savedRule: true })} />}</Stack.Screen>
     <Stack.Screen name="TransferRuleDetail">{(props) => <TransferRuleDetailView {...props} client={client} />}</Stack.Screen>
     <Stack.Screen name="TransactionCategories">{({ navigation, route }) => <TransactionCategoriesView client={client} navigation={navigation} initialMonth={route.params?.month} />}</Stack.Screen>
