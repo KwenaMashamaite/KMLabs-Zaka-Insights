@@ -1,40 +1,44 @@
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useFocusEffect } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { Icon } from 'kmlabs.components.reactnative';
 import { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
+import { AppArtwork, type AppArtworkName } from '../../../../shared/components/AppArtwork';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
-import { SelectField } from '../../../../shared/components/SelectField';
-import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
-import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
 import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
+import { SelectionMark } from '../../../../shared/components/SelectionMark';
+import { EmptyState } from '../../../../shared/feedback/EmptyState';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
+import { useSessionInteraction } from '../../../../shared/interaction/SessionActivity';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
-import { TransactionFilterState, TransactionSummary } from '../../models/TransactionApiTypes';
-import { TransactionStackParamList } from '../../models/TransactionNavigation';
-import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
-import { formatMoney, formatTransactionPeriod } from '../../viewmodels/transactionFormatting';
-import { ledgerSummary } from '../../viewmodels/transactionLedgerPresentation';
-import { loadTransactionLedger } from '../../viewmodels/loadTransactionLedger';
-
 import type { LedgerGraphKind } from '../../models/LedgerGraphKind';
+import type { TransactionFilterState, TransactionSummary } from '../../models/TransactionApiTypes';
+import type { TransactionStackParamList } from '../../models/TransactionNavigation';
+import type { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { ledgerGraphSeries } from '../../viewmodels/ledgerGraphSeries';
+import { loadTransactionLedger } from '../../viewmodels/loadTransactionLedger';
+import { formatTransactionPeriod } from '../../viewmodels/transactionFormatting';
+import { summaryTotals } from '../../viewmodels/transactionSummaryPresentation';
 import { LedgerGraph } from '../components/LedgerGraph';
+import { LedgerCategoryCard, LedgerFlowCard } from '../components/LedgerSummaryCards';
 
-const graphs: Array<{ key: LedgerGraphKind; label: string }> = [
-  { key: 'cash', label: 'Cash flow' }, { key: 'income', label: 'Money in by category' },
-  { key: 'spending', label: 'Money out by category' }, { key: 'fees', label: 'Fees by category' },
-  { key: 'net', label: 'Net movement' }, { key: 'daily', label: 'Daily spend' },
-  { key: 'balance', label: 'Comparable balance' }, { key: 'volume', label: 'Transaction volume' },
-  { key: 'average', label: 'Average transaction value' },
-];
-
-const monthLabel = new Intl.DateTimeFormat('en-ZA', { month: 'short', year: 'numeric', timeZone: 'UTC' });
-const dayLabel = new Intl.DateTimeFormat('en-ZA', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const graphs = [
+  { key: 'cash', label: 'Cash flow', description: 'Compare money in and money out.', artwork: 'wallet' },
+  { key: 'income', label: 'Money in by category', description: 'See where your money comes from.', artwork: 'moneyIn' },
+  { key: 'spending', label: 'Money out by category', description: 'See where your money goes.', artwork: 'moneyOut' },
+  { key: 'fees', label: 'Fees by category', description: 'See which categories carry fees.', artwork: 'bankFees' },
+  { key: 'net', label: 'Net movement', description: 'Money in minus money out each month.', artwork: 'chart' },
+  { key: 'daily', label: 'Daily spend', description: 'Daily money out, including fees.', artwork: 'calendar' },
+  { key: 'balance', label: 'Comparable balance', description: 'Track the same accounts over time.', artwork: 'balance' },
+  { key: 'volume', label: 'Transaction volume', description: 'Count transactions by month.', artwork: 'transactions' },
+  { key: 'average', label: 'Average transaction value', description: 'Average amount per transaction.', artwork: 'receipt' },
+] as const satisfies readonly { key: LedgerGraphKind; label: string; description: string; artwork: AppArtworkName }[];
 
 interface TransactionLedgerSummaryViewProps {
   client: ITransactionsApiClient;
@@ -46,102 +50,108 @@ interface TransactionLedgerSummaryViewProps {
 
 export function TransactionLedgerSummaryView({ client, navigation, filter, summaries, searchActive }: TransactionLedgerSummaryViewProps) {
   const { colors } = useAppTheme();
+  const recordInteraction = useSessionInteraction();
   const [graph, setGraph] = useState<LedgerGraphKind>();
   const [picker, setPicker] = useState(false);
-  const [display, setDisplay] = useState<'line' | 'bar'>('line');
-  const load = useCallback(async (signal: AbortSignal) => {
-    const result = await loadTransactionLedger(client, filter, filter, signal, undefined);
-    return result;
-  }, [client, filter]);
+  const [displays, setDisplays] = useState<Partial<Record<LedgerGraphKind, 'line' | 'bar'>>>({});
+  useFocusEffect(useCallback(() => {
+    if (!graph || picker) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => { setGraph(undefined); return true; });
+    return () => subscription.remove();
+  }, [graph, picker]));
+
+  const load = useCallback((signal: AbortSignal) => loadTransactionLedger(client, filter, filter, signal, undefined), [client, filter]);
   const { refresh, ...snapshot } = useLoadBoundary(JSON.stringify(filter), load);
   const refreshControl = useLoadRefreshControl(snapshot.activity === 'initial' ? 'refresh' : snapshot.activity, () => void refresh());
   const currentSummaries = snapshot.data?.summaries ?? summaries;
-  const state = { ...snapshot, data: currentSummaries };
-  const points = useMemo(() => graph && snapshot.data ? ledgerGraphSeries(graph, snapshot.data.transactions, snapshot.data.summaries) : [], [graph, snapshot.data]);
-  const graphTitle = graphs.find(({ key }) => key === graph)?.label ?? '';
+  const overviewState = { ...snapshot, data: (snapshot.data || summaries.length > 0) ? currentSummaries : undefined };
+  const points = useMemo(() => graph ? ledgerGraphSeries(graph, snapshot.data?.transactions ?? [], currentSummaries) : [],
+    [graph, snapshot.data?.transactions, currentSummaries]);
+  const topSpending = useMemo(() => ledgerGraphSeries('spending', [], currentSummaries).slice(0, 3), [currentSummaries]);
+  const totals = summaryTotals(currentSummaries);
+  const selected = graphs.find(({ key }) => key === graph);
   const isCategory = graph === 'income' || graph === 'spending' || graph === 'fees';
-  const potentiallyLine = graph === 'net' || graph === 'daily' || graph === 'balance';
-  const graphSelector = <BottomSheet visible={picker} title="Choose a graph" onClose={() => setPicker(false)}>
-    {graphs.map(({ key, label }) => <SelectablePanel key={key} label={label} selected={graph === key}
-      onPress={() => { setGraph(key); setPicker(false); }} />)}
-  </BottomSheet>;
-  const moneyOut = ledgerSummary(currentSummaries, 'out');
-  const categories = [...(moneyOut?.items ?? [])].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)).slice(0, 3);
+  const singleMonth = (filter.fromDate?.slice(0, 7) ?? filter.month) === (filter.toDate?.slice(0, 7) ?? filter.month);
+  const showCashOverview = graph === 'cash' && singleMonth && currentSummaries.length > 0 && (totals.income !== null || totals.spending !== null);
+  const waitingForTrend = graph !== undefined && !isCategory && !showCashOverview;
+  const graphState = waitingForTrend ? { ...snapshot, data: snapshot.data ? currentSummaries : undefined } : overviewState;
+  const openPicker = () => { recordInteraction(); setPicker(true); };
 
-  if (graph) return (
-    <Screen backdrop="home" header={<ScreenHeader title="Transaction insights" description="Visualise the transactions that match your filters." subtitle={formatTransactionPeriod(filter, true) + ' · Active ledger filters'}
-      onBack={() => setGraph(undefined)} />} refreshControl={refreshControl}>
-      <View style={styles.content}>
-        <SelectField label="Graph" value={graphTitle} expanded={picker} onPress={() => setPicker(true)} />
-        {potentiallyLine ? <SegmentedTabs label="Chart view" value={display} onChange={setDisplay}
-          options={[{ value: 'line', label: 'Line' }, { value: 'bar', label: 'Bars' }]} /> : null}
-        {searchActive ? <Text style={[typography.caption, { color: colors.muted }]}>Description search applies to the ledger list.</Text> : null}
-        <LoadBoundary state={snapshot} empty={!points.length} loadingLabel="Loading chart data"
-          failureTitle="Couldn’t load chart data" emptyTitle="No chart data"
-          emptyMessage={graph === 'balance' ? 'No comparable imported balances are available for this period.' : 'The current ledger filters do not contain data for this chart.'}
-          emptyActionLabel="Choose a graph" onEmptyAction={() => setPicker(true)} onRetry={() => void refresh()}>
-          {points.length ? <LedgerGraph title={graphTitle} points={points}
-            note={graph === 'balance' ? 'Uses the latest imported balance per account in months with comparable account coverage.' : undefined}
-            valueLabel={graph === 'volume' ? (value) => new Intl.NumberFormat('en-ZA').format(value) : formatMoney}
-            pointLabel={isCategory ? (value) => value : (value) => graph === 'daily'
-              ? dayLabel.format(new Date(value + 'T12:00:00Z'))
-              : monthLabel.format(new Date(value + '-01T12:00:00Z'))}
-            seriesLabels={graph === 'cash' ? ['Money in', 'Money out'] : undefined}
-            interval={isCategory ? undefined : graph === 'daily' ? 'day' : 'month'} count={graph === 'volume'}
-            line={potentiallyLine && display === 'line'} /> : null}
-        </LoadBoundary>
+  return <Screen key={graph ?? 'summary'} backdrop="home" header={<ScreenHeader title={graph ? 'Transaction insights' : 'Summary'}
+    description={graph ? 'Explore the transactions that match your filters.' : 'See what came in, what went out and what you paid in fees.'}
+    onBack={() => graph ? setGraph(undefined) : navigation.goBack()} />} refreshControl={refreshControl} contentStyle={styles.stack}>
+    <View style={styles.context}>
+      <View style={styles.contextItem}>
+        <AppArtwork name="calendar" size={19} />
+        <Text style={[typography.caption, styles.contextText, { color: colors.informationText }]}>{formatTransactionPeriod(filter, true)}</Text>
       </View>
-      {picker ? graphSelector : null}
-    </Screen>
-  );
-
-  return (
-    <Screen backdrop="home" header={<ScreenHeader title="Summary" description="Review totals and breakdowns for the filtered transactions." subtitle={formatTransactionPeriod(filter, true) + ' · Active ledger filters'} onBack={() => navigation.goBack()} />} refreshControl={refreshControl}>
-      <View style={styles.content}>
-        <ActionButton label="Choose a graph" icon="chart" variant="secondary" onPress={() => setPicker(true)} />
-        <Text style={[typography.caption, { color: colors.muted }]}>Agent insights are not available in this view.</Text>
+      <View style={[styles.contextItem, styles.scope, { borderColor: colors.softBorder }]}>
+        <Icon name="filter" size={16} color={colors.muted} />
+        <Text style={[typography.caption, styles.contextText, { color: colors.muted }]}>Ledger filters applied</Text>
       </View>
-      <LoadBoundary state={state} empty={currentSummaries.length === 0}
-        loadingLabel="Loading summary" failureTitle="Couldn’t load summary"
-        emptyTitle="No summary available" emptyMessage="Choose a period with imported transactions to see its summary."
-        onRetry={() => void refresh()}>
-        <View style={styles.content}>
-          {searchActive ? <Text style={[typography.caption, { color: colors.muted }]}>Description search applies to the ledger list.</Text> : null}
-          {(['in', 'out', 'fees'] as const).map((key) => {
-            const summary = ledgerSummary(currentSummaries, key);
-            const label = key === 'in' ? 'Money in' : key === 'out' ? 'Money out' : 'Fees';
-            return (
-              <Panel key={key} style={styles.total}>
-                <Text style={[typography.caption, { color: colors.muted }]}>{label}</Text>
-                <Text style={[styles.value, { color: key === 'in' ? colors.positive : colors.text }]}>{formatMoney(summary?.total)}</Text>
-              </Panel>
-            );
-          })}
-          {categories.length > 0 ? (
-            <Panel style={styles.categories}>
-              <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>Top spending categories</Text>
-              {categories.map((item, index) => (
-                <View key={item.name + index} style={[styles.category, { borderColor: colors.softBorder }]}>
-                  <Text style={[styles.categoryName, { color: colors.text }]}>{item.name || 'Uncategorised'}</Text>
-                  <Text style={[styles.categoryValue, { color: colors.text }]}>{formatMoney(item.amount)}</Text>
-                </View>
-              ))}
-            </Panel>
-          ) : null}
-        </View>
-      </LoadBoundary>
-      {picker ? graphSelector : null}
-    </Screen>
-  );
+    </View>
+    <Pressable accessibilityRole="button" accessibilityLabel={selected ? `Choose a graph, ${selected.label}` : 'Choose a graph'}
+      accessibilityState={{ expanded: picker }} onPress={openPicker} style={({ pressed }) => pressed && styles.pressed}>
+      <Panel style={[styles.trigger, { backgroundColor: colors.informationSurface, borderColor: colors.feedback.info.border }]}>
+        <AppArtwork name={selected?.artwork ?? 'chart'} size={31} />
+        <Text style={[typography.contentHeading, styles.flex, { color: colors.text }]}>{selected?.label ?? 'Choose a graph'}</Text>
+        <Icon name="chevronDown" size={21} color={colors.muted} />
+      </Panel>
+    </Pressable>
+    {searchActive ? <Text style={[typography.caption, { color: colors.muted }]}>Description search applies to the ledger list.</Text> : null}
+    {graph === undefined ? <LoadBoundary state={overviewState} empty={currentSummaries.length === 0}
+      loadingLabel="Loading summary" failureTitle="Couldn’t load summary" emptyTitle="No summary available"
+      emptyMessage="Choose a period with imported transactions to see its summary." onRetry={() => void refresh()}>
+      <LedgerFlowCard summaries={currentSummaries} compact />
+      {topSpending.length > 0 ? <LedgerCategoryCard kind="spending" points={topSpending} total={totals.spending}
+        onViewAll={() => setGraph('spending')} /> : null}
+    </LoadBoundary> : <LoadBoundary state={graphState} empty={false} loadingLabel="Loading chart data" failureTitle="Couldn’t load chart data"
+      emptyTitle="No chart data" emptyMessage="No transactions match this chart." onRetry={() => void refresh()}>
+      {showCashOverview ? <LedgerFlowCard summaries={currentSummaries} compact={false} />
+        : points.length > 0 ? isCategory ? <LedgerCategoryCard kind={graph} points={points} total={totals[graph]} />
+          : <LedgerGraph kind={graph} points={points} display={displays[graph] ?? 'line'}
+            onDisplay={(value) => setDisplays((previous) => ({ ...previous, [graph]: value }))} />
+        : graph === 'balance' ? <Panel style={styles.balanceEmpty}>
+          <AppArtwork name="balance" size={50} />
+          <Text accessibilityRole="header" style={[typography.contentHeading, styles.center, { color: colors.text }]}>No comparable balances</Text>
+          <Text style={[typography.body, styles.center, { color: colors.muted }]}>No comparable balances are available for this period. Try filtering your transactions to one account.</Text>
+          <ActionButton label="Choose another graph" icon="chart" onPress={openPicker} style={styles.wide} />
+        </Panel> : <EmptyState title="No chart data" message="The current ledger filters don’t contain data for this chart."
+          actionLabel="Choose another graph" onAction={openPicker} />}
+    </LoadBoundary>}
+    {picker ? <BottomSheet visible title="Choose a graph" onClose={() => setPicker(false)}>
+      <View style={styles.options} accessibilityRole="radiogroup">
+        {graphs.map(({ key, label, description, artwork }) => <Pressable key={key} accessibilityRole="radio"
+          accessibilityLabel={label} accessibilityHint={description} accessibilityState={{ checked: graph === key }}
+          onPress={() => { recordInteraction(); setGraph(key); setPicker(false); }} style={({ pressed }) => pressed && styles.pressed}>
+          <Panel variant={graph === key ? 'selected' : 'default'} style={[styles.option, graph === key && {
+            backgroundColor: colors.informationSurface, borderColor: colors.feedback.info.border,
+          }]}>
+            <AppArtwork name={artwork} size={31} />
+            <View style={styles.flex}>
+              <Text style={[typography.segment, { color: colors.text }]}>{label}</Text>
+              <Text style={[typography.caption, { color: colors.muted }]}>{description}</Text>
+            </View>
+            <SelectionMark selected={graph === key} />
+          </Panel>
+        </Pressable>)}
+      </View>
+    </BottomSheet> : null}
+  </Screen>;
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.md },
-  total: { gap: spacing.xs },
-  value: { ...typography.bodyLarge },
-  categories: { gap: spacing.sm },
-  heading: { ...typography.contentHeading },
-  category: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm },
-  categoryName: { ...typography.body, flex: 1 },
-  categoryValue: { ...typography.contentHeading },
+  stack: { gap: spacing.md },
+  context: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  contextItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, maxWidth: '100%' },
+  contextText: { flexShrink: 1 },
+  scope: { borderStartWidth: StyleSheet.hairlineWidth, paddingStart: spacing.sm },
+  trigger: { flexDirection: 'row', alignItems: 'center', minHeight: 56, gap: spacing.md },
+  flex: { flex: 1, minWidth: 0, gap: spacing.xs },
+  options: { gap: spacing.sm },
+  option: { flexDirection: 'row', alignItems: 'center', minHeight: 60, gap: spacing.sm },
+  pressed: { opacity: 0.78 },
+  balanceEmpty: { alignItems: 'center', gap: spacing.lg, paddingVertical: spacing.xl },
+  center: { textAlign: 'center' },
+  wide: { alignSelf: 'stretch' },
 });
