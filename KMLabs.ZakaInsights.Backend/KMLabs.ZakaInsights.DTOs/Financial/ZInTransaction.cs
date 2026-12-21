@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace KMLabs.ZakaInsights.DTOs.Financial
 {
     public sealed record ZInTransaction(
@@ -31,6 +33,10 @@ namespace KMLabs.ZakaInsights.DTOs.Financial
 
         /// <summary>Gets a value indicating whether the matched transfer moves money between providers.</summary>
         public bool IsMatchedCrossBankTransfer { get; init; }
+
+        /// <summary>Gets the shared identity of the matched transfer group, if any.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? TransferMatchId { get; init; }
 
         /// <summary>Gets when the current description override was applied.</summary>
         public DateTime? DescriptionOverrideChangedAtUtc { get; init; }

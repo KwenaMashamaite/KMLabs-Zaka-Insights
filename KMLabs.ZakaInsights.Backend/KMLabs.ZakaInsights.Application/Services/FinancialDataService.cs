@@ -209,7 +209,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             return FinancialTransactionQueryProcessor.Process(
                 result.Transactions,
                 new ZInTransactionFilter(),
-                transactions => UserTransferRuleMatcher.FindMatchedIndexes(transactions, rules));
+                transactions => UserTransferRuleMatcher.FindPairs(transactions, rules));
         }
 
         /// <inheritdoc />
@@ -250,19 +250,18 @@ namespace KMLabs.ZakaInsights.Application.Services
                 new ZInTransactionFilter(),
                 interAccountRules.Count == 0
                     ? null
-                    : candidateTransactions => UserTransferRuleMatcher.FindMatchedIndexes(
+                    : candidateTransactions => UserTransferRuleMatcher.FindPairs(
                         candidateTransactions,
                         interAccountRules),
                 unprocessedTransactionsEnabled,
                 candidateTransactions =>
                 {
-                    var matchedIndexes = crossBankTransferMatchingEnabled
-                        ? CrossBankTransferMatcher.FindMatchedIndexes(candidateTransactions).ToHashSet()
+                    var systemPairs = crossBankTransferMatchingEnabled
+                        ? CrossBankTransferMatcher.FindPairs(candidateTransactions)
                         : [];
-                    matchedIndexes.UnionWith(UserTransferRuleMatcher.FindMatchedIndexes(
-                        candidateTransactions,
-                        crossBankRules));
-                    return matchedIndexes;
+                    return systemPairs
+                        .Concat(UserTransferRuleMatcher.FindPairs(candidateTransactions, crossBankRules))
+                        .ToArray();
                 });
         }
 

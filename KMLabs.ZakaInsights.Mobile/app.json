@@ -16,7 +16,7 @@
     },
     "android": {
       "package": "com.kmlabs.zakainsights",
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
         "backgroundColor": "#090909",
         "foregroundImage": "./assets/android-icon-foreground.png",

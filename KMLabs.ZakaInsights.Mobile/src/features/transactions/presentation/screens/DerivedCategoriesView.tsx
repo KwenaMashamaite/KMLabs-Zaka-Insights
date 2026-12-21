@@ -10,7 +10,6 @@ import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
-import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import { TextField } from '../../../../shared/components/TextField';
 import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
@@ -22,7 +21,7 @@ import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { allCategoryPeriod, formatCategoryPeriod } from '../../viewmodels/derivedCategoryData';
 import { useDerivedCategoriesViewModel } from '../../viewmodels/useDerivedCategoriesViewModel';
-import { categoryWorkspaceTabs, categorySubpanels } from '../components/TransactionTabs';
+import { CategoryViewTabs, TransactionTabs } from '../components/TransactionTabs';
 import { GroupingChoiceRow } from '../components/GroupingCategoryFields';
 import { CustomCategoryEditor } from '../components/CustomCategoryEditor';
 import { useCategoryIconPreferences } from '../CategoryIconPreferences';
@@ -64,10 +63,8 @@ export function DerivedCategoriesView({ client, navigation, initialMonth }: Deri
     <Screen backdrop="home" edges={['top', 'left', 'right']} refreshControl={refreshControl}
       header={<ScreenHeader title="Categories" description="Organise transactions and budgets with categories." />}>
       <View style={styles.stack}>
-        <PanelTabs label="Transaction views" options={categoryWorkspaceTabs} value="categories" onChange={(value) => {
-          if (value === 'ledger') navigation.replace('Ledger');
-        }} />
-        <PanelTabs level="nested" label="Category views" options={categorySubpanels} value="derived" onChange={(value) => {
+        <TransactionTabs active="categories" />
+        <CategoryViewTabs value="derived" onChange={(value) => {
           if (value === 'managed') navigation.replace('TransactionCategories', { month: month === allCategoryPeriod ? undefined : month });
           if (value === 'importRules') navigation.replace('FutureOverrides', { month });
         }} />

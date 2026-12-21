@@ -14,7 +14,7 @@ import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting'
 import { ledgerAccountSuffix, ledgerAmount, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 
 interface TransactionDetailsViewProps {
-  navigation: NativeStackNavigationProp<TransactionStackParamList, 'Details'>;
+  navigation: Pick<NativeStackNavigationProp<TransactionStackParamList, 'Details'>, 'goBack' | 'getState' | 'getParent'>;
   transaction: TransactionRecord;
   returnTab?: RecordReturnTab;
 }

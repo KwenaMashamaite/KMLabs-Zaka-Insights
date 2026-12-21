@@ -8,9 +8,9 @@ namespace KMLabs.ZakaInsights.Application.Providers
         public static ZInTransactionQueryResult Process(
             IReadOnlyList<ZInTransaction> transactions,
             ZInTransactionFilter filter,
-            Func<IReadOnlyList<ZInTransaction>, IReadOnlySet<int>>? internalTransferMatcher = null,
+            Func<IReadOnlyList<ZInTransaction>, IReadOnlyList<TransferMatchPair>>? internalTransferMatcher = null,
             bool includeUnprocessedTransactions = true,
-            Func<IReadOnlyList<ZInTransaction>, IReadOnlySet<int>>? crossBankTransferMatcher = null)
+            Func<IReadOnlyList<ZInTransaction>, IReadOnlyList<TransferMatchPair>>? crossBankTransferMatcher = null)
         {
             var filtered = transactions
                 .Where(transaction => includeUnprocessedTransactions || HasMoneyField(transaction))
@@ -60,7 +60,7 @@ namespace KMLabs.ZakaInsights.Application.Providers
 
         private static void ApplyTransferMatches(
             IList<ZInTransaction> transactions,
-            Func<IReadOnlyList<ZInTransaction>, IReadOnlySet<int>>? matcher,
+            Func<IReadOnlyList<ZInTransaction>, IReadOnlyList<TransferMatchPair>>? matcher,
             bool isCrossBank)
         {
             if (matcher == null)
@@ -72,20 +72,19 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 .Select((transaction, index) => new { transaction, index })
                 .Where(item => item.transaction.IsReportable && !item.transaction.IsMatchedInternalTransfer)
                 .ToList();
-            var matchedIndexes = matcher(candidates.Select(item => item.transaction).ToList());
+            var candidateTransactions = candidates
+                .Select(item => item.transaction)
+                .ToList();
+            var matchIds = TransferMatchGroups.Build(candidateTransactions, matcher(candidateTransactions));
 
-            foreach (var matchedIndex in matchedIndexes)
+            foreach (var (matchedIndex, matchId) in matchIds)
             {
-                if (matchedIndex < 0 || matchedIndex >= candidates.Count)
-                {
-                    continue;
-                }
-
                 var transactionIndex = candidates[matchedIndex].index;
                 transactions[transactionIndex] = transactions[transactionIndex] with
                 {
                     IsMatchedInternalTransfer = true,
-                    IsMatchedCrossBankTransfer = isCrossBank
+                    IsMatchedCrossBankTransfer = isCrossBank,
+                    TransferMatchId = matchId
                 };
             }
         }

@@ -6,7 +6,6 @@ import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../../shared/components/SearchField';
-import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
@@ -17,7 +16,7 @@ import { useTransactionCategoriesViewModel } from '../../viewmodels/useTransacti
 import { GroupingCategoryEditor } from '../components/GroupingCategoryEditor';
 import { GroupingCategoryRow } from '../components/GroupingCategoryRow';
 
-import { categoryWorkspaceTabs, categorySubpanels } from '../components/TransactionTabs';
+import { CategoryViewTabs, TransactionTabs } from '../components/TransactionTabs';
 
 interface TransactionCategoriesViewProps {
   client: ITransactionsApiClient;
@@ -39,10 +38,8 @@ export function TransactionCategoriesView({ client, navigation, initialMonth }: 
     <Screen backdrop="home" edges={['top', 'left', 'right']} refreshControl={refreshControl}
       header={<ScreenHeader title="Categories" description="Organise transactions and budgets with categories." />}>
       <View style={styles.stack}>
-        <PanelTabs label="Transaction views" options={categoryWorkspaceTabs} value="categories" onChange={(value) => {
-          if (value === 'ledger') navigation.replace('Ledger');
-        }} />
-        <PanelTabs level="nested" label="Category views" options={categorySubpanels} value="managed" onChange={(value) => {
+        <TransactionTabs active="categories" />
+        <CategoryViewTabs value="managed" onChange={(value) => {
           if (value === 'derived') navigation.replace('DerivedCategories', { month });
           if (value === 'importRules') navigation.replace('FutureOverrides', { month });
         }} />

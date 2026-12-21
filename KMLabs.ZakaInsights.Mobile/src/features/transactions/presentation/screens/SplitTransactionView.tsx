@@ -30,9 +30,10 @@ import { useTransactionChanges } from '../TransactionChanges';
 
 interface SplitTransactionViewProps {
   client: ITransactionsApiClient;
-  navigation: NativeStackNavigationProp<TransactionStackParamList, 'Split'>;
+  navigation: Pick<NativeStackNavigationProp<TransactionStackParamList, 'Split'>, 'goBack' | 'addListener'>;
   transaction: TransactionRecord;
   originRouteKey: string;
+  backActionLabel?: string;
   split?: TransactionSplit;
 }
 
@@ -43,7 +44,7 @@ const splitHelp = {
   blocks: [{ type: 'paragraph', text: 'The original bank record stays visible. Budgets, reports and insights use the split lines.' }],
 } as const;
 
-export function SplitTransactionView({ client, navigation, transaction, originRouteKey, split }: SplitTransactionViewProps) {
+export function SplitTransactionView({ client, navigation, transaction, originRouteKey, split, backActionLabel = 'Back to ledger' }: SplitTransactionViewProps) {
   const { colors } = useAppTheme();
   const viewModel = useSplitTransactionViewModel(client, transaction, split);
   const { refreshOrigin } = useTransactionChanges();
@@ -199,7 +200,7 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
             </Text>
             {viewModel.splitConflict ? <EmptyState icon="split" title="This transaction already has a split"
               message="Return to the ledger and reopen the transaction to see its saved split lines."
-              actionLabel="Back to ledger" onAction={() => { refreshOrigin(originRouteKey); goBack(); }} /> : null}
+              actionLabel={backActionLabel} onAction={() => { refreshOrigin(originRouteKey); goBack(); }} /> : null}
             {!confirmRevert && viewModel.writeFailure ? (
               <FeedbackNotice title="Couldn’t save the split" message={loadFailureCopy(viewModel.writeFailure, false)} />
             ) : null}

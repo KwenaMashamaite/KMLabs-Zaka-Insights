@@ -26,6 +26,7 @@ import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { builtInTransferGuidance, builtInTransferName, transferRuleMatchesSearch, transferMatchRequirements, transferRuleScope, transferRuleType, transferStatementPattern } from '../../viewmodels/transferRuleFormatting';
 
 import { BuiltInTransferRuleCard, PersonalTransferRuleCard, TransferAccountRoute, TransferDirection, TransferProvider, TransferRuleStatus } from '../components/TransferRuleCards';
+import { TransactionTabs } from '../components/TransactionTabs';
 import { transferAccountKey } from '../../viewmodels/personalTransferDraft';
 
 type ViewProps = NativeStackScreenProps<TransactionStackParamList, 'TransferRules'>;
@@ -53,9 +54,10 @@ export function TransferRulesView({ client, navigation, deletedRuleId, deletedRu
 
   const matching = personal.filter((rule) => transferRuleMatchesSearch(rule, search));
   return (
-    <Screen edges={['top', 'left', 'right']} header={<ScreenHeader title="Transfer rules" description="Match money leaving one of your accounts with money arriving in another." onBack={navigation.goBack} />}
+    <Screen edges={['top', 'left', 'right']} header={<ScreenHeader title="Transfer rules" description="Match money leaving one of your accounts with money arriving in another." />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
+        <TransactionTabs active="transfers" />
         <PanelTabs label="Transfer rules" value={tab} onChange={setTab}
           options={[
             { value: 'system', label: 'Built-in rules', panel: {

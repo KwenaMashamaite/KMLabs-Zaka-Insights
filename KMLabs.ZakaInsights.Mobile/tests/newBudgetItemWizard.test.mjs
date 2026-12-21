@@ -9,7 +9,7 @@ const { groupMatchingRules } = formRules;
 const element = (type, props, key) => ({ type, props, key });
 const find = (node, type) => Array.isArray(node) ? node.flatMap((child) => find(child, type))
   : !node?.props ? [] : [
-    ...(node.type === type ? [node.props] : []),
+    ...((node.type === type || node.type?.name === type) ? [node.props] : []),
     ...(type === 'InformationHelp' && node.type?.name === 'WizardToggle' ? find(node.type(node.props), type) : []),
     ...find(node.props.children, type), ...find(node.props.footer, type), ...find(node.props.pinned, type),
   ];
@@ -99,10 +99,10 @@ test('new item moves from Details to Matching, applies a category and preserves 
     budgetFormatting: { formatCurrency: (v) => 'R' + v, formatLongMonth: () => 'November 2026' },
     budgetIconCatalog: { resolveBudgetIcon: () => ({ label: 'Dining' }) },
   });
-  const { NewBudgetItemWizard } = load('../src/features/budgets/presentation/NewBudgetItemWizard.tsx', h.modules);
+  const { BudgetItemFormView } = load('../src/features/budgets/presentation/BudgetItemFormView.tsx', h.modules);
   const render = () => {
     h.reset();
-    return NewBudgetItemWizard({ budget: { id: 1, month: '2026-11-01', periodStartDate: model.fromDate, periodEndDate: model.toDate }, client: {}, navigation: {}, items: [] });
+    return BudgetItemFormView({ budget: { id: 1, month: '2026-11-01', periodStartDate: model.fromDate, periodEndDate: model.toDate }, client: {}, navigation: {}, items: [] });
   };
   const help = find(render(), 'InformationHelp');
   assert.deepEqual(help.map(({ subject }) => subject), ['Minimum target', 'Recurring item']);
@@ -231,4 +231,109 @@ test('exact descriptions intersect after applying the category scope', () => {
   assert.deepEqual(formRules.sharedRuleDescriptions(['A', 'B'], options, 'Groceries'), ['Shared']);
   assert.deepEqual(formRules.sharedRuleDescriptions(['A', 'B'], options, ''), ['Shared', 'Wrong scope']);
   assert.deepEqual(formRules.sharedRuleDescriptions(['A', 'B', 'C'], options, 'Groceries'), []);
+});
+
+test('Edit uses the same steps, prefills existing data and updates the original item', async () => {
+  const budget = { id: 3, month: '2026-11-01', availableAmount: 30000, periodStartDate: '2026-10-25', periodEndDate: '2026-11-24' };
+  const dates = { fromDate: '2026-10-28', toDate: '2026-11-20' };
+  const rule = { provider: 'Capitec', category: 'Groceries', descriptionMatchType: null, descriptionValue: null, name: 'Groceries rule' };
+  const budgetItem = {
+    id: 42, name: 'Groceries', amount: 800, ...dates, icon: 'groceries', isMinimumAmount: true, isRecurring: true,
+    transactionCategoryId: 9, transactionCategoryName: 'Essentials',
+    rules: [rule], components: [{ budgetItemId: 11, isExcluded: false }, { budgetItemId: 12, isExcluded: true }],
+  };
+  const component = (id, name, parentBudgetItemId) => ({ id, name, amount: 100, icon: 'groceries', ...dates, parentBudgetItemId, components: [] });
+  const items = [
+    budgetItem, component(11, 'My component', 42), component(12, 'Excluded', 10),
+    component(13, 'Another parent’s component', 88), component(14, 'Available'),
+  ];
+  const h = harness({
+    'kmlabs.components.reactnative': { InformationHelp: 'InformationHelp' },
+    budgetItemFormRules: formRules,
+    DescriptionMatchType: { descriptionMatchTypes: [] },
+    bankProviderPresentation: { bankProviderPresentation: (name) => ({ label: name }) },
+    native: { usePreventRemove() {} },
+    budgetPeriodRules: { canonicalBudgetMonth: () => '2026-11' },
+    useLoadBoundary: { useLoadBoundary: () => ({}) },
+    useLoadRefreshControl: { useLoadRefreshControl: () => null },
+    budgetFormatting: { formatCurrency: (value) => 'R' + value, formatLongMonth: () => 'November 2026', monthInputDate: (value) => value },
+    budgetIconCatalog: { defaultBudgetIconKey: 'budget', resolveBudgetIcon: () => ({ label: 'Groceries' }) },
+    useBudgetsOverviewViewModel: { getBudgetKey: () => '3:2026-11' },
+  });
+  h.modules.react.useEffect = (callback) => callback();
+  h.modules.useBudgetItemFormViewModel = load('../src/features/budgets/viewmodels/useBudgetItemFormViewModel.ts', h.modules);
+  const { BudgetItemFormView } = load('../src/features/budgets/presentation/BudgetItemFormView.tsx', h.modules);
+  let update;
+  let destination;
+  const client = {
+    createBudgetItem: () => assert.fail('Edit must not create another budget item.'),
+    updateBudgetItem: async (id, request) => {
+      update = { id, request };
+      return { id, name: request.name };
+    },
+  };
+  const navigation = { popTo: (...args) => { destination = args; } };
+  const render = (item = budgetItem) => {
+    h.reset();
+    return BudgetItemFormView({ budget, budgetItem: item, client, items, navigation });
+  };
+  const details = render();
+  assert.equal(details.props.title, 'Edit budget item');
+  const fields = find(details, 'TextField');
+  assert.equal(fields.find(({ label }) => label === 'Budget item name').value, 'Groceries');
+  assert.equal(fields.find(({ label }) => label === 'Budget amount').value, '800');
+  assert.match(find(details, 'BudgetSetupField').find(({ label }) => label === 'From').value, /28 Oct/);
+  assert.match(find(details, 'BudgetSetupField').find(({ label }) => label === 'To').value, /20 Nov/);
+  assert.deepEqual(find(details, 'WizardToggle').map(({ label, enabled }) => [label, enabled]),
+    [['Minimum target', true], ['Recurring item', true]]);
+  fields.find(({ label }) => label === 'Budget item name').onChangeText('Food shopping');
+  action(render(), 'Continue').onPress();
+
+  const matching = render();
+  assert.equal(find(matching, 'BudgetSetupField').find(({ label }) => label.startsWith('Category group')).value, 'Essentials');
+  assert.ok(find(matching, 'Pressable').some(({ accessibilityLabel }) => accessibilityLabel === 'Edit rule: Groceries rule'));
+  assert.equal(find(matching, 'SheetAction').find(({ label }) => label === 'Exclude budget items').hint, 'Excluded');
+  find(matching, 'SheetAction').find(({ label }) => label === 'Include budget items').onPress();
+  const choices = find(render(), 'BudgetSetupChoice');
+  assert.deepEqual(choices.map(({ label }) => label), ['My component', 'Available']);
+  assert.equal(choices[0].selected, true);
+  choices[1].onPress();
+  action(render(), 'Apply').onPress();
+
+  await action(render(), 'Update item').onPress();
+  render();
+  assert.deepEqual(update, {
+    id: 42,
+    request: { budgetId: 3, budgetMonth: '2026-11-01', name: 'Food shopping', amount: 800,
+      ...dates, icon: 'groceries', isMinimumAmount: true, isRecurring: true, transactionCategoryId: 9,
+      rules: [rule], componentBudgetItemIds: [11, 14], excludedComponentBudgetItemIds: [12] },
+  });
+  assert.deepEqual(destination, ['Overview', { savedItemId: 42, savedItemName: 'Food shopping', itemBudgetKey: '3:2026-11' }]);
+  assert.equal(action(render(), 'Update item').disabled, true);
+});
+
+test('system-managed and finalized items keep their read-only state in the shared form', () => {
+  for (const [isFinalized, isSystemGenerated] of [[true, false], [false, true]]) {
+    const h = harness({
+      'kmlabs.components.reactnative': { InformationHelp: 'InformationHelp' },
+      budgetItemFormRules: formRules,
+      native: { usePreventRemove() {} },
+      budgetPeriodRules: { canonicalBudgetMonth: () => '2026-11' },
+      useLoadBoundary: { useLoadBoundary: () => ({}) },
+      useLoadRefreshControl: { useLoadRefreshControl: () => null },
+      budgetFormatting: { formatLongMonth: () => 'November 2026' },
+      budgetIconCatalog: { defaultBudgetIconKey: 'budget' },
+    });
+    h.modules.useBudgetItemFormViewModel = load('../src/features/budgets/viewmodels/useBudgetItemFormViewModel.ts', h.modules);
+    const { BudgetItemFormView } = load('../src/features/budgets/presentation/BudgetItemFormView.tsx', h.modules);
+    const tree = BudgetItemFormView({
+      budget: { id: 3, month: '2026-11-01', availableAmount: 2000, periodStartDate: '2026-10-25', periodEndDate: '2026-11-24', isFinalized },
+      budgetItem: { id: 42, name: 'Protected item', amount: 800, components: [], rules: [], isSystemGenerated },
+      client: {}, navigation: {},
+    });
+    assert.equal(tree.props.title, 'Edit budget item');
+    assert.equal(find(tree, 'EmptyState')[0].title, 'Budget item is read-only');
+    assert.equal(action(tree, 'Continue'), undefined);
+    assert.equal(action(tree, 'Update item'), undefined);
+  }
 });

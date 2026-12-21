@@ -283,10 +283,10 @@ namespace KMLabs.ZakaInsights.Application.Providers
             };
         }
 
-        private static IReadOnlySet<int> MatchInternalTransfers(
+        private static IReadOnlyList<TransferMatchPair> MatchInternalTransfers(
             IReadOnlyList<ZInTransaction> transactions)
         {
-            return CapitecInternalTransferMatcher.FindMatchedIndexes(
+            return CapitecInternalTransferMatcher.FindPairs(
                 transactions
                     .Select((transaction, index) => new CapitecInternalTransferCandidate(
                         index,

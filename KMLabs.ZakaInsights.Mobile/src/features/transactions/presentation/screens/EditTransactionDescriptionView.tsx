@@ -20,7 +20,7 @@ import { useTransactionChanges } from '../TransactionChanges';
 
 interface EditTransactionDescriptionViewProps {
   client: ITransactionsApiClient;
-  navigation: NativeStackNavigationProp<TransactionStackParamList, 'EditDescription'>;
+  navigation: Pick<NativeStackNavigationProp<TransactionStackParamList, 'EditDescription'>, 'goBack' | 'addListener'>;
   transaction: TransactionRecord;
   originRouteKey: string;
 }

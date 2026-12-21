@@ -1,6 +1,6 @@
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { AppArtwork } from '../../../../shared/components/AppArtwork';
-import { ControlIcon } from '../../../../shared/components/ControlIcon';
+import { ChartValuesDisclosure } from '../../../../shared/charts/ChartValuesDisclosure';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import type { SalaryHistoryPoint } from '../../models/SalaryHistoryPoint';
@@ -22,16 +22,8 @@ export function SalaryMonthlyValues({ months, series, latestMonth, expanded, onT
   const amountWidth = Math.max(77, 76 * fontScale);
 
   return (
-    <View style={[styles.section, { borderColor: colors.softBorder }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Monthly values"
-        accessibilityState={{ expanded }} onPress={onToggle}
-        style={({ pressed }) => [styles.heading, pressed && { opacity: 0.8 }]}>
-        <AppArtwork name="calendar" size={22} />
-        <Text style={[typography.contentHeading, styles.title, { color: colors.text }]}>Monthly values</Text>
-        <View style={expanded ? styles.flipped : undefined}>
-          <ControlIcon name="chevron-down" size={18} color={colors.informationText} />
-        </View>
-      </Pressable>
+    <ChartValuesDisclosure title="Monthly values" expanded={expanded} onToggle={onToggle}
+      leading={<AppArtwork name="calendar" size={22} />}>
       {expanded ? groupSalaryOverviewYears(months).map(({ year, months: yearMonths }) => (
         <ScrollView key={year} horizontal nestedScrollEnabled directionalLockEnabled accessibilityLabel={`${year} monthly values`}
           contentContainerStyle={styles.tableContainer} showsHorizontalScrollIndicator>
@@ -58,15 +50,12 @@ export function SalaryMonthlyValues({ months, series, latestMonth, expanded, onT
           </View>
         </ScrollView>
       )) : null}
-    </View>
+    </ChartValuesDisclosure>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { borderTopWidth: StyleSheet.hairlineWidth, gap: spacing.sm },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
   title: { flex: 1, minWidth: 0 },
-  flipped: { transform: [{ rotate: '180deg' }] },
   tableContainer: { paddingBottom: spacing.sm },
   row: { flexDirection: 'row', gap: spacing.xs, alignItems: 'center', paddingHorizontal: spacing.xs, paddingVertical: spacing.sm },
   yearHeader: { borderRadius: radius.sm },

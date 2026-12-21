@@ -86,6 +86,9 @@ test('filters switch one sheet at a time, retain draft, use exact provider/accou
   const [accountPicker] = find(render(), 'TransactionFilterSelectionSheet');
   assert.deepEqual(accountPicker.options.map((option) => option.group), ['Capitec']);
   assert.deepEqual(accountPicker.options.map((option) => option.accountSection), ['Transaction']);
+  assert.equal(accountPicker.options[0].label, 'Main');
+  assert.equal(accountPicker.options[0].description, '•••• 5678');
+  assert.ok(!accountPicker.options[0].description.includes(accounts[0].accountNumber));
   accountPicker.onConfirm([draft.accountKey(accounts[0])]);
   tree = render();
   assert.equal(label(tree, 'TransactionFilterGroupRow', 'Accounts').value, '•••• 5678');
@@ -108,8 +111,8 @@ test('filters switch one sheet at a time, retain draft, use exact provider/accou
 
 test('bank/account multi-selection commits only on Apply and searches provider group and suffix', () => {
   const events = [];
-  const options = [{ value: 'a', label: 'Main · •••• 1234', group: 'Capitec' },
-    { value: 'b', label: 'Credit · •••• 5678', group: 'Discovery' }];
+  const options = [{ value: 'a', label: 'Main', description: '•••• 1234', group: 'Capitec' },
+    { value: 'b', label: 'Credit', description: '•••• 5678', group: 'Discovery' }];
   const render = harness('components/TransactionFilterSelectionSheet.tsx', 'TransactionFilterSelectionSheet',
     { title: 'Select accounts', options, selected: [], allLabel: 'All accounts', searchable: true, onConfirm: (value) => events.push(value), onClose: () => events.push('cancel') });
   label(render(), 'FilterChoiceRow', options[1].label).onPress();
@@ -419,4 +422,17 @@ test('description search clear is shown only for content and clears without affe
   assert.equal(cleared, 1);
   tree = make('');
   assert.equal(find(tree, 'TextField')[0].trailing, undefined);
+});
+
+test('the account option renders the masked number beneath the name and keeps one selection control', () => {
+  const render = harness('components/FilterChoiceRow.tsx', 'FilterChoiceRow', {
+    label: 'Long Name for an Emergency Savings Account', description: '•••• 7820',
+    selected: true, multiple: true, onPress() {},
+  });
+  const tree = render();
+  const [copy] = find(tree, 'View').filter((view) => find(view.children, 'Text').length === 2);
+  assert.deepEqual(find(copy.children, 'Text').map(({ children }) => children),
+    ['Long Name for an Emergency Savings Account', '•••• 7820']);
+  assert.equal(find(tree, 'SelectionMark').length, 1);
+  assert.equal(tree.props.accessibilityState.checked, true);
 });

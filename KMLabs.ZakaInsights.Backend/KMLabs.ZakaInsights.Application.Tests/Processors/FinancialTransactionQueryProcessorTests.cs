@@ -1,3 +1,4 @@
+using System.Text.Json;
 using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.DTOs.Financial;
 
@@ -52,7 +53,7 @@ public sealed class FinancialTransactionQueryProcessorTests
             transactions =>
             {
                 matcherInputCount = transactions.Count;
-                return new HashSet<int> { 0 };
+                return [new TransferMatchPair(0, 1)];
             });
 
         Assert.Multiple(() =>
@@ -219,7 +220,7 @@ public sealed class FinancialTransactionQueryProcessorTests
         var result = FinancialTransactionQueryProcessor.Process(
             [outgoing, incoming, purchase],
             new ZInTransactionFilter(),
-            _ => new HashSet<int> { 0, 1 });
+            _ => [new TransferMatchPair(0, 1)]);
 
         Assert.Multiple(() =>
         {
@@ -246,14 +247,110 @@ public sealed class FinancialTransactionQueryProcessorTests
         var result = FinancialTransactionQueryProcessor.Process(
             [outgoing, incoming],
             new ZInTransactionFilter(),
-            crossBankTransferMatcher: _ => new HashSet<int> { 0, 1 });
+            crossBankTransferMatcher: _ => [new TransferMatchPair(0, 1)]);
 
         Assert.Multiple(() =>
         {
             Assert.That(result.Transactions, Has.All.Property("IsMatchedInternalTransfer").True);
             Assert.That(result.Transactions, Has.All.Property("IsMatchedCrossBankTransfer").True);
+            Assert.That(result.Transactions[0].TransferMatchId, Is.Not.Null);
+            Assert.That(result.Transactions[1].TransferMatchId, Is.EqualTo(result.Transactions[0].TransferMatchId));
         });
     }
+
+    [Test]
+    public void Process_WithRepeatedAmounts_AssignsIdsFromActualPairsAndPreservesSummaries()
+    {
+        var first = CreateTransaction(1, "First outgoing", "Transfer", 250m) with { Provider = "Capitec" };
+        var second = CreateTransaction(2, "Second outgoing", "Transfer", 250m) with { Provider = "Capitec" };
+        var firstIncoming = CreateTransaction(1, "First incoming", "Transfer", 0m) with
+        {
+            Provider = "Discovery",
+            MoneyIn = 250m,
+            MoneyOut = null
+        };
+        var secondIncoming = firstIncoming with { Id = 2, Description = "Second incoming" };
+        var purchase = CreateTransaction(3, "Purchase", "Food", 80m);
+
+        var result = FinancialTransactionQueryProcessor.Process(
+            [first, second, secondIncoming, firstIncoming, purchase],
+            new ZInTransactionFilter(),
+            crossBankTransferMatcher: _ => [new TransferMatchPair(0, 3), new TransferMatchPair(1, 2)]);
+        var reordered = FinancialTransactionQueryProcessor.Process(
+            [firstIncoming, secondIncoming, first, second, purchase],
+            new ZInTransactionFilter(),
+            crossBankTransferMatcher: _ => [new TransferMatchPair(3, 1), new TransferMatchPair(2, 0)]);
+
+        var firstId = result.Transactions[0].TransferMatchId;
+        var secondId = result.Transactions[1].TransferMatchId;
+        Assert.Multiple(() =>
+        {
+            Assert.That(firstId, Is.Not.Null);
+            Assert.That(secondId, Is.Not.Null.And.Not.EqualTo(firstId));
+            Assert.That(result.Transactions[3].TransferMatchId, Is.EqualTo(firstId));
+            Assert.That(result.Transactions[2].TransferMatchId, Is.EqualTo(secondId));
+            Assert.That(reordered.Transactions[0].TransferMatchId, Is.EqualTo(firstId));
+            Assert.That(reordered.Transactions[1].TransferMatchId, Is.EqualTo(secondId));
+            Assert.That(result.Transactions[4].TransferMatchId, Is.Null);
+            Assert.That(result.Summaries.Single(summary => summary.Name == "Net movement").Total, Is.EqualTo(-80m));
+        });
+    }
+
+    [Test]
+    public void Process_WhenRulesMatchTheSameRow_AllConnectedRowsShareAnId()
+    {
+        var outgoing = CreateTransaction(1, "Outgoing", "Transfer", 250m);
+        var incoming = CreateTransaction(2, "Incoming", "Transfer", 0m) with { MoneyIn = 250m, MoneyOut = null };
+        var otherIncoming = incoming with { Id = 3, Description = "Other incoming" };
+
+        var result = FinancialTransactionQueryProcessor.Process(
+            [outgoing, incoming, otherIncoming],
+            new ZInTransactionFilter(),
+            _ => [new TransferMatchPair(0, 1), new TransferMatchPair(0, 2)]);
+
+        Assert.That(result.Transactions[0].TransferMatchId, Is.Not.Null);
+        Assert.That(result.Transactions.Select(transaction => transaction.TransferMatchId).Distinct().Single(),
+            Is.EqualTo(result.Transactions[0].TransferMatchId));
+    }
+
+    [Test]
+    public void Process_WithBuiltInCrossBankPair_SerializesSharedIdOnlyForMatchedRows()
+    {
+        var source = CreateTransaction(1, "Banking app external payment: Discovery Bank Acc", "Transfer", 250m)
+            with { Provider = "capitec" };
+        var destination = CreateTransaction(2, "Incoming transfer", "Transfer", 0m) with
+        {
+            Provider = "discovery",
+            MoneyIn = 250m,
+            MoneyOut = null
+        };
+        var purchase = CreateTransaction(3, "Purchase", "Food", 80m);
+
+        var result = FinancialTransactionQueryProcessor.Process(
+            [source, destination, purchase],
+            new ZInTransactionFilter(),
+            crossBankTransferMatcher: CrossBankTransferMatcher.FindPairs);
+
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var rows = JsonSerializer.SerializeToElement(result.Transactions, options);
+        var legacyRows = JsonSerializer.Deserialize<LegacyTransaction[]>(rows, options);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(rows[0].GetProperty("transferMatchId").GetString(), Is.Not.Null.And.Not.Empty);
+            Assert.That(rows[1].GetProperty("transferMatchId").GetString(),
+                Is.EqualTo(rows[0].GetProperty("transferMatchId").GetString()));
+            Assert.That(rows[2].TryGetProperty("transferMatchId", out _), Is.False);
+            Assert.That(legacyRows, Is.EqualTo(new[]
+            {
+                new LegacyTransaction(1, true, true),
+                new LegacyTransaction(2, true, true),
+                new LegacyTransaction(3, false, false)
+            }));
+        });
+    }
+
+    private sealed record LegacyTransaction(int Id, bool IsMatchedInternalTransfer, bool IsMatchedCrossBankTransfer);
 
     [Test]
     public void Process_IgnoresMatcherIndexesOutsideReportableInput()
@@ -264,7 +361,7 @@ public sealed class FinancialTransactionQueryProcessorTests
         var result = FinancialTransactionQueryProcessor.Process(
             [first, second],
             new ZInTransactionFilter(),
-            _ => new HashSet<int> { -1, 2, 99 });
+            _ => [new TransferMatchPair(-1, 0), new TransferMatchPair(1, 99), new TransferMatchPair(0, 0)]);
 
         Assert.Multiple(() =>
         {

@@ -112,7 +112,7 @@ export class BudgetsApiClient implements IBudgetsApiClient {
   }
 
   public async getBudgetItemTransactions(id: number, signal: AbortSignal): Promise<BudgetTransaction[]> {
-    return this.requireData(await this.request<BudgetTransaction[]>(`/api/budgets/items/${id}/transactions`, 'GET', undefined, signal), 'Budget transactions were not returned by the API.');
+    return this.requireData(await this.request<BudgetTransaction[]>(`/api/budgets/items/${id}/transactions?includeLedgerTransaction=true`, 'GET', undefined, signal), 'Budget transactions were not returned by the API.');
   }
 
   private async request<T>(path: string, method: 'DELETE' | 'GET' | 'POST' | 'PUT', body: unknown, signal: AbortSignal): Promise<BudgetApiResponse<T>> {

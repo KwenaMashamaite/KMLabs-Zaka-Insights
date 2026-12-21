@@ -30,7 +30,7 @@ import {
 import { formatTransactionPeriod } from '../../viewmodels/transactionFormatting';
 import { TransactionFilterCategorySheet } from '../components/TransactionFilterCategorySheet';
 import { TransactionAmountBounds } from '../components/TransactionAmountBounds';
-import { portfolioKindLabel } from '../../../accounts/viewmodels/accountPortfolio';
+import { maskedPortfolioNumber, portfolioKindLabel } from '../../../accounts/viewmodels/accountPortfolio';
 import { TransactionFilterSelectionSheet, type TransactionFilterOption } from '../components/TransactionFilterSelectionSheet';
 import { TransactionFilterGroupRow } from '../components/TransactionFilterGroupRow';
 import { useCategoryIconPreferences } from '../CategoryIconPreferences';
@@ -79,7 +79,8 @@ export function TransactionScopeView({ client, filter, title = 'Filter transacti
     const kind = portfolioKindLabel(account.kind);
     return {
       value: accountKey(account),
-      label: (account.name || account.accountType || 'Account') + ' · •••• ' + account.accountNumber.slice(-4),
+      label: account.name || account.accountType || 'Account',
+      description: maskedPortfolioNumber(account.accountNumber),
       group: account.provider,
       accountSection: kind === 'Transactional' ? 'Transaction' : kind === 'Credit' || kind === 'Savings' ? kind : undefined,
     };
