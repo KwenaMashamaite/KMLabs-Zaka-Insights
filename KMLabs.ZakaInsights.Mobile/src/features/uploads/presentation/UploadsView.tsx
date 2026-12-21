@@ -45,6 +45,7 @@ export function UploadsView({ session }: UploadsViewProps) {
   const viewModel = useUploadsViewModel(client);
   const [providerSheetVisible, setProviderSheetVisible] = useState(false);
   const [resultsVisible, setResultsVisible] = useState(false);
+  const [announceImportSuccess, setAnnounceImportSuccess] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [queueChange, setQueueChange] = useState<QueueChange | null>(null);
   const loadStorage = useCallback((signal: AbortSignal) => loadDocumentStorageFeatures(http, signal), [http]);
@@ -93,7 +94,7 @@ export function UploadsView({ session }: UploadsViewProps) {
       footer={count > 0 ? <SheetActionFooter>
         <ActionButton label="Review selected files" onPress={back} />
       </SheetActionFooter> : undefined}>
-      <UploadResults results={viewModel.fileResults} />
+      <UploadResults results={viewModel.fileResults} announceSuccess={announceImportSuccess} />
     </Screen>;
   }
 
@@ -106,7 +107,7 @@ export function UploadsView({ session }: UploadsViewProps) {
         <ActionButton label="Add files" icon="plus" variant="secondary" busy={viewModel.isPicking}
           disabled={busy || count >= maxUploadFiles} onPress={viewModel.pickFiles} />
         <ActionButton disabled={busy || !viewModel.canUpload} label={buttonText}
-          onPress={async () => { if (await viewModel.upload()) setResultsVisible(true); }} />
+          onPress={async () => { if (await viewModel.upload()) { setAnnounceImportSuccess(true); setResultsVisible(true); } }} />
       </SheetActionFooter> : undefined}
     >
       <View style={layout.stack}>
@@ -138,7 +139,7 @@ export function UploadsView({ session }: UploadsViewProps) {
           ) : <UploadDropZone mode={viewModel.mode} onPress={viewModel.pickFiles} busy={viewModel.isPicking} disabled={viewModel.isUploading} />) : null}
         </> : null}
         {viewModel.isUploading ? <UploadProgress outcomes={viewModel.progress} /> : null}
-        {hasResults && !viewModel.isUploading ? <ActionButton label="View import results" variant="secondary" onPress={() => setResultsVisible(true)} /> : null}
+        {hasResults && !viewModel.isUploading ? <ActionButton label="View import results" variant="secondary" onPress={() => { setAnnounceImportSuccess(false); setResultsVisible(true); }} /> : null}
       </View>
     </Screen>
     <UploadProviderSheet mode={viewModel.mode} visible={providerSheetVisible} selectedProviderId={viewModel.providerId} providers={viewModel.providers} onClose={() => setProviderSheetVisible(false)} onSelect={(provider) => changeDestination({ kind: 'provider', provider })} />

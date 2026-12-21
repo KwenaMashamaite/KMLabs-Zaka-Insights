@@ -167,7 +167,7 @@ A merge of `dev` into **`master`** triggers the existing production build/deploy
 
 1. Determine the next unused production tag for the current month in the exact form `<Mon>.<YYYY>.<N>`, where numbering starts at 1 each month and increases without reuse. Follow the existing **Release tags** rules; use an **annotated Git tag** pointing to the validated `master` commit, push it explicitly, and verify its target SHA. **Never move, delete/recreate, or reuse an existing release tag.**
 2. If the current `master` commit is already associated with a finalized production release, do not issue a second tag or duplicate GitHub Release; report the existing release. If a tag was created but the Release page is missing, finish publishing the Release for that **existing** tag instead of creating a new tag.
-3. Prepare the release notes from the validated merged PRs, then publish a **GitHub Release page linked to the production tag** (for example, `gh release create <tag> --title "ZakaInsights <tag>" --notes-file <release-notes.md> --verify-tag`). Release notes must be complete and verified **before** publication; avoid relying on an unedited auto-generated list of commits.
+3. Use the verified `docs/releases/<tag>.md` as the body of the **GitHub Release page linked to the production tag** (for example, `gh release create <tag> --title "ZakaInsights <tag>" --notes-file "docs/releases/<tag>.md" --verify-tag`). Release notes must be complete and verified **before** publication; avoid relying on an unedited auto-generated list of commits.
 4. Verify the annotated tag is on the intended `master` commit and that the published GitHub Release has the correct tag, title, and release-note content. Provide the release URL and the released versions to the user. Do not independently trigger another deployment, merge another PR, or alter issue status merely to finalize a release.
 
 #### Mobile CI artifact handoff
@@ -183,11 +183,20 @@ When Mobile CI creates a `zakainsights-mobile-v*` GitHub Release and publishes a
 
 Release notes are **product release communication**, not a development changelog or an infrastructure report. Write clear, professional, customer-facing descriptions focused on what users can now do, what changed in their experience, and which problems were fixed. Use only changes supported by the merged PRs in the release range; review their linked issues and commits to clarify behavior where necessary.
 
-- Start with a short **release overview** of the most meaningful user-facing improvements.
-- Provide a distinct section for **each affected project**, with its **actual released semantic version in the heading**: `### Backend — vX.Y.Z`, `### Web — vX.Y.Z`, and/or `### Mobile — vX.Y.Z`. Omit headings for unaffected projects. Where useful, organize entries within each project as **New**, **Improvements**, and **Fixes**.
+Save the reviewed Markdown as `docs/releases/<tag>.md` before publishing. Use [PerfRevMate's published release notes](https://github.com/KwenaMashamaite/KMLabs-PerfRevMate/releases/tag/Dec.2026.3) as the layout reference. Use the same file for the official GitHub Release body.
+
+Use this order:
+
+1. `# ZakaInsights <tag>`
+2. `## Release overview`: Summarize the most meaningful user-facing capabilities or improvements. For the first official release, cover the full set of shipped capabilities using available production history, not just changes since the last Mobile CI build. For later releases, cover the changes since the previous official production tag.
+3. `## Versions`: Include a project/version table. Show the previous and new official versions for later releases; show only the released versions for the first official release. Use the actual version files, not the Android build number.
+4. `## Backend — vX.Y.Z`, `## Web — vX.Y.Z`, and `## Mobile — vX.Y.Z`: Give each affected project its own section; omit unaffected projects. Group bullets by capability or, where useful, **New**, **Improvements**, and **Fixes**.
+5. `## Data and rollout considerations`: Explain significant data changes, compatibility, and user action only where relevant. When there is an Android APK, give its exact filename and direct users to the assets on the official release, not the temporary staging page.
+6. `## Verification`: Link the relevant production commits and workflow runs; state what they verified. Distinguish CI build and artifact publication from production deployment, and never claim checks or deployments passed without evidence.
+7. `## Related work`: Link the production promotion PR and selected merged PRs or issues that add useful context.
 - Describe user-visible functionality and outcomes in understandable language, not implementation mechanics. For Backend changes, explain the benefit to users or application behavior rather than internal API, database, service, or deployment terminology.
 - **Exclude routine configuration changes, refactoring, dependency updates, CI/CD adjustments, internal implementation details, and version-file changes** unless they deliver a meaningful user-visible change worth communicating. Do not invent a user-facing benefit for technical-only changes. An affected project's section may briefly state that no user-facing changes are included if the release contains only internal work, without exposing unnecessary technical details.
 - Avoid repetition across Backend, Web, and Mobile when one feature spans projects; explain distinct impact in the relevant section without duplicating generic descriptions. Do not copy raw commit messages, internal ticket text, stack traces, or implementation checklists into the published notes.
-- Link relevant merged PRs or issues selectively where they help readers learn more; do not turn the notes into an exhaustive engineering reference list. Keep the scope strictly between the previous production tag and the new release tag.
+- Where a previous official production tag exists, keep the notes strictly within that release range. Never use a Mobile CI staging tag to determine the release notes scope.
 
 The `<Mon>.<YYYY>.<N>` production tag identifies the **combined release**; project `VERSION` values identify the individual Backend, Web, and Mobile component versions. These serve different purposes and must not be conflated.

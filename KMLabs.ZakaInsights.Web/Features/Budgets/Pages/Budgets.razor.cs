@@ -145,6 +145,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private bool budgetIsMinimumAmount;
         private decimal? salaryAmount;
         private int? salaryPayDay = DateTime.Today.Day;
+        private bool hasRecurringBudgetGap;
         private DateTime? salaryFromMonth = DateTime.Today.AddDays(1 - DateTime.Today.Day);
         private DateTime? salaryToMonth = DateTime.Today.AddDays(1 - DateTime.Today.Day);
         private HashSet<string> ruleProviders = new(StringComparer.OrdinalIgnoreCase);
@@ -167,6 +168,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private bool isLoadingBudgetFormOptions;
         private bool isDeletingBudget;
         private bool isFinalizingBudget;
+        private bool isDeletingBudgetPeriod;
+        private Budget? budgetPeriodToDelete;
         private bool isBudgetDialogOpen;
         private bool isSalaryDialogOpen;
         private bool isSalaryConfirmationOpen;
@@ -198,7 +201,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             isSalaryDialogOpen ||
             isSalaryConfirmationOpen ||
             isDeleteBudgetDialogOpen ||
-            isFinalizeBudgetDialogOpen;
+            isFinalizeBudgetDialogOpen ||
+            budgetPeriodToDelete != null;
 
         private IReadOnlyList<BudgetItem> BudgetMonthBudgets => SelectedSalary == null
             ? []
@@ -366,7 +370,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             SelectedComponentBudgetTotal > ResolvedBudgetAmount;
 
         private bool IsSaveSalaryDisabled =>
-            isSavingSalary ||
+            isSavingSalary || isLoadingSalarySetup ||
             salaryAmount is null or <= 0m ||
             salaryPayDay is null or < 1 or > 31 ||
             !salaryFromMonth.HasValue ||
@@ -1273,10 +1277,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                     $"api/budgets/proposal?budgetMonth={budgetMonth:yyyy-MM-dd}");
 
                 editingBudgetPeriodId = null;
-                salaryAmount = proposal.SalaryIncome > 0m ? proposal.SalaryIncome : null;
+                ApplySalaryProposal(proposal);
                 salaryPayDay = null;
-                salaryFromMonth = proposal.BudgetMonth;
-                salaryToMonth = proposal.BudgetMonth;
                 isSalaryDialogOpen = true;
             }
             catch (Exception ex)
@@ -1287,6 +1289,47 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             {
                 isLoadingSalarySetup = false;
             }
+        }
+
+        private async Task ChangeCreateSalaryMonthAsync(DateTime? selection)
+        {
+            if (!selection.HasValue || isLoadingSalarySetup || isSavingSalary)
+            {
+                return;
+            }
+
+            var month = new DateTime(selection.Value.Year, selection.Value.Month, 1);
+            salaryFromMonth = month;
+            salaryToMonth = null;
+            salaryAmount = null;
+            hasRecurringBudgetGap = false;
+            isLoadingSalarySetup = true;
+            actionErrorMessage = null;
+            try
+            {
+                var proposal = await ZakaInsightsClient.GetAsync<BudgetPeriodProposal>(
+                    $"api/budgets/proposal?budgetMonth={month:yyyy-MM-dd}");
+                if (isSalaryDialogOpen && !editingBudgetPeriodId.HasValue)
+                {
+                    ApplySalaryProposal(proposal);
+                }
+            }
+            catch
+            {
+                actionErrorMessage = "Couldn’t load that budget month. Choose the month again to retry.";
+            }
+            finally
+            {
+                isLoadingSalarySetup = false;
+            }
+        }
+
+        private void ApplySalaryProposal(BudgetPeriodProposal proposal)
+        {
+            salaryAmount = proposal.SalaryIncome > 0m ? proposal.SalaryIncome : null;
+            salaryFromMonth = proposal.BudgetMonth;
+            salaryToMonth = proposal.BudgetMonth;
+            hasRecurringBudgetGap = proposal.HasRecurringBudgetGap;
         }
 
         private async Task OpenSalaryDialog()
@@ -1758,6 +1801,67 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             finally
             {
                 isDeletingBudget = false;
+            }
+        }
+
+        private static string FormatDeleteBudgetPeriod(Budget period) =>
+            period.FromMonth == period.ToMonth
+                ? FormatMonth(period.Month)
+                : $"{FormatMonth(period.FromMonth)} – {FormatMonth(period.ToMonth)}";
+
+        private void OpenDeleteBudgetPeriodDialog()
+        {
+            if (SelectedSalary is not { IsFinalized: false } period || isDeletingBudgetPeriod || isFinalizingBudget)
+            {
+                return;
+            }
+
+            actionErrorMessage = null;
+            budgetPeriodToDelete = period;
+        }
+
+        private void CloseDeleteBudgetPeriodDialog()
+        {
+            if (!isDeletingBudgetPeriod)
+            {
+                budgetPeriodToDelete = null;
+                actionErrorMessage = null;
+            }
+        }
+
+        private async Task ConfirmDeleteBudgetPeriod()
+        {
+            if (budgetPeriodToDelete is not { } period || isDeletingBudgetPeriod)
+            {
+                return;
+            }
+
+            isDeletingBudgetPeriod = true;
+            actionErrorMessage = null;
+            try
+            {
+                await ZakaInsightsClient.DeleteAsync($"api/budgets/{period.Id}");
+                budgetPeriodToDelete = null;
+                salaries = salaries.Where(option => option.Id != period.Id).ToList();
+                selectedSalaryKey = null;
+                selectedBudgetItemId = null;
+                selectedPeriod = null;
+                budgets = [];
+                await LoadBudgetsAsync(reloadPicker: true);
+            }
+            catch (Exception ex)
+            {
+                if (ex.Message.Contains("finalized", StringComparison.OrdinalIgnoreCase))
+                {
+                    budgetPeriodToDelete = null;
+                    await LoadBudgetsAsync(reloadPicker: true);
+                }
+
+                actionErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isDeletingBudgetPeriod = false;
             }
         }
 

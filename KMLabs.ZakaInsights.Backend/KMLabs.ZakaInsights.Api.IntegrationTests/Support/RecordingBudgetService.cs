@@ -24,6 +24,7 @@ internal sealed class RecordingBudgetService : IBudgetService
     internal (DateTime FromMonth, DateTime ToMonth)? RequestedSpendSummaryRange { get; private set; }
     internal CreateBudgetRequest? CreateBudgetRequest { get; private set; }
     internal (int Id, UpdateBudgetRequest Request)? UpdateBudgetCall { get; private set; }
+    internal int? DeletedBudgetId { get; private set; }
     internal int? FinalizedBudgetId { get; private set; }
     internal CreateBudgetItemRequest? CreateBudgetItemRequest { get; private set; }
     internal (int Id, UpdateBudgetItemRequest Request)? UpdateBudgetItemCall { get; private set; }
@@ -40,6 +41,7 @@ internal sealed class RecordingBudgetService : IBudgetService
         CreateBudgetRequest = null;
         UpdateBudgetCall = null;
         FinalizedBudgetId = null;
+        DeletedBudgetId = null;
         CreateBudgetItemRequest = null;
         UpdateBudgetItemCall = null;
         DeletedBudgetItemId = null;
@@ -277,6 +279,13 @@ internal sealed class RecordingBudgetService : IBudgetService
                 2)
         ];
         return Task.FromResult(Budgets);
+    }
+
+    public Task DeleteBudgetAsync(int id, CancellationToken ct = default)
+    {
+        ThrowIfFailed(nameof(DeleteBudgetAsync));
+        DeletedBudgetId = id;
+        return Task.CompletedTask;
     }
 
     public Task<Budget> FinalizeBudgetAsync(int id, CancellationToken ct = default)

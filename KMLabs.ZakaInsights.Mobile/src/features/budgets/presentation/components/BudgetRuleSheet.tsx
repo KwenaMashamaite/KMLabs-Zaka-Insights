@@ -69,13 +69,11 @@ export function BudgetRuleSheet({ model, itemName, onClose, onRemove }: {
     : stage === 'description' ? ['', ...model.filteredDescriptions].map((value) => ({ value, label: value || 'Any description' }))
     : [];
   const matches = options.filter(({ label }) => label.toLowerCase().includes(query.trim().toLowerCase()));
+  const validDescriptionChoice = (choice?: string) => choice === '' || (choice !== undefined &&
+    model.filteredDescriptions.some((description) => categoryPickerKey(description) === categoryPickerKey(choice)));
 
   function applyChoice() {
-    if (stage === 'providers' && (selection.length !== model.ruleProviders.length || selection.some((provider) => !model.ruleProviders.includes(provider)))) {
-      model.setRuleProviders(selection);
-      model.setRuleCategory('');
-      model.setRuleDescription('');
-    }
+    if (stage === 'providers') model.setRuleProviders(selection);
     if (stage === 'category') {
       const category = selection[0] ?? '';
       if (!categoryPickerHasSelection(choices, category, true)) return;
@@ -83,14 +81,15 @@ export function BudgetRuleSheet({ model, itemName, onClose, onRemove }: {
       model.setRuleCategory(category);
     }
     if (stage === 'description') {
-      const description = selection[0] ?? '';
+      const description = selection[0];
+      if (description === undefined || !validDescriptionChoice(description)) return;
       model.setRuleDescription(description);
       if (description) model.setDescriptionMatchType(1);
     }
     if (stage === 'match') {
       const match = descriptionMatchTypes.find(({ value }) => String(value) === selection[0]);
       model.setDescriptionMatchType(match?.value ?? null);
-      if (!match || (match.value === 1 && !model.filteredDescriptions.includes(model.ruleDescription))) model.setRuleDescription('');
+      if (!match || (match.value === 1 && !validDescriptionChoice(model.ruleDescription))) model.setRuleDescription('');
     }
     setStage('rule');
   }
@@ -108,11 +107,13 @@ export function BudgetRuleSheet({ model, itemName, onClose, onRemove }: {
             onPress={() => { if (model.addRule()) onClose(); }} />
         ) : <ActionButton label="Apply" onPress={applyChoice}
           disabled={!model.rulesState.data || (stage === 'category' && !categoryPickerHasSelection(choices, selection[0], true))
-            || ((stage === 'description' || stage === 'match') && !selection.length)} />}
+            || (stage === 'description' && !validDescriptionChoice(selection[0])) || (stage === 'match' && !selection.length)} />}
       </SheetActionFooter>}>
       {stage === 'category' ? <View style={styles.stack}>
         <TransactionCategoryPickerContent selected={selection[0]} state={categoryState} allowAny
-          bankGuidance="These categories come from statements imported from the banks you selected."
+          bankGuidance={model.ruleProviders.length > 1
+            ? 'Only categories available at every selected bank are shown.'
+            : 'These categories come from statements imported from the bank you selected.'}
           customGuidance="You can use the same custom category across all the banks you select for this rule."
           onSelect={(value) => setSelection([value])} />
       </View> : <LoadBoundary state={model.rulesState} loadingLabel="Loading matching rules" failureTitle="Couldn’t load matching options"
@@ -136,6 +137,11 @@ export function BudgetRuleSheet({ model, itemName, onClose, onRemove }: {
                 leading={model.ruleCategory ? <TransactionCategoryArtwork category={model.ruleCategory}
                   icon={customCategory?.icon ?? iconFor(model.ruleCategory)} size={28} /> : undefined}
                 disabled={!model.ruleProviders.length} onPress={() => open('category', [model.ruleCategory])} />
+              {!!model.rulesState.data && !!custom.data && !model.ruleCategoryAvailable ? (
+                <Text style={[typography.caption, { color: colors.muted }]}>
+                  This category isn’t available at every selected bank. Choose another category or Any category.
+                </Text>
+              ) : null}
               {model.descriptionMatchType === 2 || model.descriptionMatchType === 3 ? (
                 <TextField label="Transaction description (optional)" placeholder="Enter text to match" value={model.ruleDescription} onChangeText={model.setRuleDescription} />
               ) : (
@@ -148,7 +154,14 @@ export function BudgetRuleSheet({ model, itemName, onClose, onRemove }: {
             </>
           ) : (
             <>
-              {stage === 'description' ? <SearchField placeholder="Search descriptions" value={query} onChangeText={setQuery} /> : null}
+              {stage === 'description' ? <>
+                {model.ruleProviders.length > 1 ? (
+                  <Text style={[typography.caption, { color: colors.muted }]}>
+                    Only descriptions available at every selected bank are shown.
+                  </Text>
+                ) : null}
+                <SearchField placeholder="Search descriptions" value={query} onChangeText={setQuery} />
+              </> : null}
               {matches.length ? matches.map(({ value, label, description }) => {
                 const selected = selection.includes(value);
                 return <BudgetSetupChoice key={value} label={label} description={description} leading={stage === 'providers' ? <BankProviderIcon provider={value} /> : undefined} selected={selected} multiple={stage === 'providers'}

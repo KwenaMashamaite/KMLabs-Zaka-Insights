@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
-import { isBudgetRuleValid, resolveBudgetAmount, roundBudgetAmount, validateItemDates } from './budgetItemFormRules';
+import { budgetRuleCategoryKey, isBudgetRuleCategoryAvailable, isBudgetRuleValid, resolveBudgetAmount, roundBudgetAmount, sharedBankRuleCategories, sharedRuleDescriptions, validateItemDates } from './budgetItemFormRules';
 import { Budget } from '../models/Budget';
 import { BudgetAmountEntryMode } from '../models/BudgetAmountEntryMode';
 import { BudgetItem } from '../models/BudgetItem';
@@ -50,11 +50,8 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
   const ruleOptions: BudgetRuleOptions[] = rulesState.data ?? [];
   const categories: BudgetTransactionCategory[] = categoriesState.data ?? [];
   const providers = unique(ruleOptions.map((option) => option.provider));
-  const filteredCategories = unique(ruleOptions.filter((option) => ruleProviders.includes(option.provider)).flatMap((option) => option.categories));
-  const filteredDescriptions = unique(ruleOptions.filter((option) => ruleProviders.includes(option.provider)).flatMap((option) => {
-    if (!ruleCategory) return option.descriptions;
-    return option.descriptionsByCategory.filter((group) => group.category.toLowerCase() === ruleCategory.toLowerCase()).flatMap((group) => group.descriptions);
-  }));
+  const filteredCategories = sharedBankRuleCategories(ruleProviders, ruleOptions);
+  const filteredDescriptions = sharedRuleDescriptions(ruleProviders, ruleOptions, ruleCategory);
 
 
   const resolvedAmount = resolveBudgetAmount(amountEntryMode, amount, percentage, budget.availableAmount);
@@ -69,7 +66,20 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
   const isSaveDisabled = readOnly || (!componentDataAvailable && selectedIds.size > 0) || isSaving || !name.trim() || resolvedAmount <= 0 || !!datesError || !!componentDatesError ||
     (!categoryId && rules.length === 0 && componentBudgetIds.length === 0 && excludedComponentBudgetItemIds.length === 0) ||
     selectedComponentTotal > resolvedAmount;
-  const canAddRule = isBudgetRuleValid(ruleProviders, ruleCategory, ruleDescription, descriptionMatchType, filteredDescriptions);
+  const ruleCategoryAvailable = isBudgetRuleCategoryAvailable(ruleCategory, filteredCategories, customCategoriesState.data ?? []);
+  const canAddRule = ruleCategoryAvailable && isBudgetRuleValid(ruleProviders, ruleCategory, ruleDescription, descriptionMatchType, filteredDescriptions);
+
+  function changeRuleProviders(next: string[]) {
+    if (next.length === ruleProviders.length && next.every((provider) => ruleProviders.includes(provider))) return;
+    setRuleProviders(next);
+    const nextCategory = isBudgetRuleCategoryAvailable(ruleCategory, sharedBankRuleCategories(next, ruleOptions), customCategoriesState.data ?? [])
+      ? ruleCategory : '';
+    if (nextCategory !== ruleCategory) setRuleCategory('');
+    if (descriptionMatchType !== 1 || !sharedRuleDescriptions(next, ruleOptions, nextCategory)
+      .some((option) => budgetRuleCategoryKey(option) === budgetRuleCategoryKey(ruleDescription))) {
+      setRuleDescription('');
+    }
+  }
 
   const resetRule = useCallback(() => {
     setRuleName('');
@@ -202,6 +212,7 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
     removeEditingRules,
     resolvedAmount,
     ruleCategory,
+    ruleCategoryAvailable,
     ruleDescription,
     ruleName,
     ruleOptions,
@@ -224,7 +235,7 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
     setRuleCategory,
     setRuleDescription,
     setRuleName,
-    setRuleProviders,
+    setRuleProviders: changeRuleProviders,
     setRules,
     setToDate,
     toDate,

@@ -138,6 +138,11 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <returns>The finalized budget period after the finalized state has been persisted.</returns>
         Task<Budget> FinalizeBudgetAsync(int id, CancellationToken ct = default);
 
+        /// <summary>Deletes the current user’s budget period and its items unless it has been finalized.</summary>
+        /// <param name="id">The budget identifier.</param>
+        /// <param name="ct">Cancels the deletion.</param>
+        Task DeleteBudgetAsync(int id, CancellationToken ct = default);
+
         /// <summary>
         /// Provider-specific transaction values used for budget matching.
         /// </summary>

@@ -471,6 +471,27 @@ internal sealed class BudgetsControllerIntegrationTests : AuthenticatedIntegrati
     }
 
     [Test]
+    public async Task DeleteBudget_ForwardsIdentifierAndReturnsSuccess()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Delete, "/api/budgets/41");
+        using var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(BudgetService.DeletedBudgetId, Is.EqualTo(41));
+    }
+
+    [Test]
+    public async Task DeleteBudget_WhenFinalized_ReturnsBadRequest()
+    {
+        BudgetService.Fail(nameof(RecordingBudgetService.DeleteBudgetAsync), "A finalized budget can’t be deleted.");
+        using var request = AuthorizedRequest(HttpMethod.Delete, "/api/budgets/41");
+        using var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(BudgetService.DeletedBudgetId, Is.Null);
+    }
+
+    [Test]
     public async Task DeleteBudgetItem_ForwardsIdentifierAndReturnsSuccessContract()
     {
         using var request = AuthorizedRequest(HttpMethod.Delete, "/api/budgets/items/73");

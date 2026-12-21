@@ -194,13 +194,13 @@ export function PersonalAccessTokensView({ client, onBack }: { client: PersonalA
           : 'Integrations using this token will lose access immediately.'} tone="warning" />
       {actionFailure ? <ErrorNotice error={actionFailure} title="Couldn’t confirm the action" detail="Check the token list before trying again." /> : null}
     </ConfirmationSheet> : null}
-    {secret ? <BottomSheet visible title={didReplace ? 'Replacement token created' : 'Access token created'} onClose={clearSecret}>
+    {secret ? <BottomSheet visible title={didReplace ? 'Replacement token created' : 'Access token created'} onClose={clearSecret}
+      successToast={copyState === 'copied' ? { title: 'Token copied' } : null} onSuccessToastShown={() => setCopyState(undefined)}>
       <FeedbackNotice title="Copy this secret now" message="It won’t be shown again after you leave this screen." tone="info" />
       <Text style={[typography.caption, { color: colors.text }]}>{secret}</Text>
       <ActionButton label="Copy token" variant="secondary" onPress={() => {
         void Clipboard.setStringAsync(secret).then((copied) => setCopyState(copied ? 'copied' : 'failed')).catch(() => setCopyState('failed'));
       }} />
-      {copyState === 'copied' ? <FeedbackNotice title="Token copied" tone="success" /> : null}
       {copyState === 'failed' ? <FeedbackNotice title="Couldn’t copy the token" /> : null}
     </BottomSheet> : null}
   </SettingsPanelFrame>;

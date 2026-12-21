@@ -16,6 +16,7 @@ export interface IBudgetsApiClient {
   createBudget(request: CreateBudgetRequest, signal: AbortSignal): Promise<Budget[]>;
   createBudgetItem(request: CreateBudgetItemRequest, signal: AbortSignal): Promise<BudgetItem>;
   deleteBudgetItem(id: number, signal: AbortSignal): Promise<void>;
+  deleteBudget(id: number, signal: AbortSignal): Promise<void>;
   finalizeBudget(id: number, signal: AbortSignal): Promise<Budget>;
   getBudgetPeriods(signal: AbortSignal): Promise<BudgetPeriodOption[]>;
   getBudgetPeriod(id: number, month: string, signal: AbortSignal): Promise<Budget | null>;

@@ -1,3 +1,4 @@
+import { SuccessFeedback } from '../../../shared/feedback/SuccessFeedback';
 import { SearchField, StateMessage } from 'kmlabs.components.reactnative';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -65,7 +66,7 @@ export function AgentToolPermissionsView({ client, onBack }: { client: SettingsR
 
   return <SettingsPanelFrame blocked={saving} title="AI Chat permissions"
     description="Control what the AI assistant can view and do within the application." icon="lock"
-    information={settingsHelp.permissions} status={saving ? 'Saving…' : saved ? 'Saved' : undefined}
+    information={settingsHelp.permissions} status={saving ? 'Saving…' : undefined}
     onBack={saving ? undefined : onBack} refresh={refresh}
     belowSection={
       <LoadBoundary state={state} loadingLabel="Loading chat tool permissions" failureTitle="Tool permissions unavailable"
@@ -76,6 +77,7 @@ export function AgentToolPermissionsView({ client, onBack }: { client: SettingsR
           onChange={(kind, allowed) => void save(parentPermissionChange(capability, kind, allowed))} />)}
       </LoadBoundary>
     }>
+    {saved ? <SuccessFeedback title="Saved" onShown={() => setSaved(false)} /> : null}
     {!configured ? saveNotice : null}
     <Text style={[typography.body, { color: colors.muted }]}>
       Permissions are granted per functionality and sub-area. Open Configure sub-areas to restrict individual operations.

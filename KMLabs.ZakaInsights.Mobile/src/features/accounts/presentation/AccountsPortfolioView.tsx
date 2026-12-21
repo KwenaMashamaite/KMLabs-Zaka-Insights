@@ -1,4 +1,4 @@
-import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
+import { SuccessFeedback } from '../../../shared/feedback/SuccessFeedback';
 import type { AccountIdentity } from '../models/AccountIdentity';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -120,8 +120,7 @@ export function AccountsPortfolioView({ client, creditClient, onBack, onAccount,
       <View style={styles.stack}>
         <AccountsCreditSummaryCard snapshot={hasCreditAccounts ? credit.data ?? undefined : undefined}
           loading={!state.data && !state.failure || hasCreditAccounts && credit.data === undefined && !credit.failure} onOpen={onCombinedCredit} />
-        {removedAccount ? <FeedbackNotice title="Imported account deleted" message="Its associated imported data was removed." tone="success"
-          actionLabel="Dismiss" onAction={onDismissRemoval} /> : null}
+        {removedAccount ? <SuccessFeedback title="Imported account deleted" message="Its associated imported data was removed." onShown={onDismissRemoval} /> : null}
         <View style={[styles.toolbar, stackToolbar && styles.toolbarStacked]}>
           <View style={!stackToolbar && styles.search}>
             <SearchField accessibilityLabel="Search accounts" placeholder="Search accounts" value={search} onChangeText={setSearch} />

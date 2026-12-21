@@ -3,12 +3,14 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
 import * as formRules from '../src/features/budgets/viewmodels/budgetItemFormRules.ts';
+import * as settingsHelpFormats from '../src/features/settings/presentation/SettingsHelpFormats.ts';
 const { groupMatchingRules } = formRules;
 
 const element = (type, props, key) => ({ type, props, key });
 const find = (node, type) => Array.isArray(node) ? node.flatMap((child) => find(child, type))
   : !node?.props ? [] : [
     ...(node.type === type ? [node.props] : []),
+    ...(type === 'InformationHelp' && node.type?.name === 'WizardToggle' ? find(node.type(node.props), type) : []),
     ...find(node.props.children, type), ...find(node.props.footer, type), ...find(node.props.pinned, type),
   ];
 const action = (tree, label) => find(tree, 'ActionButton').find((button) => button.label === label);
@@ -18,7 +20,7 @@ const load = (path, modules) => {
   const exports = {};
   new Function('require', 'exports', js)((name) => {
     const key = name.split('/').at(-1);
-    return modules[name] ?? modules[key] ?? { [key]: key };
+    return modules[name] ?? modules[key] ?? (key === 'SettingsHelpFormats' ? settingsHelpFormats : { [key]: key });
   }, exports);
   return exports;
 };
@@ -85,6 +87,7 @@ test('new item moves from Details to Matching, applies a category and preserves 
     save: async () => { model.saved = { name: model.name, categoryId: model.categoryId }; return { id: 1, name: model.name }; },
   };
   const h = harness({
+    'kmlabs.components.reactnative': { InformationHelp: 'InformationHelp' },
     budgetItemFormRules: { groupMatchingRules },
     DescriptionMatchType: { descriptionMatchTypes: [{ value: 2, label: 'Contains' }] },
     bankProviderPresentation: { bankProviderPresentation: (name) => ({ label: name }) },
@@ -101,6 +104,14 @@ test('new item moves from Details to Matching, applies a category and preserves 
     h.reset();
     return NewBudgetItemWizard({ budget: { id: 1, month: '2026-11-01', periodStartDate: model.fromDate, periodEndDate: model.toDate }, client: {}, navigation: {}, items: [] });
   };
+  const help = find(render(), 'InformationHelp');
+  assert.deepEqual(help.map(({ subject }) => subject), ['Minimum target', 'Recurring item']);
+  help.forEach(({ document }) => {
+    assert.deepEqual(document.blocks.map(({ title }) => title), ['When this setting is on', 'When this setting is off']);
+  });
+  assert.match(help[0].document.blocks[1].paragraphs[0], /spending limit/);
+  assert.match(help[1].document.blocks[0].paragraphs[0], /does not carry over if a month is skipped/);
+  assert.match(help[1].document.blocks[1].paragraphs[0], /budget period only/);
   assert.equal(action(render(), 'Continue').disabled, true);
   find(render(), 'TextField').find(({ label }) => label === 'Budget item name').onChangeText('Food & dining');
   find(render(), 'TextField').find(({ label }) => label === 'Budget amount').onChangeText('5000');
@@ -138,7 +149,7 @@ test('editing a two-bank custom rule replaces both provider entries and saves th
     budgetIconCatalog: { defaultBudgetIconKey: 'budget' },
     useLoadBoundary: { useLoadBoundary: (key) => ({ data: key.includes('options') ? [
       { provider: 'Capitec', categories: ['Coffee'], descriptions: ['COFFEE SHOP'], descriptionsByCategory: [{ category: 'Coffee', descriptions: ['COFFEE SHOP'] }] },
-      { provider: 'Discovery', categories: ['Coffee'], descriptions: ['CAFE'], descriptionsByCategory: [{ category: 'Coffee', descriptions: ['CAFE'] }] },
+      { provider: 'Discovery', categories: ['Coffee'], descriptions: ['CAFE', 'coffee shop'], descriptionsByCategory: [{ category: 'Coffee', descriptions: ['CAFE', 'coffee shop'] }] },
     ] : [] }) },
   });
   const { useBudgetItemFormViewModel } = load('../src/features/budgets/viewmodels/useBudgetItemFormViewModel.ts', h.modules);
@@ -152,8 +163,11 @@ test('editing a two-bank custom rule replaces both provider entries and saves th
   model.setRuleName('Coffee purchases');
   model.setRuleProviders(['Capitec', 'Discovery']);
   model.setRuleCategory('Coffee');
-  model.setRuleDescription('COFFEE SHOP');
   model.setDescriptionMatchType(1);
+  assert.deepEqual(render().filteredDescriptions, ['COFFEE SHOP']);
+  model.setRuleDescription('CAFE');
+  assert.equal(render().addRule(), false);
+  model.setRuleDescription('COFFEE SHOP');
   assert.equal(render().addRule(), true);
   model = render();
   assert.equal(model.rules.length, 2);
@@ -168,4 +182,53 @@ test('editing a two-bank custom rule replaces both provider entries and saves th
     [provider, category, descriptionMatchType, descriptionValue]), [
     ['Capitec', 'Coffee', 2, 'COFFEE'], ['Discovery', 'Coffee', 2, 'COFFEE'],
   ]);
+});
+
+test('bank categories are shared by every selected provider, but custom categories are global', () => {
+  const h = harness({
+    budgetItemFormRules: formRules,
+    budgetFormatting: { monthInputDate: (value) => value },
+    budgetIconCatalog: { defaultBudgetIconKey: 'budget' },
+    useLoadBoundary: { useLoadBoundary: (key) => ({ data: key.includes('options') ? [
+      { provider: 'Capitec', categories: ['Groceries', 'Capitec only'], descriptions: [], descriptionsByCategory: [] },
+      { provider: 'Discovery', categories: [' groceries ', 'Discovery only'], descriptions: [], descriptionsByCategory: [] },
+      { provider: 'Empty bank', categories: [], descriptions: [], descriptionsByCategory: [] },
+    ] : key.includes('custom') ? [{ name: 'Dog care' }] : [] }) },
+  });
+  const { useBudgetItemFormViewModel } = load('../src/features/budgets/viewmodels/useBudgetItemFormViewModel.ts', h.modules);
+  const period = { id: 1, month: '2026-11-01', availableAmount: 33000, periodStartDate: '2026-10-25', periodEndDate: '2026-11-24' };
+  const render = () => { h.reset(); return useBudgetItemFormViewModel({}, period, [], undefined, 'rule'); };
+
+  render().setRuleProviders(['Capitec']);
+  assert.deepEqual([...render().filteredCategories].sort(), ['Capitec only', 'Groceries']);
+  render().setRuleCategory('Capitec only');
+  render().setRuleProviders(['Capitec', 'Discovery']);
+  assert.deepEqual(render().filteredCategories, ['Groceries']);
+  assert.equal(render().ruleCategory, '');
+  render().setRuleCategory('Dog care');
+  render().setRuleProviders(['Capitec', 'Discovery', 'Empty bank']);
+  assert.deepEqual(render().filteredCategories, []);
+  assert.equal(render().ruleCategory, 'Dog care');
+  assert.equal(render().canAddRule, true);
+  assert.equal(render().addRule(), true);
+  assert.deepEqual(render().rules.map(({ category }) => category), ['Dog care', 'Dog care', 'Dog care']);
+  render().setRuleProviders(['Capitec', 'Discovery']);
+  render().setRuleCategory('Discovery only');
+  assert.equal(render().canAddRule, false);
+});
+
+test('exact descriptions intersect after applying the category scope', () => {
+  const options = [
+    { provider: 'A', descriptions: ['Shared', 'A only', 'Wrong scope'], descriptionsByCategory: [
+      { category: 'Groceries', descriptions: ['Shared', 'A only', 'Wrong scope'] },
+    ] },
+    { provider: 'B', descriptions: ['shared', 'B only', 'Wrong scope'], descriptionsByCategory: [
+      { category: 'Groceries', descriptions: ['shared', 'B only'] },
+      { category: 'Other', descriptions: ['Wrong scope'] },
+    ] },
+  ];
+  assert.deepEqual(formRules.sharedRuleDescriptions(['A'], options, 'Groceries'), ['A only', 'Shared', 'Wrong scope']);
+  assert.deepEqual(formRules.sharedRuleDescriptions(['A', 'B'], options, 'Groceries'), ['Shared']);
+  assert.deepEqual(formRules.sharedRuleDescriptions(['A', 'B'], options, ''), ['Shared', 'Wrong scope']);
+  assert.deepEqual(formRules.sharedRuleDescriptions(['A', 'B', 'C'], options, 'Groceries'), []);
 });

@@ -1,3 +1,4 @@
+import { SuccessFeedback } from '../../../shared/feedback/SuccessFeedback';
 import { StateText } from '../../../shared/feedback/StateText';
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { toAppError } from '../../../shared/errors/errors';
@@ -20,7 +21,6 @@ import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../shared/components/SearchField';
 import { SavingsAccountTrigger } from './SavingsAccountControls';
 import { SheetAction } from '../../../shared/components/SheetAction';
-import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
@@ -150,7 +150,7 @@ export function SavingsGoalDetailView({ client, id, accountKey, linkedTargetId, 
             {isEditableGoal(goal) ? <ActionButton label="Allocate savings" icon="wallet" variant="secondary"
               onPress={() => { setAllocationSaved(undefined); setAllocation({}); }} /> : null}
           </Panel>
-          {allocationSaved ? <FeedbackNotice title={allocationSaved} tone="success" /> : null}
+          {allocationSaved ? <SuccessFeedback title={allocationSaved} onShown={() => setAllocationSaved(undefined)} /> : null}
           <SavingsMonthlyTargets key={`${goal.id}:${linkedTargetId ?? ''}`} goal={goal} client={client} refresh={refresh} linkedTargetId={linkedTargetId}
             onAllocate={(targetId) => { setAllocationSaved(undefined); setAllocation({ targetId }); }} />
         </View> : null}

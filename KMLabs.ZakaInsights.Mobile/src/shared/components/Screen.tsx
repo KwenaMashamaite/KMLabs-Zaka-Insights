@@ -1,3 +1,4 @@
+import { SuccessToastScope } from '../feedback/SuccessToastScope';
 import { ReactElement, ReactNode } from 'react';
 import {
   Platform,
@@ -37,7 +38,7 @@ export function Screen({
 }: ScreenProps) {
   const { colors, themeMode } = useAppTheme();
 
-  return (
+  const frame = (
     <ScreenFrame
       edges={edges}
       viewportStyle={styles.viewport}
@@ -56,6 +57,8 @@ export function Screen({
       {children}
     </ScreenFrame>
   );
+
+  return <SuccessToastScope>{frame}</SuccessToastScope>;
 }
 
 const styles = StyleSheet.create({

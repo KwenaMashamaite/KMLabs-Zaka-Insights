@@ -1,3 +1,4 @@
+import { SuccessFeedback } from '../../../shared/feedback/SuccessFeedback';
 import { StateText } from '../../../shared/feedback/StateText';
 import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { errorMessageOf } from '../../../shared/errors/errors';
@@ -94,7 +95,7 @@ export function SavingsMonthlyTargets({ goal, client, refresh, onAllocate, linke
 
   return <View style={{ gap: spacing.sm }}>
     <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Monthly targets</Text>
-    {result ? <FeedbackNotice title={result} tone="success" /> : null}
+    {result ? <SuccessFeedback title={result} onShown={() => setResult(undefined)} /> : null}
     {editable && available.length ? <ActionButton label="Add monthly target" variant="secondary" onPress={() => begin()} /> : null}
     {visibleTargets.length ? visibleTargets.map((target) => <SheetAction key={target.id} icon="budgets" label={target.name}
       hint={monthLabel(target.targetDate.slice(0, 7)) + ' · ' + money.format(target.savedAmount) + ' of ' + money.format(target.targetAmount)}

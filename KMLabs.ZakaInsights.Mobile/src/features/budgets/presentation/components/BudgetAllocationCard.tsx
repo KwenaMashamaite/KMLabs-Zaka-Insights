@@ -23,11 +23,14 @@ interface BudgetAllocationCardProps {
   items: BudgetItem[];
   finalizeDisabled?: boolean;
   onFinalize?: () => void;
+  deleteDisabled?: boolean;
+  onDelete?: () => void;
 }
 
-export function BudgetAllocationCard({ budget, items, finalizeDisabled = false, onFinalize }: BudgetAllocationCardProps) {
+export function BudgetAllocationCard({ budget, items, finalizeDisabled = false, onFinalize, deleteDisabled = false, onDelete }: BudgetAllocationCardProps) {
   const { colors } = useAppTheme();
   const [finalizeFocused, setFinalizeFocused] = useState(false);
+  const [deleteFocused, setDeleteFocused] = useState(false);
   const recordInteraction = useSessionInteraction();
   const tone = colors.feedback.info;
   const { budgeted, remaining, unallocated } = budgetAmounts(budget, items);
@@ -56,6 +59,17 @@ export function BudgetAllocationCard({ budget, items, finalizeDisabled = false, 
         }]}>
         <ControlIcon name="check-circle" color={tone.foreground} size={20} />
         <Text style={[typography.button, styles.finalizeLabel, { color: tone.foreground }]}>Finalize budget</Text>
+      </Pressable> : null}
+      {onDelete && !budget.isFinalized ? <Pressable accessibilityRole="button" accessibilityLabel="Delete budget" accessibilityState={{ disabled: deleteDisabled }}
+        disabled={deleteDisabled} onFocus={() => setDeleteFocused(true)} onBlur={() => setDeleteFocused(false)}
+        onPress={() => { if (!deleteDisabled) { recordInteraction(); onDelete(); } }}
+        style={({ pressed }) => [styles.finalize, {
+          backgroundColor: colors.feedback.error.surface,
+          borderColor: deleteFocused ? colors.feedback.error.foreground : colors.feedback.error.border,
+          opacity: deleteDisabled ? 0.5 : pressed ? 0.78 : 1,
+        }]}>
+        <ControlIcon name="trash" color={colors.feedback.error.foreground} size={20} />
+        <Text style={[typography.button, styles.finalizeLabel, { color: colors.feedback.error.foreground }]}>Delete budget</Text>
       </Pressable> : null}
     </Panel>
   );

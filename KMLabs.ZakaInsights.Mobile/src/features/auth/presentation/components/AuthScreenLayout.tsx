@@ -1,3 +1,4 @@
+import { SuccessToastScope } from '../../../../shared/feedback/SuccessToastScope';
 import { ReactNode } from 'react';
 import { StatusBar, View } from 'react-native';
 import { ScreenFrame } from 'kmlabs.components.reactnative';
@@ -22,7 +23,7 @@ export function AuthScreenLayout({
   footer,
 }: AuthScreenLayoutProps) {
   return (
-    <ScreenFrame edges={['top', 'right', 'bottom', 'left']} viewportStyle={styles.safeArea}
+    <SuccessToastScope><ScreenFrame edges={['top', 'right', 'bottom', 'left']} viewportStyle={styles.safeArea}
       backdrop={themeMode === 'light' ? <ScreenBackdrop /> : undefined}
       chrome={<StatusBar backgroundColor={themeMode === 'light' ? 'transparent' : colors.background}
         barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} />}
@@ -31,6 +32,6 @@ export function AuthScreenLayout({
     >
       <View style={styles.body}>{children}</View>
       {footer ? <View style={styles.footer}>{footer}</View> : null}
-    </ScreenFrame>
+    </ScreenFrame></SuccessToastScope>
   );
 }

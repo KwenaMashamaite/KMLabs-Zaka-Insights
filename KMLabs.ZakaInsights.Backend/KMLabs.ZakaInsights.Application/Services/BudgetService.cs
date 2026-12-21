@@ -437,9 +437,18 @@ namespace KMLabs.ZakaInsights.Application.Services
             var paySlip = await _salaryService.GetPaySlipAsync(requiredPaySlipMonth, ct);
             var salaryIncome = paySlip?.NettPay ?? 0m;
 
+            var latestEarlierBudgetMonth = await _budgetsDb.Budgets
+                .AsNoTracking()
+                .Where(budget => budget.UserId == _currentUser.UserId &&
+                    budget.IsCommitted && budget.FromMonth < normalizedBudgetMonth)
+                .OrderByDescending(budget => budget.ToMonth)
+                .Select(budget => (DateTime?)budget.ToMonth)
+                .FirstOrDefaultAsync(ct);
+
             return new BudgetPeriodProposal(
                 normalizedBudgetMonth,
-                Math.Max(0m, salaryIncome));
+                Math.Max(0m, salaryIncome),
+                latestEarlierBudgetMonth.HasValue && latestEarlierBudgetMonth.Value < requiredPaySlipMonth);
         }
 
         /// <inheritdoc />
@@ -479,7 +488,10 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             _budgetsDb.Budgets.Add(budget);
             await _budgetsDb.SaveChangesAsync(ct);
-            var createdPeriod = await CreateStartedBudgetPeriodsAsync(budget, GetCurrentBudgetDate(), ct);
+            var period = GetBudgetPeriod(fromMonth, budget.PayDay);
+            var createdPeriod = period.Start <= GetCurrentBudgetDate()
+                ? await CreateBudgetPeriodItemsAsync(budget, fromMonth, ct)
+                : null;
             await _budgetsDb.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             if (createdPeriod != null)
@@ -534,6 +546,57 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             return await MapBudgetsAsync(new[] { budget }, ct);
+        }
+
+        /// <inheritdoc />
+        public async Task DeleteBudgetAsync(int id, CancellationToken ct = default)
+        {
+            var userId = _currentUser.UserId;
+            await using var transaction = await _budgetsDb.Database.BeginTransactionAsync(ct);
+
+            var ownedPeriod = _budgetsDb.Budgets.Where(budget => budget.Id == id && budget.UserId == userId);
+            var isFinalized = await ownedPeriod.Select(budget => (bool?)budget.IsFinalized).SingleOrDefaultAsync(ct);
+            if (!isFinalized.HasValue)
+            {
+                // Do not disclose whether the identifier belongs to another user.
+                return;
+            }
+
+            if (isFinalized.Value)
+            {
+                throw new InvalidOperationException("A finalized budget can’t be deleted.");
+            }
+
+            var periodItems = _budgetsDb.BudgetItems.Where(item => item.BudgetId == id && item.UserId == userId);
+            var periodItemIds = periodItems.Select(item => item.Id);
+            var hasExternalParent = await _budgetsDb.BudgetComponents.AnyAsync(component =>
+                periodItemIds.Contains(component.ChildBudgetItemId) &&
+                !periodItemIds.Contains(component.ParentBudgetItemId), ct);
+            if (hasExternalParent)
+            {
+                throw new InvalidOperationException("This budget contains items used by another budget and can’t be deleted.");
+            }
+
+            // Remove links before deleting any child item because the child foreign key is restrictive.
+            await _budgetsDb.BudgetComponents
+                .Where(component => periodItemIds.Contains(component.ParentBudgetItemId))
+                .ExecuteDeleteAsync(ct);
+            await periodItems.ExecuteDeleteAsync(ct);
+
+            // Recheck the invariant in the DELETE itself. If finalization won the race,
+            // disposing this transaction rolls back the item and link deletions.
+            var deleted = await ownedPeriod.Where(budget => !budget.IsFinalized).ExecuteDeleteAsync(ct);
+            if (deleted == 0)
+            {
+                if (await ownedPeriod.AnyAsync(budget => budget.IsFinalized, ct))
+                {
+                    throw new InvalidOperationException("A finalized budget can’t be deleted.");
+                }
+
+                return;
+            }
+
+            await transaction.CommitAsync(ct);
         }
 
         /// <inheritdoc />
@@ -2548,24 +2611,29 @@ namespace KMLabs.ZakaInsights.Application.Services
             CancellationToken ct)
         {
             var activeMonth = GetActiveBudgetMonth(budget, today);
-            if (!activeMonth.HasValue)
-            {
-                return null;
-            }
+            return activeMonth.HasValue
+                ? await CreateBudgetPeriodItemsAsync(budget, activeMonth.Value, ct)
+                : null;
+        }
 
-            var unallocatedSystemBudgetCreated = await CreateSystemBudgetAsync(budget, activeMonth.Value, SystemBudgetName, "budget", ct);
-            await CreateSystemBudgetAsync(budget, activeMonth.Value, IncomeSystemBudgetName, "income", ct);
+        private async Task<CreatedBudgetPeriod?> CreateBudgetPeriodItemsAsync(
+            BudgetEntity budget,
+            DateTime month,
+            CancellationToken ct)
+        {
+            var unallocatedSystemBudgetCreated = await CreateSystemBudgetAsync(budget, month, SystemBudgetName, "budget", ct);
+            await CreateSystemBudgetAsync(budget, month, IncomeSystemBudgetName, "income", ct);
 
             if (!unallocatedSystemBudgetCreated)
             {
                 return null;
             }
 
-            var recurringBudgetCount = await CreateRecurringBudgetsAsync(budget, activeMonth.Value, ct);
-            var period = GetBudgetPeriod(AsUtcMonth(activeMonth.Value), budget.PayDay);
+            var recurringBudgetCount = await CreateRecurringBudgetsAsync(budget, month, ct);
+            var period = GetBudgetPeriod(month, budget.PayDay);
             return new CreatedBudgetPeriod(
                 budget.UserId,
-                AsUtcMonth(activeMonth.Value),
+                month,
                 period.Start,
                 period.End,
                 1 + recurringBudgetCount);

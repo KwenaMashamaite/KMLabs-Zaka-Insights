@@ -11,7 +11,7 @@ const jsx = (type, props) => ({ type, props });
 const spacing = { sm: 8, md: 12 };
 const budget = { id: 1, month: '2026-10-01', periodStartDate: '2026-09-25', periodEndDate: '2026-10-24',
   amount: 250, availableAmount: 0, payDay: 25, budgetItemCount: 0 };
-const colors = { muted: 'muted', softBorder: 'border', feedback: { success: { foreground: 'green' }, warning: { foreground: 'amber' }, info: { foreground: 'accent', surface: 'tinted', border: 'accent-border' } } };
+const colors = { muted: 'muted', softBorder: 'border', feedback: { error: { foreground: 'red', border: 'red', surface: 'tinted-red' }, success: { foreground: 'green' }, warning: { foreground: 'amber' }, info: { foreground: 'accent', surface: 'tinted', border: 'accent-border' } } };
 
 function loadView(name, overrides = {}) {
   const source = readFileSync(new URL(`../src/features/budgets/presentation/${name}.tsx`, import.meta.url), 'utf8');
@@ -19,7 +19,7 @@ function loadView(name, overrides = {}) {
   const exports = {};
   const modules = {
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
-    react: { useState: (initial) => [initial, () => {}], Fragment: 'Fragment' },
+    react: { useState: (initial) => [initial, () => {}], useEffect() {}, Fragment: 'Fragment' },
     'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', StyleSheet: { create: (value) => value },
       useWindowDimensions: () => ({ width: 360, fontScale: 1 }) },
     '@react-navigation/native': { usePreventRemove: () => {} },
@@ -44,13 +44,13 @@ function loadView(name, overrides = {}) {
   return exports[name.split('/').at(-1)];
 }
 
-function render({ state, selectedBudget = null, workspaceView = 'budgets', search = '', navigation = {}, react, onFinalize, clearActionError = () => {} }) {
+function render({ state, selectedBudget = null, workspaceView = 'budgets', search = '', navigation = {}, react, onFinalize, onDelete, clearActionError = () => {}, savedPeriod }) {
   const view = loadView('BudgetsOverviewView', {
-    ...(react ? { react } : {}),
-    useBudgetsOverviewViewModel: { useBudgetsOverviewViewModel: () => ({ state, selectedBudget, workspaceView, search, clearActionError, finalize: onFinalize }),
+    ...(react ? { react: { useEffect() {}, ...react } } : {}),
+    useBudgetsOverviewViewModel: { useBudgetsOverviewViewModel: () => ({ state, selectedBudget, workspaceView, search, clearActionError, finalize: onFinalize, deletePeriod: onDelete }),
       getBudgetKey: ({ id }) => String(id) },
   });
-  return view({ client: {}, navigation });
+  return view({ client: {}, navigation, savedPeriod });
 }
 
 function find(node, name) {
@@ -229,4 +229,69 @@ test('one Add item button stays next to the heading above search and empty state
   assert.equal(find(filtered, 'DashedEmptyState').length, 0);
   assert.equal(find(filtered, 'FeedbackNotice').length, 0);
   assert.equal(find(filtered, 'EmptyState')[0].actionLabel, 'Clear search');
+});
+
+test('Delete budget follows Finalize and is hidden for finalized budgets', () => {
+  const state = { activity: 'idle', data: { budgets: [budget], items: [] } };
+  const unfinalized = render({ state, selectedBudget: budget });
+  const [allocation] = find(unfinalized, 'BudgetAllocationCard');
+  const makeCard = loadView('components/BudgetAllocationCard', {
+    AppThemeProvider: { useAppTheme: () => ({ colors: { ...colors, feedback: {
+      ...colors.feedback, error: { foreground: 'red', border: 'red', surface: 'tinted-red' },
+    } } }) },
+  });
+  const labels = (tree) => find(tree, 'Pressable').map(button => button.accessibilityLabel);
+  assert.deepEqual(labels(makeCard({ ...allocation, onFinalize() {} })), ['Finalize budget', 'Delete budget']);
+  assert.deepEqual(labels(makeCard({ ...allocation, onFinalize: undefined })), ['Delete budget']);
+  assert.equal(find(render({ state, selectedBudget: { ...budget, isFinalized: true } }), 'BudgetAllocationCard')[0].onDelete, undefined);
+});
+
+test('only confirming Delete budget triggers deletion of the selected period', async () => {
+  let index = 0;
+  const slots = [];
+  const react = { useState: (initial) => {
+    const slot = index++;
+    if (!(slot in slots)) slots[slot] = initial;
+    return [slots[slot], (value) => { slots[slot] = value; }];
+  } };
+  const writes = [];
+  const state = { activity: 'idle', data: { budgets: [budget], items: [] } };
+  const view = () => {
+    index = 0;
+    return render({ react, state, selectedBudget: budget, onDelete: async key => { writes.push(key); return true; } });
+  };
+  const getDialog = () => find(view(), 'BudgetConfirmationSheet').find(sheet => sheet.title === 'Delete budget');
+  find(view(), 'BudgetAllocationCard')[0].onDelete();
+  assert.equal(getDialog().visible, true);
+  getDialog().onCancel();
+  assert.equal(getDialog(), undefined);
+  assert.deepEqual(writes, []);
+  find(view(), 'BudgetAllocationCard')[0].onDelete();
+  await getDialog().onConfirm();
+  assert.deepEqual(writes, ['1']);
+  assert.equal(getDialog(), undefined);
+});
+
+test('budget feedback consumes only the success message and never renders an inline success card', () => {
+  let savedPeriod = { savedItemId: 7, savedItemName: 'Groceries', itemBudgetKey: '1' };
+  const navigation = { setParams: (values) => { savedPeriod = { ...savedPeriod, ...values }; } };
+  const draw = () => render({ state: { activity: 'idle', data: { budgets: [budget], items: [] } },
+    selectedBudget: budget, savedPeriod, navigation });
+  const initial = draw();
+  const [notice] = find(initial, 'SuccessFeedback');
+  assert.equal(notice.title, 'Budget item saved');
+  assert.equal(notice.message, 'Groceries');
+  assert.equal(find(initial, 'FeedbackNotice').some(({ tone }) => tone === 'success'), false);
+  notice.onShown();
+  assert.equal(savedPeriod.savedItemName, undefined);
+  assert.equal(savedPeriod.itemBudgetKey, '1');
+  assert.equal(find(draw(), 'SuccessFeedback').length, 0);
+  for (const [params, expected] of [
+    [{ savedBudgetKey: '1', savedBudgetMonth: '2026-10-01' }, 'Budget period created'],
+    [{ savedBudgetKey: '1', savedBudgetMonth: '2026-10-01', editedBudget: true }, 'Budget period updated'],
+    [{ removedItemName: 'Groceries', itemBudgetKey: '1' }, 'Budget item removed'],
+  ]) {
+    savedPeriod = params;
+    assert.equal(find(draw(), 'SuccessFeedback')[0].title, expected);
+  }
 });

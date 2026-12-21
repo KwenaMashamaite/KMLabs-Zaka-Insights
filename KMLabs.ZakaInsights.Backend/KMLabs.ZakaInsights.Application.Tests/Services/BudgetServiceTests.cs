@@ -269,6 +269,170 @@ public sealed class BudgetServiceTests
             Arg.Any<CancellationToken>());
     }
 
+    [TestCase(1, true)]
+    [TestCase(2, false)]
+    public async Task CreateBudgetAsync_WhenPeriodHasEnded_CopiesOnlyImmediatelyPreviousRecurringItems(
+        int monthsBetweenBudgets,
+        bool shouldCarryOver)
+    {
+        var month = GetActiveSalaryMonth(PayDay).AddMonths(-1);
+        var sourceMonth = month.AddMonths(-monthsBetweenBudgets);
+        var source = CreateBudgetEntity(1, CurrentUserId, sourceMonth);
+        var food = CreateBudgetItemEntity(1, CurrentUserId, source, sourceMonth);
+        food.IsRecurring = true;
+        food.Rules.Add(new BudgetRuleEntity
+        {
+            UserId = CurrentUserId,
+            Provider = "Capitec",
+            Category = "Groceries",
+            DescriptionValue = "Supermarket",
+            DescriptionMatchType = EntityDescriptionMatchType.Equals
+        });
+        var other = CreateBudgetItemEntity(2, CurrentUserId, source, sourceMonth);
+        other.Name = "Other recurring";
+        other.IsRecurring = true;
+        food.Components.Add(new BudgetComponentEntity
+        {
+            UserId = CurrentUserId,
+            ChildBudgetItemId = other.Id,
+            ChildBudgetItem = other,
+            IsExcluded = true
+        });
+        source.BudgetItems.Add(food);
+        source.BudgetItems.Add(other);
+        var nonRecurring = CreateBudgetItemEntity(3, CurrentUserId, source, sourceMonth);
+        nonRecurring.Name = "One-time expense";
+        source.BudgetItems.Add(nonRecurring);
+        _budgetsDb.Budgets.Add(source);
+        await _budgetsDb.SaveChangesAsync();
+
+        var proposal = await _service.GetBudgetPeriodProposalAsync(month);
+        await _service.CreateBudgetAsync(new CreateBudgetRequest(4_000m, PayDay, month, month, true));
+        var items = await _budgetsDb.BudgetItems.AsNoTracking()
+            .Include(item => item.Rules)
+            .Include(item => item.Components)
+            .Where(item => item.BudgetMonth == month)
+            .ToListAsync();
+        var copied = items.Where(item => !item.IsSystemGenerated).ToList();
+        Assert.Multiple(() =>
+        {
+            Assert.That(proposal.HasRecurringBudgetGap, Is.EqualTo(!shouldCarryOver));
+            Assert.That(items.Count(item => item.IsSystemGenerated), Is.EqualTo(2));
+            Assert.That(copied.Count, Is.EqualTo(shouldCarryOver ? 2 : 0));
+        });
+        if (shouldCarryOver)
+        {
+            var carriedFood = copied.Single(item => item.Name == food.Name);
+            var carriedOther = copied.Single(item => item.Name == other.Name);
+            Assert.Multiple(() =>
+            {
+                Assert.That(carriedFood.IsRecurring, Is.True);
+                Assert.That(carriedFood.Rules.Single().DescriptionValue, Is.EqualTo("Supermarket"));
+                Assert.That(carriedFood.Components.Single().ChildBudgetItemId, Is.EqualTo(carriedOther.Id));
+                Assert.That(carriedFood.Components.Single().IsExcluded, Is.True);
+            });
+        }
+    }
+
+    [Test]
+    public async Task CreateBudgetAsync_WhenFuturePeriodHasNotStarted_LeavesInitializationScheduled()
+    {
+        var month = GetActiveSalaryMonth(PayDay).AddMonths(2);
+        var proposal = await _service.GetBudgetPeriodProposalAsync(month);
+        await _service.CreateBudgetAsync(new CreateBudgetRequest(4_000m, PayDay, month, month, true));
+
+        Assert.That(proposal.HasRecurringBudgetGap, Is.False);
+        Assert.That(await _budgetsDb.BudgetItems.AnyAsync(), Is.False);
+    }
+
+    [Test]
+    public async Task DeleteBudgetAsync_RemovesOwnedPeriodAndItsItemsButNotOtherPeriods()
+    {
+        var month = GetActiveSalaryMonth(PayDay).AddMonths(-1);
+        var period = CreateBudgetEntity(1, CurrentUserId, month);
+        var laterPeriod = CreateBudgetEntity(2, CurrentUserId, month.AddMonths(1));
+        var otherUserPeriod = CreateBudgetEntity(3, "another-user", month);
+        var parent = CreateBudgetItemEntity(1, CurrentUserId, period, month);
+        var child = CreateBudgetItemEntity(2, CurrentUserId, period, month);
+        child.Rules.Add(new BudgetRuleEntity { UserId = CurrentUserId, Provider = "Capitec", Category = "Food" });
+        parent.Components.Add(new BudgetComponentEntity
+        {
+            UserId = CurrentUserId,
+            ChildBudgetItem = child,
+            ChildBudgetItemId = child.Id
+        });
+        _budgetsDb.AddRange(period, laterPeriod, otherUserPeriod, parent, child,
+            CreateBudgetItemEntity(3, CurrentUserId, laterPeriod, laterPeriod.FromMonth));
+        await _budgetsDb.SaveChangesAsync();
+
+        await _service.DeleteBudgetAsync(otherUserPeriod.Id);
+        await _service.DeleteBudgetAsync(period.Id);
+        await _service.DeleteBudgetAsync(period.Id);
+
+        Assert.That(await _budgetsDb.Budgets.OrderBy(budget => budget.Id).Select(budget => budget.Id).ToArrayAsync(),
+            Is.EqualTo(new[] { 2, 3 }));
+        Assert.That(await _budgetsDb.BudgetItems.Select(item => item.Id).ToArrayAsync(), Is.EqualTo(new[] { 3 }));
+        Assert.That(await _budgetsDb.BudgetComponents.AnyAsync(), Is.False);
+        Assert.That(await _budgetsDb.BudgetRules.AnyAsync(), Is.False);
+    }
+
+    [Test]
+    public async Task DeleteBudgetAsync_WhenFinalizationChangesAtDelete_RollsBackItemDeletion()
+    {
+        var month = GetActiveSalaryMonth(PayDay).AddMonths(-1);
+        var period = CreateBudgetEntity(1, CurrentUserId, month);
+        _budgetsDb.AddRange(period, CreateBudgetItemEntity(1, CurrentUserId, period, month));
+        await _budgetsDb.SaveChangesAsync();
+        _commandCounter.FinalizeBeforeBudgetDelete = true;
+
+        var failure = Assert.ThrowsAsync<InvalidOperationException>(() => _service.DeleteBudgetAsync(period.Id));
+
+        Assert.That(_commandCounter.FinalizeBeforeBudgetDelete, Is.False);
+        Assert.That(failure!.Message, Does.Contain("finalized"));
+        Assert.That(await _budgetsDb.Budgets.AnyAsync(budget => budget.Id == period.Id), Is.True);
+        Assert.That(await _budgetsDb.BudgetItems.AnyAsync(item => item.BudgetId == period.Id), Is.True);
+    }
+
+    [Test]
+    public async Task DeleteBudgetAsync_WhenReferencedByAnotherPeriod_LeavesBothPeriodsUnchanged()
+    {
+        var month = GetActiveSalaryMonth(PayDay).AddMonths(-1);
+        var earlier = CreateBudgetEntity(1, CurrentUserId, month);
+        var later = CreateBudgetEntity(2, CurrentUserId, month.AddMonths(1));
+        var child = CreateBudgetItemEntity(1, CurrentUserId, earlier, month);
+        var parent = CreateBudgetItemEntity(2, CurrentUserId, later, later.FromMonth);
+        parent.Components.Add(new BudgetComponentEntity
+        {
+            UserId = CurrentUserId,
+            ChildBudgetItem = child,
+            ChildBudgetItemId = child.Id
+        });
+        _budgetsDb.AddRange(earlier, later, parent, child);
+        await _budgetsDb.SaveChangesAsync();
+
+        var failure = Assert.ThrowsAsync<InvalidOperationException>(() => _service.DeleteBudgetAsync(earlier.Id));
+
+        Assert.That(failure!.Message, Does.Contain("used by another budget"));
+        Assert.That(await _budgetsDb.Budgets.CountAsync(), Is.EqualTo(2));
+        Assert.That(await _budgetsDb.BudgetComponents.CountAsync(), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task DeleteBudgetAsync_WhenFinalized_LeavesBudgetAndItemsUntouched()
+    {
+        var month = GetActiveSalaryMonth(PayDay).AddMonths(-1);
+        var period = CreateBudgetEntity(1, CurrentUserId, month);
+        period.IsFinalized = true;
+        _budgetsDb.AddRange(period, CreateBudgetItemEntity(1, CurrentUserId, period, month));
+        await _budgetsDb.SaveChangesAsync();
+
+        var failure = Assert.ThrowsAsync<InvalidOperationException>(() => _service.DeleteBudgetAsync(period.Id));
+
+        Assert.That(failure!.Message, Does.Contain("finalized"));
+        Assert.That(await _budgetsDb.Budgets.AnyAsync(budget => budget.Id == period.Id), Is.True);
+        Assert.That(await _budgetsDb.BudgetItems.AnyAsync(item => item.BudgetId == period.Id), Is.True);
+    }
+
     [Test]
     public void UpdateBudgetAsync_WhenBudgetDoesNotExist_Throws()
     {
@@ -620,6 +784,24 @@ public sealed class BudgetServiceTests
     private sealed class BudgetCommandCounter : DbCommandInterceptor
     {
         public int ReadCount { get; private set; }
+        public bool FinalizeBeforeBudgetDelete { get; set; }
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (FinalizeBeforeBudgetDelete && command.CommandText.StartsWith("DELETE FROM \"Budgets\"", StringComparison.Ordinal))
+            {
+                FinalizeBeforeBudgetDelete = false;
+                // Simulate the finalization becoming visible to the guarded delete.
+                using var finalize = command.Connection!.CreateCommand();
+                finalize.Transaction = command.Transaction;
+                finalize.CommandText = "UPDATE \"Budgets\" SET \"IsFinalized\" = 1 WHERE \"Id\" = 1";
+                await finalize.ExecuteNonQueryAsync(cancellationToken);
+            }
+
+            return result;
+        }
 
         public void Reset()
         {
