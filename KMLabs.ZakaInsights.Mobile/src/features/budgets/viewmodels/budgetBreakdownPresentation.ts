@@ -18,6 +18,10 @@ const palette = [
   ['#746647', '#d1c6a7'], ['#806908', '#e6cf71'], ['#52616a', '#aab4ba'],
   ['#995666', '#dc9fac'],
 ] as const;
+export function breakdownPaletteColor(index: number, theme: ThemeMode): string {
+  return palette[index % palette.length][theme === 'dark' ? 1 : 0];
+}
+
 const categoryColors: Readonly<Record<string, number>> = {
   rent: 0, savings: 1, investments: 1, 'debt-repayment': 2, loan: 2, dining: 3, restaurant: 3, takeaways: 3,
   family: 4, groceries: 5, transportation: 6, transport: 6, subscriptions: 7, internet: 8,
@@ -28,7 +32,7 @@ const categoryColors: Readonly<Record<string, number>> = {
 function categoryColor(icon: string | undefined, key: string, theme: ThemeMode): string {
   const fallback = Array.from(key).reduce((hash, letter) => (hash * 31 + letter.charCodeAt(0)) >>> 0, 0);
   const index = icon && Object.hasOwn(categoryColors, icon) ? categoryColors[icon] : fallback % palette.length;
-  return palette[index][theme === 'dark' ? 1 : 0];
+  return breakdownPaletteColor(index, theme);
 }
 
 export function breakdownData(items: BudgetItem[], mode: SpendView, remaining: number, theme: ThemeMode) {

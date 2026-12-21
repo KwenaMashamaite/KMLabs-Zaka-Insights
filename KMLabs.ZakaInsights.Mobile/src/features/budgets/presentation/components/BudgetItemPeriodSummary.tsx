@@ -1,0 +1,73 @@
+import { StyleSheet, Text, View } from 'react-native';
+import { AppArtwork } from '../../../../shared/components/AppArtwork';
+import { Panel } from '../../../../shared/components/Panel';
+import { useAppTheme } from '../../../../theme/AppThemeProvider';
+import { radius, spacing, typography } from '../../../../theme/layoutTokens';
+import type { Budget } from '../../models/Budget';
+import type { BudgetItem } from '../../models/BudgetItem';
+import { formatCurrency, formatDayMonth, formatLongMonth } from '../../viewmodels/budgetFormatting';
+import { itemBudgetStatus } from '../../viewmodels/budgetItemOverviewPresentation';
+
+export function BudgetItemPeriodSummary({ period, item }: { period: Budget; item: BudgetItem }) {
+  const { colors } = useAppTheme();
+  const month = formatLongMonth(period.month);
+  const dates = `${formatDayMonth(item.fromDate ?? period.periodStartDate)} – ${formatDayMonth(item.toDate ?? period.periodEndDate)}`;
+  const { state, percent, difference, stop } = itemBudgetStatus(item.spentAmount, item.amount, item.isMinimumAmount);
+  const warning = state === 'over' || state === 'short';
+  const status = state === 'over' ? `${formatCurrency(difference)} over budget`
+    : state === 'left' ? `${formatCurrency(difference)} left`
+    : state === 'short' ? `${formatCurrency(difference)} below target`
+    : item.isMinimumAmount ? 'Target reached' : 'At budget limit';
+  const percentText = percent === undefined ? undefined
+    : `${percent.toLocaleString('en-ZA', { maximumFractionDigits: 1 })}% ${item.isMinimumAmount ? 'of target' : 'used'}`;
+
+  return <Panel style={styles.panel}>
+    <View accessibilityLabel={`Budget period: ${month} · ${dates}`} accessible style={styles.row}>
+      <View style={styles.period}>
+        <AppArtwork name="calendar" size={22} />
+        <Text style={[typography.segment, styles.wrap, { color: colors.informationText }]}>{month}</Text>
+      </View>
+      <Text style={[typography.caption, styles.right, { color: colors.muted }]}>{dates}</Text>
+    </View>
+    <View style={[styles.stats, { borderColor: colors.softBorder }]}>
+      <View style={styles.stat}>
+        <Text style={[typography.caption, { color: colors.muted }]}>{item.isSystemGenerated ? 'Amount' : 'Spent'}</Text>
+        <Text style={[styles.amount, { color: colors.text }]}>{formatCurrency(item.spentAmount)}</Text>
+      </View>
+      {!item.isSystemGenerated ? <View style={[styles.stat, styles.budgetStat, { borderColor: colors.softBorder }]}>
+        <Text style={[typography.caption, { color: colors.muted }]}>{item.isMinimumAmount ? 'Budget target' : 'Budget limit'}</Text>
+        <Text style={[styles.amount, { color: colors.text }]}>{formatCurrency(item.amount)}</Text>
+      </View> : null}
+    </View>
+    {!item.isSystemGenerated ? <>
+      {percent !== undefined || state === 'over' ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+        style={[styles.track, { backgroundColor: colors.softBorder }]}>
+        {state === 'over' ? <>
+          {stop > 0 ? <View style={[styles.bar, { width: `${stop}%`, backgroundColor: colors.informationText }]} /> : null}
+          <View style={[styles.bar, { width: `${100 - stop}%`, backgroundColor: colors.error }]} />
+          {stop > 0 ? <View style={[styles.marker, { left: `${stop}%`, backgroundColor: colors.text, borderColor: colors.solidSurface }]} /> : null}
+        </> : <View style={[styles.bar, { width: `${Math.min(100, Math.max(0, percent ?? 0))}%`,
+          backgroundColor: warning ? colors.informationText : colors.positive }]} />}
+      </View> : null}
+      <View style={styles.row}>
+        <Text style={[typography.segment, styles.wrap, { color: warning ? colors.error : colors.positive }]}>{status}</Text>
+        {percentText ? <Text style={[typography.caption, styles.right, { color: colors.muted }]}>{percentText}</Text> : null}
+      </View>
+    </> : null}
+  </Panel>;
+}
+
+const styles = StyleSheet.create({
+  panel: { gap: spacing.md },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: spacing.xs },
+  period: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
+  wrap: { flexShrink: 1 },
+  right: { flexShrink: 1, textAlign: 'right' },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md },
+  stat: { flexBasis: 118, flexGrow: 1, flexShrink: 1, gap: spacing.xs },
+  budgetStat: { paddingStart: spacing.md, borderStartWidth: StyleSheet.hairlineWidth },
+  amount: { ...typography.sectionTitle, fontVariant: ['tabular-nums'] },
+  track: { height: 8, borderRadius: radius.round, flexDirection: 'row', alignItems: 'center' },
+  bar: { borderRadius: radius.round, height: '100%' },
+  marker: { position: 'absolute', width: 4, height: 14, borderWidth: 1, borderRadius: radius.sm, transform: [{ translateX: -2 }] },
+});

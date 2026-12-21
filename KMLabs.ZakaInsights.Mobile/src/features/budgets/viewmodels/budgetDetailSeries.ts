@@ -7,7 +7,7 @@ export function budgetTransactionGroup(transaction: BudgetTransaction): string {
 }
 
 export function summarizeBudgetTransactions(transactions: BudgetTransaction[], group?: string) {
-  const daily = new Map<string, number>();
+  const daily = new Map<string, BudgetDailySpendPoint>();
   const breakdown = new Map<string, BudgetItemBreakdownEntry>();
   let total = 0;
   let count = 0;
@@ -23,9 +23,10 @@ export function summarizeBudgetTransactions(transactions: BudgetTransaction[], g
     const date = new Date(transaction.date);
     if (Number.isFinite(date.getTime())) {
       const key = date.toISOString().slice(0, 10);
-      daily.set(key, (daily.get(key) ?? 0) + amount);
+      const point = daily.get(key) ?? { date: key, amount: 0, transactionCount: 0 };
+      daily.set(key, { ...point, amount: point.amount + amount, transactionCount: point.transactionCount + 1 });
     }
   }
-  const points: BudgetDailySpendPoint[] = [...daily].sort(([a], [b]) => a.localeCompare(b)).map(([date, amount]) => ({ date, amount }));
+  const points = [...daily.values()].sort((a, b) => a.date.localeCompare(b.date));
   return { points, breakdown: [...breakdown.values()].sort((a, b) => b.amount - a.amount), total, count };
 }

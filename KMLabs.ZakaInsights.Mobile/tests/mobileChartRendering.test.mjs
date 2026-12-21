@@ -27,6 +27,7 @@ const mocks = {
   AppThemeProvider: ({ theme }) => ({ useAppTheme: () => ({ colors: load(resolve(src, "theme/appTheme.ts")).getAppColors(theme), themeMode: theme }) }),
   BottomSheet: () => ({ BottomSheet: ({ children, title }) => React.createElement('section', { 'aria-label': title }, children) }),
   BudgetItemIcon: () => ({ BudgetItemIcon: ({ icon }) => React.createElement('i', { 'data-artwork': icon }) }),
+  SessionActivity: () => ({ useSessionInteraction: () => () => {} }),
   AppArtwork: () => ({ AppArtwork: ({ name }) => React.createElement('i', { 'data-artwork': name }) }),
   Buttons: () => ({ ActionButton: ({ label }) => React.createElement('button', null, label) }),
   ActionButton: () => ({ ActionButton: ({ label }) => React.createElement('button', null, label) }),
@@ -44,10 +45,10 @@ function load(path, theme = 'dark', cache = new Map()) {
   const contextualRequire = (name) => {
     if (name === 'react-native') return native;
     if (name === 'react-native-svg') return { __esModule: true, default: svg('svg'), Circle: svg('circle'), G: svg('g'), Line: svg('line'),
-      Rect: svg('rect'), Text: svg('text'), Path: svg('path') };
+      Rect: svg('rect'), Text: svg('text'), Path: svg('path'), Polyline: svg('polyline') };
     if (name === 'kmlabs.components.reactnative') {
       const files = ['CartesianChart', 'ChartLegend', 'ChartTrack', 'CompositionRing'];
-      return Object.assign({ SelectionMark: () => null }, ...files.map((file) => load(resolve(library, 'shared/charts', file + '.js'), theme, cache)));
+      return Object.assign({ SelectionMark: () => null, Icon: () => null }, ...files.map((file) => load(resolve(library, 'shared/charts', file + '.js'), theme, cache)));
     }
     if (!name.startsWith('.')) return requirePackage(name);
     const lastPart = name.split('/').at(-1);
@@ -68,16 +69,19 @@ for (const theme of ['light', 'dark']) {
   test(`${theme}: Budget daily and Movement views retain the filter, totals and accessible daily-value entry`, () => {
     const { BudgetDailySpendView } = load(resolve(src, 'features/budgets/presentation/components/BudgetDailySpendView.tsx'), theme);
     const props = { group: 'Entertainment', groups: ['Entertainment'], total: 450, count: 3,
-      points: [{ date: '2026-06-27', amount: 200 }, { date: '2026-07-03', amount: 100 }, { date: '2026-07-24', amount: 150 }],
+      fromDate: '2026-06-25', toDate: '2026-07-24',
+      points: [{ date: '2026-06-27', amount: 200, transactionCount: 2 }, { date: '2026-07-03', amount: 100, transactionCount: 1 },
+        { date: '2026-07-24', amount: 150, transactionCount: 1 }],
       onModeChange() {}, onGroupChange() {} };
     for (const mode of ['bars', 'movement']) {
       const html = show(BudgetDailySpendView, { ...props, mode });
-      assert.match(html, /Composition: Entertainment/);
-      assert.match(html, /R450[,.]00 · 3 transactions/);
-      assert.match(html, /Amount \(ZAR\)/);
-      assert.match(html, /View daily values/);
-      assert.match(html, /03 Jul/);
-      assert.match(html, mode === 'bars' ? /<rect/ : /not a running total/);
+      assert.match(html, /Filter daily spend, Entertainment/);
+      assert.match(html, /R450[,.]00/);
+      assert.match(html, /3 transactions/);
+      assert.match(html, /Daily values/);
+      assert.match(html, /25 Jun/);
+      assert.match(html, /24 Jul/);
+      assert.match(html, mode === 'bars' ? /<rect/ : /<polyline/);
     }
     assert.match(show(BudgetDailySpendView, { ...props, points: [], mode: 'bars' }), /No matching transactions/);
   });

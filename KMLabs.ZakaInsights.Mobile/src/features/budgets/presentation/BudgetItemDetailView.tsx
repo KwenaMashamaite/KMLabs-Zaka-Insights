@@ -1,6 +1,5 @@
 import { StateText } from '../../../shared/feedback/StateText';
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
-import { ChartProgress } from '../../../shared/charts/ChartTrack';
 import { useRecordBack } from '../../../application/navigation/useRecordBack';
 import type { RecordReturnTab } from '../../../application/navigation/workspaceBack';
 import { usePreventRemove } from '@react-navigation/native';
@@ -9,7 +8,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
-import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
@@ -27,7 +25,6 @@ import { budgetTransactionLedgerRecord } from '../viewmodels/budgetTransactionLe
 import { BudgetChartType } from '../models/BudgetChartType';
 import { BudgetItem } from '../models/BudgetItem';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
-import { formatCurrency, formatDayMonth, formatLongMonth } from '../viewmodels/budgetFormatting';
 import { useBudgetItemDetailsViewModel } from '../viewmodels/useBudgetItemDetailsViewModel';
 import { BudgetStackParamList } from './BudgetNavigation';
 import { BudgetItemRelationshipsContent } from './BudgetItemRelationshipsView';
@@ -41,6 +38,7 @@ import { BudgetDetailTabs } from './components/BudgetDetailTabs';
 import { BudgetItemActionSheet } from './components/BudgetItemActionSheet';
 import { BudgetItemBreakdownView } from './components/BudgetItemBreakdownView';
 import { BudgetItemIcon } from './components/BudgetItemIcon';
+import { BudgetItemPeriodSummary } from './components/BudgetItemPeriodSummary';
 import { BudgetTransactionList } from './components/BudgetTransactionList';
 
 type BudgetItemPanel = 'overview' | 'rules' | 'history';
@@ -97,8 +95,8 @@ export function BudgetItemDetailView({ budget, budgetItem, client, transactionCl
 
   function renderWorkspace(content: ReactNode, control = refreshControl) {
     return (
-      <Screen refreshControl={control} header={<ScreenHeader title={item.name} eyebrow="Budgets"
-        description={period.isFinalized ? 'Review final spending and budget transactions for this item.' : 'See how spending on this item compares with the planned amount.'}
+      <Screen refreshControl={control} header={<ScreenHeader title={item.name}
+        description={period.isFinalized ? 'Review final spending and budget transactions for this item.' : 'See how your spending compares with your budget.'}
         titleLeading={<BudgetItemIcon icon={item.icon} />}
         onBack={isDeleting ? undefined : goBack}
         action={model.editable ? <ActionButton label="Actions" variant="secondary" disabled={isDeleting} onPress={() => setActionsVisible(true)} /> : undefined} />}>
@@ -145,12 +143,8 @@ export function BudgetItemDetailView({ budget, budgetItem, client, transactionCl
       {model.data ? <BudgetItemRelationshipsContent budget={period} item={item} client={client} navigation={navigation} /> : null}
     </LoadBoundary>);
   }
-  const periodLabel = `${formatLongMonth(period.month)} · ${formatDayMonth(item.fromDate ?? period.periodStartDate)} – ${formatDayMonth(item.toDate ?? period.periodEndDate)}`;
   return renderWorkspace(<>
-        <Panel style={styles.periodCard}>
-          <Text accessibilityLabel={`Budget period: ${periodLabel}`} style={[typography.compactLabel, { color: colors.informationText }]}>{periodLabel}</Text>
-        </Panel>
-        {model.state.data !== null ? <ItemSummary item={item} /> : null}
+        {model.state.data !== null ? <BudgetItemPeriodSummary period={period} item={item} /> : null}
         {model.state.data !== null && item.isSystemGenerated ? (
           <StateText>Managed by ZakaInsights. This item can’t be edited or removed.</StateText>
         ) : null}
@@ -174,7 +168,8 @@ export function BudgetItemDetailView({ budget, budgetItem, client, transactionCl
               ) : model.detailView === 'daily' ? (
                 <BudgetDailySpendView mode={dailyMode} onModeChange={setDailyMode}
                   group={model.group} groups={model.series.breakdown.map(({ name }) => name)} onGroupChange={model.setGroup}
-                  points={model.composition.points} count={model.composition.count} total={model.composition.total} />
+                  points={model.composition.points} count={model.composition.count} total={model.composition.total}
+                  fromDate={item.fromDate ?? period.periodStartDate} toDate={item.toDate ?? period.periodEndDate} itemIcon={item.icon} />
               ) : (
                 <BudgetItemBreakdownView chartType={breakdownMode} onChartTypeChange={setBreakdownMode}
                   entries={model.series.breakdown} total={model.series.total} />
@@ -185,49 +180,8 @@ export function BudgetItemDetailView({ budget, budgetItem, client, transactionCl
   </>);
 }
 
-function ItemSummary({ item }: { item: BudgetItem }) {
-  const { colors } = useAppTheme();
-  const under = item.isMinimumAmount && item.spentAmount < item.amount;
-  const over = !item.isMinimumAmount && item.spentAmount > item.amount;
-  const percent = item.amount > 0 ? item.spentAmount / item.amount * 100 : undefined;
-  const statusText = over ? 'Over budget by' : under ? 'Under budget by' : 'Remaining budget';
-  const difference = over ? item.spentAmount - item.amount : Math.max(0, item.amount - item.spentAmount);
-
-  return (
-    <View style={styles.stack}>
-      <Panel style={styles.stack}>
-        <View style={styles.stats}>
-          <Stat label={item.isSystemGenerated ? 'Amount' : 'Spent'} value={formatCurrency(item.spentAmount)} />
-          {item.isSystemGenerated ? <Stat label="Transactions" value={String(item.transactionCount)} /> : (
-            <>
-              <Stat label={item.isMinimumAmount ? 'Budget target' : 'Budget limit'} value={formatCurrency(item.amount)} />
-              <Stat label={statusText} value={formatCurrency(difference)} warning={over || under} />
-            </>
-          )}
-        </View>
-        {!item.isSystemGenerated && percent !== undefined ? <ChartProgress percent={percent}
-          color={over ? colors.error : colors.positive} label={item.isMinimumAmount ? 'Progress toward budget target' : 'Budget used'}
-          valueText={percent.toLocaleString('en-ZA', { maximumFractionDigits: 1 }) + '%'} /> : null}
-      </Panel>
-    </View>
-  );
-}
-
-function Stat({ label, value, warning }: { label: string; value: string; warning?: boolean }) {
-  const { colors } = useAppTheme();
-  return (
-    <View style={styles.stat}>
-      <Text style={[typography.caption, { color: colors.muted }]}>{label}</Text>
-      <Text style={[typography.contentHeading, { color: warning ? colors.error : colors.text }]}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
-  periodCard: { paddingVertical: spacing.sm },
   transactionHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   transactionHeadingTitle: { flex: 1, minWidth: 0 },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  stat: { flexGrow: 1, flexBasis: 99, gap: spacing.xs },
 });
