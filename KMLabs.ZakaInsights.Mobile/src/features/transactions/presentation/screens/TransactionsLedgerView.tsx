@@ -108,13 +108,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
         )}
         ListHeaderComponent={
           <View style={local.header}>
-            <TransactionTabs active="transactions" onChange={(tab) => {
-              if (tab === 'categories') {
-                navigation.replace('DerivedCategories');
-              } else if (tab === 'transfers') {
-                navigation.navigate('TransferRules');
-              }
-            }} />
+            <TransactionTabs active="transactions" ledgerFilter={viewModel.state.data ? viewModel.filter : filter} />
             <View style={local.periodBlock}>
               <View style={local.period}>
                 <Text style={[local.month, { color: colors.text }]}>{formatTransactionPeriod(viewModel.filter, true)}</Text>
@@ -143,9 +137,6 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
                   disabled: !viewModel.state.data, onPress: () => navigation.navigate('Summary', {
                     filter: viewModel.filter, summaries: viewModel.summaries, searchActive: searching,
                   }) },
-                { id: 'names', label: 'Names', accessibilityLabel: 'Transaction names',
-                  renderIcon: (color, size) => <ControlIcon name="edit" color={color} size={size} />,
-                  onPress: () => navigation.navigate('TransactionNames', { originRouteKey: routeKey }) },
               ]}
             />
             {sections.length > 0 && viewModel.state.failure ? (
