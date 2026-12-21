@@ -42,7 +42,7 @@ export function TransactionPeriodSheet({ filter, months, onClose, onConfirm }: T
   const years = periodYears([...months, filter.month]);
   const dateYears = periodYears([...months, filter.month, calendar, range.fromDate, range.toDate].filter(Boolean));
   const error = mode === 'custom' && range.fromDate && range.toDate ? validatePeriod(range.fromDate, range.toDate) : undefined;
-  const valid = mode === 'month' ? !yearOpen && months.includes(month) && month.startsWith(year + '-')
+  const valid = mode === 'month' ? months.includes(month) && month.startsWith(year + '-')
     : Boolean(range.fromDate && range.toDate && !error && !calendarYears);
   const confirm = () => {
     if (!valid) return;
@@ -71,20 +71,21 @@ export function TransactionPeriodSheet({ filter, months, onClose, onConfirm }: T
       <ActionButton label="›" accessibilityLabel="Next" variant="secondary" style={styles.arrow} disabled={!canNext} onPress={next} />
     </View>;
 
-  return <BottomSheet visible title="Choose a period" onClose={onClose}
+  if (yearOpen) {
+    return <BottomSheet key="year" visible title="Choose year" onClose={() => setYearOpen(false)}>
+      <View style={styles.grid}>{years.map((value) => button(value, year === value, () => selectYear(value)))}</View>
+    </BottomSheet>;
+  }
+
+  return <BottomSheet key="period" visible title="Choose a period" onClose={onClose}
     footer={<SheetActionFooter><ActionButton label="Apply period" disabled={!valid} onPress={confirm} /></SheetActionFooter>}>
     <SegmentedTabs label="Period type" options={periodModes} value={mode} onChange={(value) => { setMode(value); setYearOpen(false); setCalendarYears(false); }} />
     {mode === 'month' ? <>
-      {yearOpen ? <>
-        <ActionButton label="Choose year" variant="secondary" trailingIcon="chevron-down" onPress={() => setYearOpen(false)} />
-        <View style={styles.grid}>{years.map((value) => button(value, year === value, () => selectYear(value)))}</View>
-      </> : <>
-        {navigation(year, () => changeYear(-1), () => changeYear(1), years.indexOf(year) > 0, years.indexOf(year) < years.length - 1, () => setYearOpen(true))}
-        <View style={styles.grid}>{monthNames.map((label, i) => {
-          const value = monthForYear(year, i + 1);
-          return button(label, month === value, () => setMonth(value), !months.includes(value), value);
-        })}</View>
-      </>}
+      {navigation(year, () => changeYear(-1), () => changeYear(1), years.indexOf(year) > 0, years.indexOf(year) < years.length - 1, () => setYearOpen(true))}
+      <View style={styles.grid}>{monthNames.map((label, i) => {
+        const value = monthForYear(year, i + 1);
+        return button(label, month === value, () => setMonth(value), !months.includes(value), value);
+      })}</View>
     </> : <>
       <View style={styles.navigation}>
         {(['start', 'end'] as const).map((field) => {

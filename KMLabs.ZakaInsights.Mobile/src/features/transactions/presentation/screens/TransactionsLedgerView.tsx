@@ -129,14 +129,16 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
                 { id: 'sort', label: ledgerSortLabel(viewModel.filter.sort), accessibilityLabel: ledgerSortAccessibilityLabel(viewModel.filter.sort),
                   renderIcon: (color, size) => <ControlIcon name="sort" color={color} size={size} />,
                   disabled: !viewModel.state.data, onPress: () => setSortOpen(true) },
-                { id: 'reset-filters', label: 'Reset', accessibilityLabel: 'Reset filters',
-                  renderIcon: (color, size) => <ControlIcon name="undo" color={color} size={size} />,
-                  disabled: !viewModel.state.data || !activeFilters, onPress: resetFilters },
                 { id: 'summary', label: 'Summary',
                   renderIcon: (color, size) => <ControlIcon name="chart" color={color} size={size} />,
                   disabled: !viewModel.state.data, onPress: () => navigation.navigate('Summary', {
                     filter: viewModel.filter, summaries: viewModel.summaries, searchActive: searching,
                   }) },
+                ...(activeFilters > 0 ? [{
+                  id: 'reset-filters', label: 'Reset', accessibilityLabel: 'Reset filters',
+                  renderIcon: (color: string, size: number) => <ControlIcon name="undo" color={color} size={size} />,
+                  disabled: !viewModel.state.data, onPress: resetFilters,
+                }] : []),
               ]}
             />
             {sections.length > 0 && viewModel.state.failure ? (

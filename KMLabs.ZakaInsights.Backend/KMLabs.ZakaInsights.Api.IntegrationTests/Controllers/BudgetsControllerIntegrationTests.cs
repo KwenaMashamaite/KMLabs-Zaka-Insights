@@ -545,6 +545,22 @@ internal sealed class BudgetsControllerIntegrationTests : AuthenticatedIntegrati
         });
     }
 
+    [TestCase("", false)]
+    [TestCase("?includeLedgerTransaction=false", false)]
+    [TestCase("?includeLedgerTransaction=true", true)]
+    public async Task GetBudgetItemTransactions_PassesLedgerOptInToService(string query, bool expected)
+    {
+        using var request = AuthorizedRequest(
+            HttpMethod.Get,
+            "/api/budgets/items/71/transactions" + query);
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(BudgetService.TransactionBudgetItemId, Is.EqualTo(71));
+        Assert.That(BudgetService.RequestedLedgerTransaction, Is.EqualTo(expected));
+    }
+
     [Test]
     public async Task GetBudgetItemTransactions_WhenItemDoesNotExist_ReturnsBadRequest()
     {
