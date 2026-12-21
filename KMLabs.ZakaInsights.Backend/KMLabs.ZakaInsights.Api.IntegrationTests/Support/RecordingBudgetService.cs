@@ -30,6 +30,7 @@ internal sealed class RecordingBudgetService : IBudgetService
     internal (int Id, UpdateBudgetItemRequest Request)? UpdateBudgetItemCall { get; private set; }
     internal int? DeletedBudgetItemId { get; private set; }
     internal int? TransactionBudgetItemId { get; private set; }
+    internal bool? RequestedLedgerTransaction { get; private set; }
 
     internal void Reset()
     {
@@ -46,6 +47,7 @@ internal sealed class RecordingBudgetService : IBudgetService
         UpdateBudgetItemCall = null;
         DeletedBudgetItemId = null;
         TransactionBudgetItemId = null;
+        RequestedLedgerTransaction = null;
 
         Budgets =
         [
@@ -355,10 +357,18 @@ internal sealed class RecordingBudgetService : IBudgetService
 
     public Task<IReadOnlyList<BudgetTransaction>> GetBudgetItemTransactionsAsync(
         int id,
+        CancellationToken ct = default) =>
+        GetBudgetItemTransactionsAsync(id, includeLedgerTransaction: false, ct: ct);
+
+    public Task<IReadOnlyList<BudgetTransaction>> GetBudgetItemTransactionsAsync(
+        int id,
+        bool includeLedgerTransaction,
         CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         ThrowIfFailed(nameof(GetBudgetItemTransactionsAsync));
         TransactionBudgetItemId = id;
+        RequestedLedgerTransaction = includeLedgerTransaction;
         return Task.FromResult(Transactions);
     }
 
