@@ -359,11 +359,11 @@ test('only system items attach the managed message to the Overview tab info pane
   assert.equal(tabs.props.value, 'overview');
   assert.deepEqual(tabs.props.options.find(option => option.value === 'overview').panel, {
     tone: 'info',
-    message: 'Managed by ZakaInsights. This item can’t be edited or removed.',
+    message: 'ZakaInsights manages this budget item for you, so you can’t edit or remove it.',
   });
   assert.equal(tabs.props.options.some(option => option.value === 'rules'), false);
   assert.equal(tabs.props.options.some(option => option.value !== 'overview' && option.panel), false);
-  assert.doesNotMatch(JSON.stringify(overview), /Managed by ZakaInsights|StateText/);
+  assert.doesNotMatch(JSON.stringify(overview), /ZakaInsights manages this budget item|StateText/);
   const standard = itemDetail('overview').props.children[0].props.children[0];
   assert.equal(standard.props.options.some(option => option.panel), false);
   assert.equal(standard.props.options.some(option => option.value === 'rules'), true);
