@@ -3,12 +3,14 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
 import * as formRules from '../src/features/budgets/viewmodels/budgetItemFormRules.ts';
+import * as settingsHelpFormats from '../src/features/settings/presentation/SettingsHelpFormats.ts';
 const { groupMatchingRules } = formRules;
 
 const element = (type, props, key) => ({ type, props, key });
 const find = (node, type) => Array.isArray(node) ? node.flatMap((child) => find(child, type))
   : !node?.props ? [] : [
     ...(node.type === type ? [node.props] : []),
+    ...(type === 'InformationHelp' && node.type?.name === 'WizardToggle' ? find(node.type(node.props), type) : []),
     ...find(node.props.children, type), ...find(node.props.footer, type), ...find(node.props.pinned, type),
   ];
 const action = (tree, label) => find(tree, 'ActionButton').find((button) => button.label === label);
@@ -18,7 +20,7 @@ const load = (path, modules) => {
   const exports = {};
   new Function('require', 'exports', js)((name) => {
     const key = name.split('/').at(-1);
-    return modules[name] ?? modules[key] ?? { [key]: key };
+    return modules[name] ?? modules[key] ?? (key === 'SettingsHelpFormats' ? settingsHelpFormats : { [key]: key });
   }, exports);
   return exports;
 };
@@ -85,6 +87,7 @@ test('new item moves from Details to Matching, applies a category and preserves 
     save: async () => { model.saved = { name: model.name, categoryId: model.categoryId }; return { id: 1, name: model.name }; },
   };
   const h = harness({
+    'kmlabs.components.reactnative': { InformationHelp: 'InformationHelp' },
     budgetItemFormRules: { groupMatchingRules },
     DescriptionMatchType: { descriptionMatchTypes: [{ value: 2, label: 'Contains' }] },
     bankProviderPresentation: { bankProviderPresentation: (name) => ({ label: name }) },
@@ -101,6 +104,14 @@ test('new item moves from Details to Matching, applies a category and preserves 
     h.reset();
     return NewBudgetItemWizard({ budget: { id: 1, month: '2026-11-01', periodStartDate: model.fromDate, periodEndDate: model.toDate }, client: {}, navigation: {}, items: [] });
   };
+  const help = find(render(), 'InformationHelp');
+  assert.deepEqual(help.map(({ subject }) => subject), ['Minimum target', 'Recurring item']);
+  help.forEach(({ document }) => {
+    assert.deepEqual(document.blocks.map(({ title }) => title), ['When this setting is on', 'When this setting is off']);
+  });
+  assert.match(help[0].document.blocks[1].paragraphs[0], /spending limit/);
+  assert.match(help[1].document.blocks[0].paragraphs[0], /does not carry over if a month is skipped/);
+  assert.match(help[1].document.blocks[1].paragraphs[0], /budget period only/);
   assert.equal(action(render(), 'Continue').disabled, true);
   find(render(), 'TextField').find(({ label }) => label === 'Budget item name').onChangeText('Food & dining');
   find(render(), 'TextField').find(({ label }) => label === 'Budget amount').onChangeText('5000');
