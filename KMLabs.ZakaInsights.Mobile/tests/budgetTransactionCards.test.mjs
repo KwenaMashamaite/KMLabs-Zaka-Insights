@@ -18,7 +18,7 @@ function load(path, imports = {}) {
   const output = {};
   const modules = {
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
-    'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', StyleSheet: { create: (style) => style } },
+    'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', StyleSheet: { create: (style) => style }, useWindowDimensions: () => ({ fontScale: 1 }) },
     AppThemeProvider: { useAppTheme: () => ({ themeMode: 'dark', colors }) },
     layoutTokens: { radius: {}, spacing: {}, typography: {} },
     bankProviderPresentation: { bankProviderPresentation },
@@ -35,7 +35,10 @@ function load(path, imports = {}) {
 }
 
 const row = load('transactions/presentation/components/LedgerTransactionRow.tsx');
-const { BudgetTransactionList } = load('budgets/presentation/components/BudgetTransactionList.tsx', { LedgerTransactionRow: row });
+const records = load('budgets/viewmodels/budgetTransactionLedgerRecord.ts');
+const { BudgetTransactionList } = load('budgets/presentation/components/BudgetTransactionList.tsx', {
+  LedgerTransactionRow: row, budgetTransactionLedgerRecord: records,
+});
 const transaction = { description: 'Payment 1', name: 'Groceries', category: 'Food', provider: 'Capitec',
   accountNumber: '123456789', amount: -200, isMoneyIn: false, date: '2026-10-23T00:00:00Z' };
 
@@ -45,31 +48,42 @@ function find(node, type) {
   return [...(node.type === type ? [node.props] : []), ...find(node.props.children, type)];
 }
 
-test('Budget uses the same rendered content and provider badge as Transactions but has no tap affordance', () => {
-  let opens = 0;
-  const onPress = () => opens++;
-  const budget = BudgetTransactionList({ transactions: [transaction] });
-  const main = row.LedgerTransactionRow({
-    transaction: { ...transaction, nameOverride: transaction.name, moneyOut: transaction.amount },
-    showDate: true, onPress,
+test('Budget renders the Ledger card and opens the exact source record from the arrow', () => {
+  const clicked = [];
+  const registered = [];
+  const ledgerRecord = {
+    ...transaction, id: 19, originalDescription: transaction.description, originalCategory: transaction.category,
+    nameOverride: transaction.name, moneyOut: Math.abs(transaction.amount), isSplitParent: false, isMatchedInternalTransfer: false,
+  };
+  const budget = BudgetTransactionList({
+    transactions: [{ ...transaction, ledgerTransaction: ledgerRecord }],
+    onOpen: (record) => clicked.push(record), registerRow: (...args) => registered.push(args),
   });
-  const [panel] = find(budget, 'Panel');
-  const [target] = find(main, 'Pressable');
-  assert.deepEqual(find(panel.children, 'Text'), find(target.children, 'Text'));
-  assert.deepEqual(find(panel.children, 'TransactionCategoryBadge'), find(target.children, 'TransactionCategoryBadge'));
+  const main = row.LedgerTransactionRow({ transaction: ledgerRecord, showDate: true, onPress() {} });
+  const [target] = find(budget, 'Pressable');
+  const [ledgerTarget] = find(main, 'Pressable');
+  assert.deepEqual(find(target.children, 'Text'), find(ledgerTarget.children, 'Text'));
+  assert.deepEqual(find(target.children, 'TransactionCategoryBadge'), find(ledgerTarget.children, 'TransactionCategoryBadge'));
   assert.deepEqual(find(target.children, 'ControlIcon').map(({ name }) => name), ['chevron-right']);
   assert.equal(find(budget, 'BankProviderIcon')[0].provider, 'Capitec');
-  assert.equal(find(budget, 'Pressable').length, 0);
-  assert.equal(find(budget, 'ControlIcon').length, 0);
-  assert.equal(panel.children.props.accessibilityRole, undefined);
-  assert.equal(panel.children.props.onPress, undefined);
   assert.equal(target.accessibilityRole, 'button');
   target.onPress();
-  assert.equal(opens, 1);
+  assert.deepEqual(clicked, [ledgerRecord]);
+  target.ref(null);
+  assert.deepEqual(registered, [[ledger.ledgerRowKey(ledgerRecord), null]]);
   assert.ok(find(budget, 'Text').some(({ children }) => children === 'Capitec Bank · •••• 6789'));
-  assert.equal(find(budget, 'TransactionCategoryBadge')[0].category, 'Food');
   assert.ok(!JSON.stringify(budget).includes(transaction.description));
   assert.ok(!JSON.stringify(budget).includes(transaction.accountNumber));
+});
+
+test('legacy budget rows and those without a usable ledger identity remain read-only', () => {
+  const trees = BudgetTransactionList({
+    transactions: [transaction, { ...transaction, ledgerTransaction: { provider: 'Capitec', id: 0 } }],
+    onOpen: () => assert.fail('Should not open an unresolved transaction'),
+  });
+  assert.equal(find(trees, 'Panel').length, 2);
+  assert.equal(find(trees, 'Pressable').length, 0);
+  assert.equal(find(trees, 'ControlIcon').length, 0);
 });
 
 test('Budget retains incoming/outgoing signs, theme colours and fallback metadata without inventing unavailable fields', () => {
@@ -91,8 +105,19 @@ test('Budget retains incoming/outgoing signs, theme colours and fallback metadat
   assert.equal(find(BudgetTransactionList({ transactions: [] }), 'EmptyState')[0].title, 'No matching transactions');
 });
 
-test('Budget no longer registers a per-transaction detail screen', () => {
-  assert.match(read('budgets/presentation/BudgetItemDetailView.tsx'), /<BudgetTransactionList transactions=\{model\.transactions\.data \?\? \[\]\} \/>/);
-  assert.doesNotMatch(read('budgets/presentation/BudgetNavigator.tsx'), /BudgetTransactionDetail/);
-  assert.doesNotMatch(read('budgets/presentation/BudgetNavigation.ts'), /BudgetTransactionDetail/);
+test('Budget routes the existing transaction menu locally and reloads the originating item', () => {
+  const view = read('budgets/presentation/BudgetItemDetailView.tsx');
+  const navigator = read('budgets/presentation/BudgetNavigator.tsx');
+  assert.match(view, /onOpen=\{transactionSheet.open\}/);
+  assert.match(view, /<TransactionActionSheet/);
+  assert.match(view, /transactionSheet.launch/);
+  assert.match(view, /useTransactionChangeListener\(routeKey, refreshAfterTransactionAction, refreshAfterTransactionAction\)/);
+  assert.match(view, /navigation.navigate\(route, \{ transaction, originRouteKey: routeKey, split \}\)/);
+  for (const [name, component] of [
+    ['Details', 'TransactionDetailsView'], ['OverrideHistory', 'OverrideHistoryView'], ['EditName', 'EditTransactionNameView'],
+    ['EditDescription', 'EditTransactionDescriptionView'], ['ChangeCategory', 'ChangeTransactionCategoryView'], ['Split', 'SplitTransactionView'],
+  ]) {
+    assert.match(navigator, new RegExp('name="' + name + '"[^\n]+<' + component));
+  }
+  assert.doesNotMatch(navigator, /BudgetTransactionDetail/);
 });

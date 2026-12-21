@@ -1,9 +1,11 @@
+import type { TransactionStackParamList } from '../../transactions/models/TransactionNavigation';
+import type { TransactionActionRoute } from '../../transactions/viewmodels/transactionActions';
 import type { BudgetPeriodOption } from '../models/BudgetPeriodOption';
 import type { RecordReturnTab } from '../../../application/navigation/workspaceBack';
 import { Budget } from '../models/Budget';
 import { BudgetItem } from '../models/BudgetItem';
 
-export type BudgetStackParamList = {
+export type BudgetStackParamList = Pick<TransactionStackParamList, TransactionActionRoute> & {
   BudgetItemDetail: { budget: Budget; budgetItem: BudgetItem; returnTab?: RecordReturnTab };
   BudgetReference: { title: string; subtitle: string; facts: Array<{ label: string; value: string }> };
   BudgetItemForm: { budget: Budget; budgetItem?: BudgetItem; items?: BudgetItem[] };

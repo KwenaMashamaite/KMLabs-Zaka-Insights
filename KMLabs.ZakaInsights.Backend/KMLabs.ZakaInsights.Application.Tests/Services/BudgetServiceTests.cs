@@ -95,7 +95,11 @@ public sealed class BudgetServiceTests
         var currentUser = Substitute.For<ICurrentUserContext>();
         currentUser.UserId.Returns(CurrentUserId);
         var mapperConfiguration = new MapperConfiguration(
-            configuration => configuration.AddProfile<BudgetMappingProfile>(),
+            configuration =>
+            {
+                configuration.AddProfile<BudgetMappingProfile>();
+                configuration.AddProfile<FinancialMappingProfile>();
+            },
             NullLoggerFactory.Instance);
 
         _service = new BudgetService(
@@ -1495,6 +1499,62 @@ public sealed class BudgetServiceTests
             Assert.That(result.Single().Amount, Is.EqualTo(125m));
             Assert.That(result.Single().Name, Is.EqualTo("Corner Market"));
         });
+    }
+
+    [Test]
+    public async Task GetBudgetItemTransactionsAsync_WhenLedgerDetailsRequested_PreservesProviderAndSplitIdentity()
+    {
+        var date = new DateTime(2026, 7, 10);
+        var item = CreateStandaloneBudgetItem(1, CurrentUserId);
+        var from = date.Date.AddDays(-1);
+        item.FromDate = from;
+        item.ToDate = date.Date.AddDays(1);
+        item.Rules.Add(new BudgetRuleEntity { UserId = CurrentUserId, Category = "Food" });
+        _budgetsDb.BudgetItems.Add(item);
+        await _budgetsDb.SaveChangesAsync();
+
+        var capitec = CreateCapitecTransaction(5, date, "Market", "Food", 125m) with
+        {
+            OriginalDescription = "Original market",
+            DescriptionOverride = "Market",
+            NameOverride = "Groceries",
+            ParentTransactionId = 99
+        };
+        var discovery = new DiscoveryBankTransaction(5, "8899", date, "Food", "Food", null, null,
+            "Market", "Market", null, "Statement", 125m, false);
+        _capitecBankService.GetTransactionsAsync(Arg.Any<CapitecBankTransactionFilter>(), Arg.Any<CancellationToken>())
+            .Returns([capitec]);
+        _discoveryBankService.GetTransactionsAsync(Arg.Any<DiscoveryBankTransactionFilter>(), Arg.Any<CancellationToken>())
+            .Returns([discovery]);
+
+        var normal = await _service.GetBudgetItemTransactionsAsync(item.Id);
+        var withLedger = await _service.GetBudgetItemTransactionsAsync(item.Id, includeLedgerTransaction: true);
+        var capitecRecord = withLedger.Single(row => row.LedgerTransaction?.Provider == "capitec").LedgerTransaction!;
+        var discoveryRecord = withLedger.Single(row => row.LedgerTransaction?.Provider == "discovery").LedgerTransaction!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(normal, Has.All.Property("LedgerTransaction").Null);
+            Assert.That(withLedger.Select(row => row with { LedgerTransaction = null }), Is.EqualTo(normal));
+            Assert.That(capitecRecord.Id, Is.EqualTo(5));
+            Assert.That(capitecRecord.ParentTransactionId, Is.EqualTo(99));
+            Assert.That(capitecRecord.OriginalDescription, Is.EqualTo("Original market"));
+            Assert.That(capitecRecord.DescriptionOverride, Is.EqualTo("Market"));
+            Assert.That(capitecRecord.NameOverride, Is.EqualTo("Groceries"));
+            Assert.That(discoveryRecord.Id, Is.EqualTo(5));
+            Assert.That(discoveryRecord.AccountNumber, Is.EqualTo("8899"));
+            Assert.That(discoveryRecord.ParentTransactionId, Is.Null);
+        });
+    }
+
+    [Test]
+    public void GetBudgetItemTransactionsAsync_WithLedgerDetailsForAnotherUser_RejectsTheRequest()
+    {
+        _budgetsDb.BudgetItems.Add(CreateStandaloneBudgetItem(1, "another-user"));
+        _budgetsDb.SaveChanges();
+
+        Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.GetBudgetItemTransactionsAsync(1, includeLedgerTransaction: true));
     }
 
     [Test]

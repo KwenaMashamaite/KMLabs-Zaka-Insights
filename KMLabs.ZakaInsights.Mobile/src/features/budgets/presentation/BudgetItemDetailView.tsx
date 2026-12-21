@@ -5,7 +5,7 @@ import { useRecordBack } from '../../../application/navigation/useRecordBack';
 import type { RecordReturnTab } from '../../../application/navigation/workspaceBack';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -17,7 +17,13 @@ import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
+import { TransactionActionSheet } from '../../transactions/presentation/components/TransactionActionSheet';
+import { useTransactionChangeListener } from '../../transactions/presentation/TransactionChanges';
+import type { ITransactionsApiClient } from '../../transactions/services/ITransactionsApiClient';
+import { ledgerRowKey } from '../../transactions/viewmodels/transactionLedgerPresentation';
+import { useTransactionActionSheet } from '../../transactions/viewmodels/useTransactionActionSheet';
 import { Budget } from '../models/Budget';
+import { budgetTransactionLedgerRecord } from '../viewmodels/budgetTransactionLedgerRecord';
 import { BudgetChartType } from '../models/BudgetChartType';
 import { BudgetItem } from '../models/BudgetItem';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
@@ -43,11 +49,13 @@ interface BudgetItemDetailViewProps {
   budget: Budget;
   budgetItem: BudgetItem;
   client: IBudgetsApiClient;
+  transactionClient: ITransactionsApiClient;
+  routeKey: string;
   navigation: NativeStackNavigationProp<BudgetStackParamList, 'BudgetItemDetail'>;
   returnTab?: RecordReturnTab;
 }
 
-export function BudgetItemDetailView({ budget, budgetItem, client, navigation, returnTab }: BudgetItemDetailViewProps) {
+export function BudgetItemDetailView({ budget, budgetItem, client, transactionClient, routeKey, navigation, returnTab }: BudgetItemDetailViewProps) {
   const { colors } = useAppTheme();
   const [actionsVisible, setActionsVisible] = useState(false);
   const [deleteVisible, setDeleteVisible] = useState(false);
@@ -61,6 +69,17 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation, r
   const period = model.data?.budget ?? budget;
   const { isDeleting } = model;
   const refresh = model.refresh;
+  const records = useMemo(() => (model.transactions.data ?? []).flatMap((row) => {
+    const record = budgetTransactionLedgerRecord(row);
+    return record ? [record] : [];
+  }), [model.transactions.data]);
+  const transactionSheet = useTransactionActionSheet(records);
+  const { finishAction } = transactionSheet;
+  const refreshAfterTransactionAction = useCallback(() => {
+    finishAction();
+    refresh();
+  }, [finishAction, refresh]);
+  useTransactionChangeListener(routeKey, refreshAfterTransactionAction, refreshAfterTransactionAction);
   const refreshControl = useLoadRefreshControl(
     model.state.activity === 'idle' && panel === 'overview' ? model.transactions.activity : model.state.activity, refresh,
   );
@@ -87,6 +106,20 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation, r
           <PanelTabs<BudgetItemPanel> label="Budget item sections" options={panels} value={selectedPanel} onChange={setPanel} />
           {content}
         </View>
+        {selectedPanel === 'overview' && model.detailView === 'transactions' && transactionSheet.transaction ? (
+          <TransactionActionSheet key={ledgerRowKey(transactionSheet.transaction)} client={transactionClient}
+            transaction={transactionSheet.transaction} visible={transactionSheet.visible}
+            onClose={() => transactionSheet.close()} onUpdated={refresh}
+            onNavigate={(route, transaction, split) => transactionSheet.launch(() => {
+              if (route === 'Split') {
+                navigation.navigate(route, { transaction, originRouteKey: routeKey, split });
+              } else if (route === 'EditName' || route === 'EditDescription' || route === 'ChangeCategory') {
+                navigation.navigate(route, { transaction, originRouteKey: routeKey });
+              } else {
+                navigation.navigate(route, { transaction });
+              }
+            })} />
+        ) : null}
         <BudgetItemActionSheet visible={actionsVisible && model.editable} title={item.name}
           onCancel={() => setActionsVisible(false)} onEdit={() => {
             setActionsVisible(false);
@@ -135,7 +168,8 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation, r
                     <Text accessibilityLabel={`${model.series.count} budget ${model.series.count === 1 ? 'transaction' : 'transactions'}`}
                       style={[typography.compactLabel, { color: colors.muted }]}>{model.series.count}</Text>
                   </View>
-                  <BudgetTransactionList transactions={model.transactions.data ?? []} />
+                  <BudgetTransactionList transactions={model.transactions.data ?? []}
+                    onOpen={transactionSheet.open} registerRow={transactionSheet.registerRow} />
                 </View>
               ) : model.detailView === 'daily' ? (
                 <BudgetDailySpendView mode={dailyMode} onModeChange={setDailyMode}
