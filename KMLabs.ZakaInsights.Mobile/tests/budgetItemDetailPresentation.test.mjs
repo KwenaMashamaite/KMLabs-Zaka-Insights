@@ -45,7 +45,8 @@ function itemDetail(panel, detailView = 'transactions', {
     useRecordBack: { useRecordBack: () => () => {} },
     useLoadRefreshControl: { useLoadRefreshControl: () => undefined },
     budgetStyles: { createBudgetStyles: () => ({}) },
-    BudgetItemRelationshipsView: { BudgetItemRelationshipsContent: 'BudgetItemRelationshipsContent' },
+    BudgetItemSetupView: { BudgetItemSetupContent: 'BudgetItemSetupContent' },
+    useBudgetItemSetup: { useBudgetItemSetup: () => ({ activity: 'idle', refresh() {} }) },
     BudgetRecurringHistoryView: { BudgetRecurringHistoryContent: 'BudgetRecurringHistoryContent' },
     budgetFormatting: { formatLongMonth: () => 'October 2026', formatDayMonth: (value) => dates[value] },
     useBudgetItemDetailsViewModel: { useBudgetItemDetailsViewModel: () => ({
@@ -83,7 +84,11 @@ test('only Overview shows the merged period and spending card above all three su
   const rules = itemDetail('rules');
   const rulesContent = rules.props.children[0].props.children[1];
   assert.equal(rulesContent.type, 'LoadBoundary');
-  assert.equal(rulesContent.props.children.type, 'BudgetItemRelationshipsContent');
+  assert.equal(rulesContent.props.children.type, 'BudgetItemSetupContent');
+  const ruleTabs = rules.props.children[0].props.children[0].props.options;
+  assert.ok(ruleTabs.some(({ value, label }) => value === 'rules' && label === 'Setup'));
+  assert.equal(rules.props.header.props.description, 'Review this item’s settings and matching rules.');
+  assert.equal(rules.props.header.props.action, undefined);
   assert.equal(rules.props.header.props.subtitle, undefined);
   const history = itemDetail('history');
   const historyScreen = history.props.renderWorkspace('history content');
@@ -252,4 +257,98 @@ test('the sheet has the item name and distinct Edit and Remove rows, and Remove 
   const raw = readFileSync(new URL('../src/features/budgets/presentation/BudgetItemDetailView.tsx', import.meta.url), 'utf8');
   assert.match(raw, /onDelete=\{\(\) => \{[^}]*setDeleteVisible\(true\)/);
   assert.match(raw, /onConfirm=\{async \(\) => \{ if \(await model.deleteItem\(item.id\)\)/);
+});
+
+test('Setup shows minimum target, frequency and finalised status without spending or Actions', () => {
+  const { BudgetItemPeriodSummary } = load('features/budgets/presentation/components/BudgetItemPeriodSummary.tsx', {
+    'kmlabs.components.reactnative': { ActionButton: 'ActionButton', Icon: 'Icon' },
+    budgetFormatting: { formatLongMonth: () => 'October 2026', formatDayMonth: (value) => dates[value], formatCurrency: (value) => 'R' + value },
+    budgetItemOverviewPresentation: { itemBudgetStatus: () => ({ state: 'short', difference: 90, percent: 10, stop: 100 }) },
+  });
+  const summary = BudgetItemPeriodSummary({ setup: true, period: budget, onOpenActions: () => assert.fail(),
+    item: { ...item, isMinimumAmount: true, amount: 100, spentAmount: 10 } });
+  const allText = (node) => typeof node === 'string' ? node : Array.isArray(node) ? node.map(allText).join(' ')
+    : node?.props ? allText(node.props.children) : '';
+  const copy = allText(summary);
+  assert.match(copy, /Finalised.*Minimum target.*R100.*Frequency.*Monthly/);
+  assert.doesNotMatch(copy, /Spent|below target|Actions/);
+  assert.equal(summary.props.children.at(-1), null);
+  const once = BudgetItemPeriodSummary({ setup: true, period: { ...budget, isFinalized: false },
+    item: { ...item, isRecurring: false, amount: 120, spentAmount: 10 } });
+  assert.match(allText(once), /Budget limit.*R120.*Once/);
+  assert.doesNotMatch(allText(once), /Finalised/);
+});
+
+test('Setup separates linked sections and direct versus inherited rules, and toggles the rule disclosure', () => {
+  let expanded = true;
+  const events = [];
+  const { BudgetItemSetupContent } = load('features/budgets/presentation/BudgetItemSetupView.tsx', {
+    react: { useState: () => [expanded, (value) => { expanded = value; }] },
+    'kmlabs.components.reactnative': { Icon: 'Icon' },
+    useOpenBudgetRecord: { useOpenBudgetRecord: () => ({ pending: null, open: (id) => events.push(['budget', id]) }) },
+    budgetPeriodRules: { canonicalBudgetMonth: (value) => value.slice(0, 7) },
+    budgetItemSetupData: { budgetSetupRelationships: (input) => ({
+      included: input.components.filter((c) => !c.isExcluded), excluded: input.components.filter((c) => c.isExcluded),
+    }) },
+  });
+  const row = { ...item, transactionCategoryId: 7, transactionCategoryName: 'Dining',
+    parentBudgetItemName: 'Household', parentBudgetItemId: 2,
+    components: [{ budgetItemId: 3, name: 'Included', isExcluded: false }, { budgetItemId: 4, name: 'Excluded', isExcluded: true }],
+    rules: [{ id: 1, name: 'Direct' }] };
+  const props = { budget, item: row, navigation: { push: (...args) => events.push(args) },
+    setup: { activity: 'idle', data: { group: { id: 7, name: 'Dining', icon: 'dining' },
+      inheritedRules: [{ id: 2, name: 'Inherited' }], itemIcons: new Map([[2, 'home']]) } } };
+  const find = (node, predicate) => Array.isArray(node) ? node.flatMap((entry) => find(entry, predicate))
+    : node?.props ? [...(predicate(node) ? [node] : []), ...find(node.props.children, predicate)] : [];
+  const byName = (tree, name) => find(tree, (node) => node.type?.name === name);
+  const tree = BudgetItemSetupContent(props);
+  assert.deepEqual(byName(tree, 'SetupSection').map(({ props }) => [props.title, props.count]), [
+    ['Category group', undefined], ['Parent budget item', undefined], ['Included budget items', 1], ['Excluded budget items', 1],
+  ]);
+  const links = byName(tree, 'SetupLink');
+  links[0].props.onPress();
+  links[1].props.onPress();
+  assert.deepEqual(events, [['BudgetCategorySetup', { categoryId: 7 }], ['budget', 2]]);
+  assert.equal(links[1].props.artwork.props.icon, 'home');
+  assert.deepEqual(byName(tree, 'RuleSection').map(({ props }) => [props.title, props.rules[0].name]),
+    [['On this budget item', 'Direct'], ['From the Dining group', 'Inherited']]);
+  const trigger = find(tree, (node) => node.props.accessibilityLabel === 'Matching rules, 2')[0];
+  assert.equal(trigger.props.accessibilityState.expanded, true);
+  trigger.props.onPress();
+  assert.deepEqual(byName(BudgetItemSetupContent(props), 'RuleSection'), []);
+});
+
+test('Setup empty state points to Overview only when edit is available', () => {
+  const { BudgetItemSetupContent } = load('features/budgets/presentation/BudgetItemSetupView.tsx', {
+    react: { useState: (initial) => [initial, () => {}] },
+    'kmlabs.components.reactnative': { Icon: 'Icon' },
+    useOpenBudgetRecord: { useOpenBudgetRecord: () => ({ pending: null }) },
+    budgetItemSetupData: { budgetSetupRelationships: () => ({ included: [], excluded: [] }) },
+  });
+  const props = { budget, item: { ...item, rules: [] }, setup: { activity: 'idle' }, navigation: {} };
+  assert.match(BudgetItemSetupContent({ ...props, editable: true }).props.children.at(-1).props.message, /Overview.*Actions/);
+  assert.doesNotMatch(BudgetItemSetupContent({ ...props, editable: false }).props.children.at(-1).props.message, /Actions/);
+});
+
+test('Setup loads only the linked category and relationship icons and formats rule copy without repeating the category', async () => {
+  const { loadBudgetItemSetup, budgetSetupRuleCopy } = load('features/budgets/viewmodels/budgetItemSetupData.ts', {
+    bankProviderPresentation: { bankProviderPresentation: () => ({ label: 'Capitec Bank' }) },
+    DescriptionMatchType: { descriptionMatchTypes: [{ value: 2, label: 'Contains' }] },
+  });
+  const calls = [];
+  const client = { getCategories: async () => [{ id: 7, name: 'Dining' }],
+    getGroupingCategoryRules: async (id) => { calls.push(['rules', id]); return [{ id: 19, isExcluded: true }]; } };
+  const budgets = { getBudgetItems: async (id, month) => { calls.push(['items', id, month]); return [{ id: 4, icon: 'food' }]; } };
+  const signal = new AbortController().signal;
+  const none = await loadBudgetItemSetup(budgets, client, 2, '2026-10', undefined, false, signal);
+  assert.deepEqual(calls, []);
+  assert.deepEqual(none.inheritedRules, []);
+  const linked = await loadBudgetItemSetup(budgets, client, 2, '2026-10', 7, true, signal);
+  assert.deepEqual(calls, [['rules', 7], ['items', 2, '2026-10']]);
+  assert.deepEqual(linked.inheritedRules, [{ id: 19, isExcluded: true }]);
+  assert.equal(linked.itemIcons.get(4), 'food');
+  assert.deepEqual(budgetSetupRuleCopy({ provider: 'Capitec', category: 'Groceries' }),
+    { title: 'Groceries', subtitle: 'Capitec Bank', description: undefined });
+  assert.deepEqual(budgetSetupRuleCopy({ name: 'Parking', provider: 'Capitec', category: 'Car', descriptionMatchType: 2, descriptionValue: 'Monthly' }),
+    { title: 'Parking', subtitle: 'Capitec Bank · Car', description: 'Description contains “Monthly”' });
 });

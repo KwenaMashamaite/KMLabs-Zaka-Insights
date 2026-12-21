@@ -10,11 +10,12 @@ import type { BudgetItem } from '../../models/BudgetItem';
 import { formatCurrency, formatDayMonth, formatLongMonth } from '../../viewmodels/budgetFormatting';
 import { itemBudgetStatus } from '../../viewmodels/budgetItemOverviewPresentation';
 
-export function BudgetItemPeriodSummary({ period, item, onOpenActions, actionsDisabled }: {
+export function BudgetItemPeriodSummary({ period, item, onOpenActions, actionsDisabled, setup = false }: {
   period: Budget;
   item: BudgetItem;
   onOpenActions?: () => void;
   actionsDisabled?: boolean;
+  setup?: boolean;
 }) {
   const { colors } = useAppTheme();
   const recordInteraction = useSessionInteraction();
@@ -30,24 +31,26 @@ export function BudgetItemPeriodSummary({ period, item, onOpenActions, actionsDi
     : `${percent.toLocaleString('en-ZA', { maximumFractionDigits: 1 })}% ${item.isMinimumAmount ? 'of target' : 'used'}`;
 
   return <Panel style={styles.panel}>
-    <View accessibilityLabel={`Budget period: ${month} · ${dates}`} accessible style={styles.row}>
+    <View accessibilityLabel={`Budget period: ${month} · ${dates}${setup && period.isFinalized ? ' · Finalised' : ''}`} accessible style={styles.row}>
       <View style={styles.period}>
         <AppArtwork name="calendar" size={22} />
         <Text style={[typography.segment, styles.wrap, { color: colors.informationText }]}>{month}</Text>
+        {setup && period.isFinalized ? <Text style={[typography.captionPill, styles.pill,
+          { color: colors.muted, backgroundColor: colors.solidSurfaceRaised }]}>Finalised</Text> : null}
       </View>
       <Text style={[typography.caption, styles.right, { color: colors.muted }]}>{dates}</Text>
     </View>
     <View style={[styles.stats, { borderColor: colors.softBorder }]}>
       <View style={styles.stat}>
-        <Text style={[typography.caption, { color: colors.muted }]}>{item.isSystemGenerated ? 'Amount' : 'Spent'}</Text>
-        <Text style={[styles.amount, { color: colors.text }]}>{formatCurrency(item.spentAmount)}</Text>
+        <Text style={[typography.caption, { color: colors.muted }]}>{setup ? item.isMinimumAmount ? 'Minimum target' : 'Budget limit' : item.isSystemGenerated ? 'Amount' : 'Spent'}</Text>
+        <Text style={[styles.amount, { color: colors.text }]}>{formatCurrency(setup ? item.amount : item.spentAmount)}</Text>
       </View>
       {!item.isSystemGenerated ? <View style={[styles.stat, styles.budgetStat, { borderColor: colors.softBorder }]}>
-        <Text style={[typography.caption, { color: colors.muted }]}>{item.isMinimumAmount ? 'Budget target' : 'Budget limit'}</Text>
-        <Text style={[styles.amount, { color: colors.text }]}>{formatCurrency(item.amount)}</Text>
+        <Text style={[typography.caption, { color: colors.muted }]}>{setup ? 'Frequency' : item.isMinimumAmount ? 'Budget target' : 'Budget limit'}</Text>
+        <Text style={[styles.amount, { color: colors.text }]}>{setup ? item.isRecurring ? 'Monthly' : 'Once' : formatCurrency(item.amount)}</Text>
       </View> : null}
     </View>
-    {!item.isSystemGenerated ? <>
+    {!setup && !item.isSystemGenerated ? <>
       {percent !== undefined || state === 'over' ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
         style={[styles.track, { backgroundColor: colors.softBorder }]}>
         {state === 'over' ? <>
@@ -62,7 +65,7 @@ export function BudgetItemPeriodSummary({ period, item, onOpenActions, actionsDi
         {percentText ? <Text style={[typography.caption, styles.right, { color: colors.muted }]}>{percentText}</Text> : null}
       </View>
     </> : null}
-    {onOpenActions ? <ActionButton label="Actions" accessibilityLabel="Budget item actions" appearance="compact" variant="secondary"
+    {!setup && onOpenActions ? <ActionButton label="Actions" accessibilityLabel="Budget item actions" appearance="compact" variant="secondary"
       disabled={actionsDisabled} style={[styles.actions, { backgroundColor: colors.informationSurface, borderColor: colors.feedback.info.border }]}
       leading={() => <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
         style={[styles.actionsIcon, { borderColor: colors.informationText }]}>
@@ -77,7 +80,8 @@ const styles = StyleSheet.create({
   actions: { alignSelf: 'stretch' },
   actionsIcon: { width: 20, height: 20, borderRadius: radius.round, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: spacing.xs },
-  period: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
+  period: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, flexShrink: 1 },
+  pill: { borderRadius: radius.round, paddingHorizontal: spacing.sm, paddingVertical: 2 },
   wrap: { flexShrink: 1 },
   right: { flexShrink: 1, textAlign: 'right' },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md },
