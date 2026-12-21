@@ -12,7 +12,7 @@ export type TransactionStackParamList = {
   Summary: { filter: TransactionFilterState; summaries: TransactionSummary[]; searchActive: boolean };
   Details: { transaction: TransactionRecord; returnTab?: RecordReturnTab };
   ChangeCategory: { transaction: TransactionRecord; originRouteKey: string };
-  TransactionNames: { originRouteKey: string };
+  TransactionNames: undefined;
   EditName: { transaction: TransactionRecord; originRouteKey: string };
   EditDescription: { transaction: TransactionRecord; originRouteKey: string };
   Split: { transaction: TransactionRecord; originRouteKey: string; split?: TransactionSplit };

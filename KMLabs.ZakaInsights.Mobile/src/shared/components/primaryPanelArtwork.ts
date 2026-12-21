@@ -11,7 +11,7 @@ const artwork: Readonly<Record<string, Readonly<Record<string, AppArtworkName>>>
   'Budget report view': { snapshot: 'reports', analysis: 'chart', history: 'history' },
   'Savings workspace': { overview: 'savings', contributions: 'receipt', goals: 'budgets', breakdown: 'chart' },
   'Salary workspace': { payslips: 'receipt', history: 'history', benefits: 'salary' },
-  'Transaction views': { ledger: 'transactions', transactions: 'transactions', categories: 'category', transfers: 'split' },
+  'Transaction views': { ledger: 'transactions', transactions: 'transactions', categories: 'category', transfers: 'split', names: 'edit' },
   'Category detail views': { breakdown: 'chart', transactions: 'transactions' },
   'Grouping category views': { setup: 'settings', transactions: 'transactions', breakdown: 'chart' },
   'Transfer rules': { system: 'settings', personal: 'profile' },
