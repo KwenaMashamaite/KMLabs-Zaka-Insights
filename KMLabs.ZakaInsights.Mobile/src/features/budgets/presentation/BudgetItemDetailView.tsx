@@ -101,7 +101,7 @@ export function BudgetItemDetailView({ budget, budgetItem, client, transactionCl
   function renderWorkspace(content: ReactNode, control = refreshControl) {
     return (
       <Screen refreshControl={control} header={<ScreenHeader title={item.name}
-        description={selectedPanel === 'rules' ? 'Review this item’s settings and matching rules.' : period.isFinalized ? 'Review final spending and budget transactions for this item.' : 'See how your spending compares with your budget.'}
+        description={selectedPanel === 'history' ? 'Compare spending across previous budgets.' : selectedPanel === 'rules' ? 'Review this item’s settings and matching rules.' : period.isFinalized ? 'Review final spending and budget transactions for this item.' : 'See how your spending compares with your budget.'}
         titleLeading={<BudgetItemIcon icon={item.icon} />}
         onBack={isDeleting ? undefined : goBack} />}>
         <View style={styles.stack}>
