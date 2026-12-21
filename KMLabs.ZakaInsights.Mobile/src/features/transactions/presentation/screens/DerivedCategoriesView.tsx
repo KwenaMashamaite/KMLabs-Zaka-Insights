@@ -10,7 +10,6 @@ import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
-import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import { TextField } from '../../../../shared/components/TextField';
 import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
@@ -22,7 +21,7 @@ import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { allCategoryPeriod, formatCategoryPeriod } from '../../viewmodels/derivedCategoryData';
 import { useDerivedCategoriesViewModel } from '../../viewmodels/useDerivedCategoriesViewModel';
-import { TransactionTabs, categorySubpanels } from '../components/TransactionTabs';
+import { CategoryViewTabs, TransactionTabs } from '../components/TransactionTabs';
 import { GroupingChoiceRow } from '../components/GroupingCategoryFields';
 import { CustomCategoryEditor } from '../components/CustomCategoryEditor';
 import { useCategoryIconPreferences } from '../CategoryIconPreferences';
@@ -65,7 +64,7 @@ export function DerivedCategoriesView({ client, navigation, initialMonth }: Deri
       header={<ScreenHeader title="Categories" description="Organise transactions and budgets with categories." />}>
       <View style={styles.stack}>
         <TransactionTabs active="categories" />
-        <PanelTabs level="nested" label="Category views" options={categorySubpanels} value="derived" onChange={(value) => {
+        <CategoryViewTabs value="derived" onChange={(value) => {
           if (value === 'managed') navigation.replace('TransactionCategories', { month: month === allCategoryPeriod ? undefined : month });
           if (value === 'importRules') navigation.replace('FutureOverrides', { month });
         }} />

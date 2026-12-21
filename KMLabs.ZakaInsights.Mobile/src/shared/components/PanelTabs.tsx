@@ -12,10 +12,11 @@ interface PanelTabsProps<T extends string> {
   options: readonly NavigationTabOption<T>[];
   value: T;
   onChange: (value: T) => void;
+  scrollPosition?: { current: number };
 }
 
 /** Selects the KMLabs navigation treatment without changing the screen's options or state. */
-export function PanelTabs<T extends string>({ label, level = 'primary', options, value, onChange }: PanelTabsProps<T>) {
+export function PanelTabs<T extends string>({ label, level = 'primary', options, value, onChange, scrollPosition }: PanelTabsProps<T>) {
   const { colors, themeMode } = useAppTheme();
   const { fontScale } = useWindowDimensions();
   const [width, setWidth] = useState(0);
@@ -42,7 +43,7 @@ export function PanelTabs<T extends string>({ label, level = 'primary', options,
       : option);
 
   if (variant === 'compact') {
-    return <FilledTabs accessibilityLabel={label} options={rendered} value={value} onChange={onChange}
+    return <FilledTabs accessibilityLabel={label} options={rendered} value={value} onChange={onChange} scrollPosition={scrollPosition}
       selection={themeMode === 'dark' ? { backgroundColor: colors.informationText, color: colors.actionText } : undefined} />;
   }
 

@@ -14,11 +14,15 @@ const tabs: Array<{ value: TransactionView; label: string }> = [
   { value: 'names', label: 'Names' },
 ];
 
+const CategoryScrollContext = createContext<{ current: number } | undefined>(undefined);
 const LedgerFilterContext = createContext<{ current: TransactionFilterState | undefined } | null>(null);
 
 export function TransactionTabsProvider({ children }: { children: ReactNode }) {
   const ledgerFilter = useRef<TransactionFilterState | undefined>(undefined);
-  return <LedgerFilterContext.Provider value={ledgerFilter}>{children}</LedgerFilterContext.Provider>;
+  const categoryScroll = useRef(0);
+  return <LedgerFilterContext.Provider value={ledgerFilter}>
+    <CategoryScrollContext.Provider value={categoryScroll}>{children}</CategoryScrollContext.Provider>
+  </LedgerFilterContext.Provider>;
 }
 export const categorySubpanels = [
   { value: 'derived', label: 'Transaction categories' },
@@ -31,6 +35,14 @@ export const categorySubpanels = [
     message: 'Import rules are created when you change a transaction’s category, enable Future imports and save. On future imports, matching transactions use your chosen category instead of the bank’s.',
   } },
 ] as const;
+
+type CategoryView = (typeof categorySubpanels)[number]['value'];
+
+export function CategoryViewTabs({ value, onChange }: { value: CategoryView; onChange: (value: CategoryView) => void }) {
+  const position = useContext(CategoryScrollContext);
+  return <PanelTabs level="nested" label="Category views" options={categorySubpanels} value={value} onChange={onChange}
+    scrollPosition={position} />;
+}
 
 export function TransactionTabs({ active, ledgerFilter }: { active: TransactionView; ledgerFilter?: TransactionFilterState }) {
   const navigation = useNavigation<NativeStackNavigationProp<TransactionStackParamList>>();

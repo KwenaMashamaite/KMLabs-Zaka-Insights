@@ -5,7 +5,6 @@ import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../../shared/components/SearchField';
-import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
 import { useSessionInteraction } from '../../../../shared/interaction/SessionActivity';
@@ -19,7 +18,7 @@ import {
 import { useFutureOverridesViewModel } from '../../viewmodels/useFutureOverridesViewModel';
 import { FutureOverrideSortSheet } from '../components/FutureOverrideSortSheet';
 import { ImportRuleListCard } from '../components/ImportRuleCards';
-import { TransactionTabs, categorySubpanels } from '../components/TransactionTabs';
+import { CategoryViewTabs, TransactionTabs } from '../components/TransactionTabs';
 
 interface FutureOverridesViewProps {
   client: ITransactionsApiClient;
@@ -49,7 +48,7 @@ export function FutureOverridesView({ client, navigation, cancelledRule, month }
       header={<ScreenHeader title="Categories" description="Organise transactions and budgets with categories." />}>
       <View style={styles.stack}>
         <TransactionTabs active="categories" />
-        <PanelTabs level="nested" label="Category views" options={categorySubpanels} value="importRules" onChange={(value) => {
+        <CategoryViewTabs value="importRules" onChange={(value) => {
           if (value === 'derived') navigation.replace('DerivedCategories', { month });
           if (value === 'managed') navigation.replace('TransactionCategories', { month: month === 'all' ? undefined : month });
         }} />

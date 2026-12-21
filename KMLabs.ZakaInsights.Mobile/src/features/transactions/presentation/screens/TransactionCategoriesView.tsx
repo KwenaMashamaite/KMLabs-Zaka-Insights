@@ -6,7 +6,6 @@ import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../../shared/components/SearchField';
-import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
@@ -17,7 +16,7 @@ import { useTransactionCategoriesViewModel } from '../../viewmodels/useTransacti
 import { GroupingCategoryEditor } from '../components/GroupingCategoryEditor';
 import { GroupingCategoryRow } from '../components/GroupingCategoryRow';
 
-import { TransactionTabs, categorySubpanels } from '../components/TransactionTabs';
+import { CategoryViewTabs, TransactionTabs } from '../components/TransactionTabs';
 
 interface TransactionCategoriesViewProps {
   client: ITransactionsApiClient;
@@ -40,7 +39,7 @@ export function TransactionCategoriesView({ client, navigation, initialMonth }: 
       header={<ScreenHeader title="Categories" description="Organise transactions and budgets with categories." />}>
       <View style={styles.stack}>
         <TransactionTabs active="categories" />
-        <PanelTabs level="nested" label="Category views" options={categorySubpanels} value="managed" onChange={(value) => {
+        <CategoryViewTabs value="managed" onChange={(value) => {
           if (value === 'derived') navigation.replace('DerivedCategories', { month });
           if (value === 'importRules') navigation.replace('FutureOverrides', { month });
         }} />
