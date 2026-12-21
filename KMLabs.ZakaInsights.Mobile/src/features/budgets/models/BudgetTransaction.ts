@@ -1,3 +1,5 @@
+import type { TransactionRecord } from '../../transactions/models/TransactionRecord';
+
 export interface BudgetTransaction {
   provider: string;
   date: string;
@@ -7,4 +9,5 @@ export interface BudgetTransaction {
   accountNumber?: string | null;
   isMoneyIn: boolean;
   name?: string | null;
+  ledgerTransaction?: TransactionRecord | null;
 }

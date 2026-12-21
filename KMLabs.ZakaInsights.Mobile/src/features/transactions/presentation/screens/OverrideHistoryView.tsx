@@ -18,7 +18,7 @@ import { TransactionSummaryCard } from '../components/TransactionSummaryCard';
 
 interface OverrideHistoryViewProps {
   client: ITransactionsApiClient;
-  navigation: NativeStackNavigationProp<TransactionStackParamList, 'OverrideHistory'>;
+  navigation: Pick<NativeStackNavigationProp<TransactionStackParamList, 'OverrideHistory'>, 'goBack'>;
   transaction: TransactionRecord;
 }
 

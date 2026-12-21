@@ -23,7 +23,7 @@ import { useTransactionChanges } from '../TransactionChanges';
 
 interface ChangeTransactionCategoryViewProps {
   client: ITransactionsApiClient;
-  navigation: NativeStackNavigationProp<TransactionStackParamList, 'ChangeCategory'>;
+  navigation: Pick<NativeStackNavigationProp<TransactionStackParamList, 'ChangeCategory'>, 'goBack' | 'addListener'>;
   transaction: TransactionRecord;
   originRouteKey: string;
 }

@@ -393,15 +393,21 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// Gets transactions that contribute to a budget item's spend progress.
         /// </summary>
         /// <param name="id">The budget item identifier.</param>
+        /// <param name="includeLedgerTransaction">Includes the original ledger records when requested.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The transactions matched by the budget item rules.</returns>
         [HttpGet("items/{id:int}/transactions")]
         [Authorize(Policy = AuthorizationPolicies.BudgetItemTransactionsRead)]
-        public async Task<IActionResult> GetBudgetItemTransactions(int id, CancellationToken ct)
+        public async Task<IActionResult> GetBudgetItemTransactions(
+            int id,
+            CancellationToken ct,
+            [FromQuery] bool includeLedgerTransaction = false)
         {
             try
             {
-                var transactions = await _budgetService.GetBudgetItemTransactionsAsync(id, ct);
+                var transactions = includeLedgerTransaction
+                    ? await _budgetService.GetBudgetItemTransactionsAsync(id, includeLedgerTransaction, ct)
+                    : await _budgetService.GetBudgetItemTransactionsAsync(id, ct);
                 var result = ApiResponse<IReadOnlyList<BudgetTransaction>>.SuccessResponse(
                     "Budget item transactions retrieved successfully.",
                     transactions);

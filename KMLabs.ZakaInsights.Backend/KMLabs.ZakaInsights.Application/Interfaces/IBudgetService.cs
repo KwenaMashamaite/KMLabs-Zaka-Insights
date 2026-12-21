@@ -182,6 +182,10 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <returns>The matching transactions.</returns>
         Task<IReadOnlyList<BudgetTransaction>> GetBudgetItemTransactionsAsync(int id, CancellationToken ct = default);
 
+        /// <summary>Gets budget transactions with optional source records for transaction actions.</summary>
+        Task<IReadOnlyList<BudgetTransaction>> GetBudgetItemTransactionsAsync(
+            int id, bool includeLedgerTransaction, CancellationToken ct = default);
+
         /// <summary>
         /// Verifies that budget items which depend on a transaction category still allocate distinct transactions.
         /// </summary>

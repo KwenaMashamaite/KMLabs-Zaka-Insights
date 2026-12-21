@@ -980,7 +980,16 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public async Task<IReadOnlyList<BudgetTransaction>> GetBudgetItemTransactionsAsync(int id, CancellationToken ct = default)
+        public Task<IReadOnlyList<BudgetTransaction>> GetBudgetItemTransactionsAsync(int id, CancellationToken ct = default)
+        {
+            return GetBudgetItemTransactionsAsync(id, includeLedgerTransaction: false, ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<BudgetTransaction>> GetBudgetItemTransactionsAsync(
+            int id,
+            bool includeLedgerTransaction,
+            CancellationToken ct = default)
         {
             var budget = await _budgetsDb.BudgetItems
                 .AsNoTracking()
@@ -994,7 +1003,22 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Budget item not found.");
             }
 
-            return await GetMatchingTransactionsAsync(budget, ct);
+            // Keep ledger metadata separate until matching is complete. Budget allocation
+            // still compares the same seven display/accounting fields, not the extra record.
+            var ledger = includeLedgerTransaction
+                ? new Dictionary<BudgetTransaction, ZInTransaction>(ReferenceEqualityComparer.Instance)
+                : null;
+            var transactions = await GetMatchingTransactionsAsync(budget, ct, ledger);
+            if (ledger is null)
+            {
+                return transactions;
+            }
+
+            return transactions
+                .Select(transaction => ledger.TryGetValue(transaction, out var record)
+                    ? transaction with { LedgerTransaction = record }
+                    : transaction)
+                .ToList();
         }
 
         /// <inheritdoc />
@@ -1174,14 +1198,15 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private async Task<IReadOnlyList<BudgetTransaction>> GetMatchingTransactionsAsync(
             BudgetItemEntity budget,
-            CancellationToken ct)
+            CancellationToken ct,
+            Dictionary<BudgetTransaction, ZInTransaction>? ledger = null)
         {
             var rules = GetDirectRules(budget);
             if (budget.IsSystemGenerated)
             {
                 return IsIncomeSystemBudget(budget)
-                    ? await GetUnallocatedIncomeTransactionsAsync(budget, ct)
-                    : await GetUnbudgetedTransactionsAsync(budget, ct);
+                    ? await GetUnallocatedIncomeTransactionsAsync(budget, ct, ledger)
+                    : await GetUnbudgetedTransactionsAsync(budget, ct, ledger);
             }
 
             if (budget.Components.Count > 0)
@@ -1213,7 +1238,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                         .Where(rule => rule.BudgetItemId == childBudget.Id)
                         .ToListAsync(ct);
 
-                    var componentTransactions = await GetMatchingTransactionsAsync(childBudget, ct);
+                    var componentTransactions = await GetMatchingTransactionsAsync(childBudget, ct, component.IsExcluded ? null : ledger);
                     if (component.IsExcluded)
                     {
                         continue;
@@ -1227,7 +1252,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
                 if (budget.TransactionCategoryId.HasValue || rules.Count > 0)
                 {
-                    foreach (var transaction in await GetTransactionsForBudgetSourcesAsync(budget, rules, ct))
+                    foreach (var transaction in await GetTransactionsForBudgetSourcesAsync(budget, rules, ct, ledger))
                     {
                         transactions.Add(transaction);
                     }
@@ -1271,7 +1296,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return [];
             }
 
-            return await GetTransactionsForBudgetSourcesAsync(budget, rules, ct);
+            return await GetTransactionsForBudgetSourcesAsync(budget, rules, ct, ledger);
         }
 
         private async Task<IReadOnlyList<BudgetTransaction>> GetProposedMatchingTransactionsAsync(
@@ -1313,7 +1338,8 @@ namespace KMLabs.ZakaInsights.Application.Services
         private async Task<IReadOnlyList<BudgetTransaction>> GetTransactionsForBudgetSourcesAsync(
             BudgetItemEntity budget,
             IReadOnlyList<BudgetRuleEntity> directRules,
-            CancellationToken ct)
+            CancellationToken ct,
+            Dictionary<BudgetTransaction, ZInTransaction>? ledger = null)
         {
             if (!budget.TransactionCategoryId.HasValue)
             {
@@ -1321,7 +1347,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                     directRules,
                     budget.FromDate,
                     budget.ToDate,
-                    ct);
+                    ct,
+                    ledger);
             }
 
             var transactions = new HashSet<BudgetTransaction>();
@@ -1329,7 +1356,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 budget.TransactionCategoryId.Value,
                 budget.FromDate,
                 budget.ToDate,
-                ct))
+                ct,
+                ledger))
             {
                 transactions.Add(transaction);
             }
@@ -1344,7 +1372,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                     directRules,
                     budget.FromDate,
                     budget.ToDate,
-                    ct))
+                    ct,
+                    ledger))
                 {
                     transactions.Add(transaction);
                 }
@@ -1372,7 +1401,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             int categoryId,
             DateTime? fromDate,
             DateTime? toDate,
-            CancellationToken ct)
+            CancellationToken ct,
+            Dictionary<BudgetTransaction, ZInTransaction>? ledger = null)
         {
             var result = await _transactionCategorizationService.QueryTransactionsAsync(
                 categoryId,
@@ -1383,23 +1413,27 @@ namespace KMLabs.ZakaInsights.Application.Services
                 },
                 ct);
 
-            return BuildReportableCategoryBudgetTransactions(result.Transactions);
+            return BuildReportableCategoryBudgetTransactions(result.Transactions, ledger);
         }
 
         private static IReadOnlyList<BudgetTransaction> BuildReportableCategoryBudgetTransactions(
-            IEnumerable<ZInTransaction> transactions)
+            IEnumerable<ZInTransaction> transactions,
+            Dictionary<BudgetTransaction, ZInTransaction>? ledger)
         {
             return transactions
                 .Where(transaction => transaction.IsReportable)
-                .Select(transaction => new BudgetTransaction(
-                    transaction.Provider,
-                    transaction.Date,
-                    transaction.Description,
-                    transaction.Category,
-                    Math.Abs(transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m),
-                    transaction.AccountNumber,
-                    false,
-                    transaction.NameOverride))
+                .Select(transaction => CollectLedgerRecord(
+                    new BudgetTransaction(
+                        transaction.Provider,
+                        transaction.Date,
+                        transaction.Description,
+                        transaction.Category,
+                        Math.Abs(transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m),
+                        transaction.AccountNumber,
+                        false,
+                        transaction.NameOverride),
+                    ledger,
+                    () => transaction))
                 .Where(transaction => transaction.Amount > 0m)
                 .ToList();
         }
@@ -1408,7 +1442,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             IReadOnlyList<BudgetRuleEntity> rules,
             DateTime? fromDate,
             DateTime? toDate,
-            CancellationToken ct)
+            CancellationToken ct,
+            Dictionary<BudgetTransaction, ZInTransaction>? ledger = null)
         {
             var transactions = new List<BudgetTransaction>();
 
@@ -1424,15 +1459,18 @@ namespace KMLabs.ZakaInsights.Application.Services
 
                 transactions.AddRange(BudgetTransactionQueryProcessor
                     .ExcludeSplitParents(capitecTransactions)
-                    .Select(transaction => new BudgetTransaction(
-                    FinancialProviders.CapitecName,
-                    transaction.Date,
-                    transaction.Description,
-                    transaction.Classification,
-                    Math.Abs(transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m),
-                    null,
-                    false,
-                    transaction.NameOverride)));
+                    .Select(transaction => CollectLedgerRecord(
+                        new BudgetTransaction(
+                            FinancialProviders.CapitecName,
+                            transaction.Date,
+                            transaction.Description,
+                            transaction.Classification,
+                            Math.Abs(transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m),
+                            null,
+                            false,
+                            transaction.NameOverride),
+                        ledger,
+                        () => _mapper.Map<ZInTransaction>(transaction))));
             }
 
             if (ShouldIncludeProvider(rules, FinancialProviders.DiscoveryName))
@@ -1448,15 +1486,18 @@ namespace KMLabs.ZakaInsights.Application.Services
 
                 transactions.AddRange(BudgetTransactionQueryProcessor
                     .ExcludeSplitParents(discoveryTransactions)
-                    .Select(transaction => new BudgetTransaction(
-                    FinancialProviders.DiscoveryName,
-                    transaction.Date,
-                    transaction.Details,
-                    transaction.Type,
-                    Math.Abs(transaction.Amount),
-                    null,
-                    false,
-                    transaction.NameOverride)));
+                    .Select(transaction => CollectLedgerRecord(
+                        new BudgetTransaction(
+                            FinancialProviders.DiscoveryName,
+                            transaction.Date,
+                            transaction.Details,
+                            transaction.Type,
+                            Math.Abs(transaction.Amount),
+                            null,
+                            false,
+                            transaction.NameOverride),
+                        ledger,
+                        () => _mapper.Map<ZInTransaction>(transaction))));
             }
 
             return transactions
@@ -1470,13 +1511,15 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private async Task<IReadOnlyList<BudgetTransaction>> GetUnbudgetedTransactionsAsync(
             BudgetItemEntity budget,
-            CancellationToken ct)
+            CancellationToken ct,
+            Dictionary<BudgetTransaction, ZInTransaction>? ledger = null)
         {
             var allTransactions = await GetUnallocatedCandidateTransactionsAsync(
-                    budget.FromDate,
-                    budget.ToDate,
-                    includeMoneyIn: false,
-                    ct);
+                budget.FromDate,
+                budget.ToDate,
+                includeMoneyIn: false,
+                ct,
+                ledger);
 
             var allocatedTransactions = new HashSet<BudgetTransactionAllocationKey>();
             if (budget.BudgetId.HasValue && budget.BudgetMonth.HasValue)
@@ -1510,13 +1553,15 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private async Task<IReadOnlyList<BudgetTransaction>> GetUnallocatedIncomeTransactionsAsync(
             BudgetItemEntity budget,
-            CancellationToken ct)
+            CancellationToken ct,
+            Dictionary<BudgetTransaction, ZInTransaction>? ledger = null)
         {
             var transactions = await GetUnallocatedCandidateTransactionsAsync(
                 budget.FromDate,
                 budget.ToDate,
                 includeMoneyIn: true,
-                ct);
+                ct,
+                ledger);
 
             return transactions
                 .Where(transaction => !string.Equals(
@@ -1530,7 +1575,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             DateTime? fromDate,
             DateTime? toDate,
             bool includeMoneyIn,
-            CancellationToken ct)
+            CancellationToken ct,
+            Dictionary<BudgetTransaction, ZInTransaction>? ledger = null)
         {
             var transactions = new List<BudgetTransaction>();
             var internalTransferMatchingEnabled = await _userSettingsService
@@ -1550,15 +1596,18 @@ namespace KMLabs.ZakaInsights.Application.Services
             var capitecBudgetTransactions = BudgetTransactionQueryProcessor
                 .ExcludeSplitParents(capitecTransactions)
                 .Select(transaction => new BudgetTransactionCandidate(
-                    new BudgetTransaction(
-                        FinancialProviders.CapitecName,
-                        transaction.Date,
-                        transaction.Description,
-                        transaction.Classification,
-                        Math.Abs(transaction.MoneyIn ?? transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m),
-                        transaction.AccountNumber,
-                        transaction.MoneyIn.HasValue && transaction.MoneyIn.Value != 0m,
-                        transaction.NameOverride),
+                    CollectLedgerRecord(
+                        new BudgetTransaction(
+                            FinancialProviders.CapitecName,
+                            transaction.Date,
+                            transaction.Description,
+                            transaction.Classification,
+                            Math.Abs(transaction.MoneyIn ?? transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m),
+                            transaction.AccountNumber,
+                            transaction.MoneyIn.HasValue && transaction.MoneyIn.Value != 0m,
+                            transaction.NameOverride),
+                        ledger,
+                        () => _mapper.Map<ZInTransaction>(transaction)),
                     new ZInTransaction(
                         FinancialProviders.CapitecName,
                         transaction.Id,
@@ -1607,15 +1656,18 @@ namespace KMLabs.ZakaInsights.Application.Services
             var discoveryBudgetTransactions = BudgetTransactionQueryProcessor
                 .ExcludeSplitParents(discoveryTransactions)
                 .Select(transaction => new BudgetTransactionCandidate(
-                    new BudgetTransaction(
-                        FinancialProviders.DiscoveryName,
-                        transaction.Date,
-                        transaction.Details,
-                        transaction.Type,
-                        Math.Abs(transaction.Amount),
-                        transaction.AccountNumber,
-                        transaction.IsCredit,
-                        transaction.NameOverride),
+                    CollectLedgerRecord(
+                        new BudgetTransaction(
+                            FinancialProviders.DiscoveryName,
+                            transaction.Date,
+                            transaction.Details,
+                            transaction.Type,
+                            Math.Abs(transaction.Amount),
+                            transaction.AccountNumber,
+                            transaction.IsCredit,
+                            transaction.NameOverride),
+                        ledger,
+                        () => _mapper.Map<ZInTransaction>(transaction)),
                     new ZInTransaction(
                         FinancialProviders.DiscoveryName,
                         transaction.Id,
@@ -1684,6 +1736,19 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .OrderByDescending(transaction => transaction.Date)
                 .ThenBy(transaction => transaction.Description)
                 .ToList();
+        }
+
+        private static BudgetTransaction CollectLedgerRecord(
+            BudgetTransaction row,
+            Dictionary<BudgetTransaction, ZInTransaction>? ledger,
+            Func<ZInTransaction> resolveRecord)
+        {
+            if (ledger is not null)
+            {
+                ledger.Add(row, resolveRecord());
+            }
+
+            return row;
         }
 
         private async Task<IReadOnlyList<BudgetRuleEntity>> GetEffectiveRulesAsync(
