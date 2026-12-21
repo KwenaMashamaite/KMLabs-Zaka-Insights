@@ -92,7 +92,7 @@ export function BudgetItemDetailView({ budget, budgetItem, client, transactionCl
     value: 'overview',
     label: 'Overview',
     panel: model.state.data !== null && item.isSystemGenerated
-      ? { tone: 'info', message: 'Managed by ZakaInsights. This item can’t be edited or removed.' }
+      ? { tone: 'info', message: 'ZakaInsights manages this budget item for you, so you can’t edit or remove it.' }
       : undefined,
   }];
   if (model.state.data !== null && !item.isSystemGenerated) panels.push({ value: 'rules', label: 'Setup' });
