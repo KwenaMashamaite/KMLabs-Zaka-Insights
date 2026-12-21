@@ -69,3 +69,21 @@ test('regular and system cards hide transaction counts and preserve status pills
     assert.equal(text.includes('Transactions outside a budget item'), Boolean(flags.isSystemGenerated));
   }
 });
+
+test('system budget cards place the System pill on its own left-aligned row below the explanation', () => {
+  const render = loadCard('BudgetItemListCard', {
+    isUnallocated: (item) => item.id === 2,
+    isOtherIncome: (item) => item.id === 1,
+  });
+  const base = { name: 'Item', amount: 100, spentAmount: 40, isSystemGenerated: true };
+  for (const [id, explanation] of [[1, 'Income outside salary'], [2, 'Transactions outside a budget item']]) {
+    const card = render({ item: { ...base, id }, onPress() {} });
+    const children = card.props.children.props.children.flat().filter(Boolean);
+    const [description, pill] = children.slice(-2);
+    assert.equal(description.type, 'Text');
+    assert.equal(description.props.children, explanation);
+    assert.equal(pill.type, 'View');
+    assert.equal(pill.props.style[0].alignSelf, 'flex-start');
+    assert.equal(pill.props.children.props.children, 'System');
+  }
+});

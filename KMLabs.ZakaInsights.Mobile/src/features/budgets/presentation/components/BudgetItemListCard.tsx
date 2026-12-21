@@ -42,16 +42,12 @@ export function BudgetItemListCard({ item, onPress }: { item: BudgetItem; onPres
         </Text>
         {state.progress !== null ? <ChartTrack percent={state.progress} color={statusColor} /> : null}
       </> : null}
-      {details || badges.length > 0 ? (
-        <View style={styles.metadata}>
-          {details ? <Text style={[typography.caption, styles.metadataText, { color: colors.muted }]}>{details}</Text> : null}
-          {badges.map((badge) => (
-            <View key={badge} style={[styles.statusPill, { backgroundColor: colors.surfaceRaised, borderColor: colors.softBorder }]}>
-              <Text style={[typography.captionPill, { color: colors.text }]}>{badge}</Text>
-            </View>
-          ))}
+      {details ? <Text style={[typography.caption, { color: colors.muted }]}>{details}</Text> : null}
+      {badges.map((badge) => (
+        <View key={badge} style={[styles.statusPill, { backgroundColor: colors.surfaceRaised, borderColor: colors.softBorder }]}>
+          <Text style={[typography.captionPill, { color: colors.text }]}>{badge}</Text>
         </View>
-      ) : null}
+      ))}
     </Panel>
   </Pressable>;
 }
@@ -60,8 +56,6 @@ const styles = StyleSheet.create({
   card: { gap: spacing.xs, padding: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   title: { flex: 1, minWidth: 0 },
-  metadata: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
-  metadataText: { flexShrink: 1 },
-  statusPill: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.round, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
+  statusPill: { alignSelf: 'flex-start', borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.round, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
   pressed: { opacity: 0.76 },
 });
