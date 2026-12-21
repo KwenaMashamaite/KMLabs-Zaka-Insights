@@ -1,4 +1,4 @@
-import { StateText } from '../../../shared/feedback/StateText';
+import type { NavigationTabOption } from 'kmlabs.components.reactnative';
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { useRecordBack } from '../../../application/navigation/useRecordBack';
 import type { RecordReturnTab } from '../../../application/navigation/workspaceBack';
@@ -88,7 +88,13 @@ export function BudgetItemDetailView({ budget, budgetItem, client, transactionCl
     if (removed && !isDeleting) navigation.popTo('Overview', { itemBudgetKey: getBudgetKey(period), removedItemName: item.name });
   }, [isDeleting, item.name, navigation, period, removed]);
 
-  const panels: { value: BudgetItemPanel; label: string }[] = [{ value: 'overview', label: 'Overview' }];
+  const panels: NavigationTabOption<BudgetItemPanel>[] = [{
+    value: 'overview',
+    label: 'Overview',
+    panel: model.state.data !== null && item.isSystemGenerated
+      ? { tone: 'info', message: 'Managed by ZakaInsights. This item can’t be edited or removed.' }
+      : undefined,
+  }];
   if (model.state.data !== null && !item.isSystemGenerated) panels.push({ value: 'rules', label: 'Setup' });
   if (model.state.data !== null && item.isRecurring) panels.push({ value: 'history', label: 'Spending history' });
   const selectedPanel = panels.some(({ value }) => value === panel) ? panel : 'overview';
@@ -151,9 +157,6 @@ export function BudgetItemDetailView({ budget, budgetItem, client, transactionCl
   return renderWorkspace(<>
         {model.state.data !== null ? <BudgetItemPeriodSummary period={period} item={item}
           onOpenActions={model.editable ? () => setActionsVisible(true) : undefined} actionsDisabled={isDeleting} /> : null}
-        {model.state.data !== null && item.isSystemGenerated ? (
-          <StateText>Managed by ZakaInsights. This item can’t be edited or removed.</StateText>
-        ) : null}
         <BudgetDetailTabs active={model.detailView} onChange={model.setDetailView} />
         <LoadBoundary state={model.state} loadingLabel="Loading budget item" failureTitle="Couldn’t load budget item"
           empty={model.state.data === null} emptyTitle="Budget item unavailable"

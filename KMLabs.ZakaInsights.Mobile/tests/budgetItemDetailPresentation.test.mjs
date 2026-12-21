@@ -63,7 +63,7 @@ test('only Overview shows the merged period and spending card above all three su
     const screen = itemDetail('overview', tab);
     const [sections, overview] = screen.props.children[0].props.children;
     assert.equal(sections.type, 'PanelTabs');
-    const [summary, , tabs, boundary] = overview.props.children;
+    const [summary, tabs, boundary] = overview.props.children;
     assert.equal(summary.type, 'BudgetItemPeriodSummary');
     assert.equal(summary.props.period, budget);
     assert.equal(summary.props.item, item);
@@ -351,4 +351,20 @@ test('Setup loads only the linked category and relationship icons and formats ru
     { title: 'Groceries', subtitle: 'Capitec Bank', description: undefined });
   assert.deepEqual(budgetSetupRuleCopy({ name: 'Parking', provider: 'Capitec', category: 'Car', descriptionMatchType: 2, descriptionValue: 'Monthly' }),
     { title: 'Parking', subtitle: 'Capitec Bank · Car', description: 'Description contains “Monthly”' });
+});
+
+test('only system items attach the managed message to the Overview tab info panel', () => {
+  const managed = itemDetail('overview', 'transactions', { activeItem: { ...item, isSystemGenerated: true } });
+  const [tabs, overview] = managed.props.children[0].props.children;
+  assert.equal(tabs.props.value, 'overview');
+  assert.deepEqual(tabs.props.options.find(option => option.value === 'overview').panel, {
+    tone: 'info',
+    message: 'Managed by ZakaInsights. This item can’t be edited or removed.',
+  });
+  assert.equal(tabs.props.options.some(option => option.value === 'rules'), false);
+  assert.equal(tabs.props.options.some(option => option.value !== 'overview' && option.panel), false);
+  assert.doesNotMatch(JSON.stringify(overview), /Managed by ZakaInsights|StateText/);
+  const standard = itemDetail('overview').props.children[0].props.children[0];
+  assert.equal(standard.props.options.some(option => option.panel), false);
+  assert.equal(standard.props.options.some(option => option.value === 'rules'), true);
 });
