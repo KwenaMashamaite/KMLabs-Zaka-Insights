@@ -1,3 +1,4 @@
+import { SuccessFeedback } from '../../../shared/feedback/SuccessFeedback';
 import { EmptyState } from '../../../shared/feedback/EmptyState';
 import type { ReactNode } from 'react';
 import { usePreventRemove } from '@react-navigation/native';
@@ -97,7 +98,7 @@ export function ProtectedPdfView<T>({ scope, title, subtitle, fileName, password
       </View> : <FeedbackNotice title="Original password-protected PDF"
         message="Use your document password if your PDF viewer asks for it." tone="info" variant="panel" />) : null}
       {file ? actions : null}
-      {saved && file ? <FeedbackNotice title="PDF saved" message="The original PDF is in the folder you selected." tone="success" /> : null}
+      {saved && file ? <SuccessFeedback title="PDF saved" message="The original PDF is in the folder you selected." onShown={() => setSaved(false)} /> : null}
       {error ? <FeedbackNotice title="PDF action unavailable" message={error} /> : null}
     </LoadBoundary>
     {password ? <DocumentPasswordDialog client={passwordClient} required visible onCancel={() => setPassword(false)}

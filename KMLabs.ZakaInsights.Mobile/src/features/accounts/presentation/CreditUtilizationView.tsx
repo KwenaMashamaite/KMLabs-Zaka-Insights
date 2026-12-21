@@ -1,3 +1,4 @@
+import { SuccessFeedback } from '../../../shared/feedback/SuccessFeedback';
 import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { usePreventRemove } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
@@ -73,7 +74,7 @@ export function CreditUtilizationView({ client, account, onBack }: {
       <LoadBoundary state={state} loadingLabel="Loading utilisation history" failureTitle="Couldn’t load credit utilisation"
         empty={false} emptyTitle="No history" emptyMessage="" onRetry={refresh}>
         {state.data ? <View style={styles.stack}>
-          {saved ? <FeedbackNotice title="Utilisation target updated" tone="success" /> : null}
+          {saved ? <SuccessFeedback title="Utilisation target updated" onShown={() => setSaved(false)} /> : null}
           <CreditUtilizationPanel value={state.data} account={account} disabled={busy}
             onEditTarget={() => { setError(undefined); setSaved(false); setDraft(state.data?.targetPercent?.toString() ?? ''); }} />
         </View> : null}

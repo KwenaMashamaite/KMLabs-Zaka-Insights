@@ -1,3 +1,4 @@
+import { SuccessFeedback } from '../../../../shared/feedback/SuccessFeedback';
 import { Text, View } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
@@ -28,7 +29,7 @@ export function ResetCodeSentView({ colors, styles, themeMode }: AuthScreenProps
         {viewModel.feedback ? (
           <FeedbackNotice title={viewModel.feedback.title} message={viewModel.feedback.message} compact />
         ) : null}
-        {viewModel.notice ? <FeedbackNotice title="Code requested" message={viewModel.notice} tone="success" compact /> : null}
+        {viewModel.notice ? <SuccessFeedback title="Code requested" message={viewModel.notice} /> : null}
         <ActionButton label="Enter reset code" disabled={viewModel.isBusy} onPress={viewModel.openResetPassword} />
         <ActionButton
           label={viewModel.operation === 'open-email' ? 'Opening email…' : 'Open email app'}

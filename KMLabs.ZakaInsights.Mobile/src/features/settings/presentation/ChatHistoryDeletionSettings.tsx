@@ -1,3 +1,4 @@
+import { SuccessFeedback } from '../../../shared/feedback/SuccessFeedback';
 import { usePreventRemove } from '@react-navigation/native';
 import { ActionButton, SettingRow } from 'kmlabs.components.reactnative';
 import { useEffect, useRef, useState } from 'react';
@@ -24,7 +25,7 @@ export function ChatHistoryDeletionSettings({ client }: { client: FinancialChatC
   const [endDate, setEndDate] = useState(today);
   const [stage, setStage] = useState<'dates' | 'confirm' | 'start' | 'end'>();
   const [timeZone, setTimeZone] = useState('UTC');
-  const [result, setResult] = useState<string>();
+  const [result, setResult] = useState<{ message: string; deleted: boolean }>();
   const [error, setError] = useState<string>();
   const [checkFailed, setCheckFailed] = useState(() => changes.needsReconciliation());
   const [busy, setBusy] = useState(false);
@@ -76,8 +77,8 @@ export function ChatHistoryDeletionSettings({ client }: { client: FinancialChatC
       }
       if (signal.aborted) return;
       setStage(undefined);
-      setResult(count === 0 ? 'No saved chats matched these dates.'
-        : count === 1 ? 'Deleted 1 saved chat.' : `Deleted ${count} saved chats.`);
+      setResult({ deleted: count > 0, message: count === 0 ? 'No saved chats matched these dates.'
+        : count === 1 ? 'Deleted 1 saved chat.' : `Deleted ${count} saved chats.` });
       if (count === 0) changes.discard();
       else {
         try {
@@ -117,7 +118,8 @@ export function ChatHistoryDeletionSettings({ client }: { client: FinancialChatC
     <SettingRow label="Delete chats by date" hint="Dates match each chat’s latest activity, not when it was started." stacked>
       <ActionButton label="Delete chats by date" icon="trash" variant="danger" disabled={busy || checkFailed} onPress={open} />
     </SettingRow>
-    {result ? <FeedbackNotice title={result} tone="info" /> : null}
+    {result ? result.deleted ? <SuccessFeedback title={result.message} onShown={() => setResult(undefined)} />
+      : <FeedbackNotice title={result.message} tone="info" /> : null}
     {checkFailed ? <FeedbackNotice title={error ?? 'Saved chats need checking'} tone="warning" busy={busy}
       actionLabel="Check saved chats" onAction={() => { void retryCheck(); }} /> : null}
     {stage === 'dates' ? <BottomSheet visible title="Delete saved chats by date"

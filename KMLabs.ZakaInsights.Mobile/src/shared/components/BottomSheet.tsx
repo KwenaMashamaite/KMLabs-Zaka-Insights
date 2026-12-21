@@ -6,6 +6,8 @@ import type { FeedbackTone } from '../../theme/appTheme';
 import { radius, spacing, typography } from '../../theme/layoutTokens';
 import { feedbackPresentation } from '../feedback/feedbackPresentation';
 import { useSessionInteraction } from '../interaction/SessionActivity';
+import { SuccessFeedback } from '../feedback/SuccessFeedback';
+import { SuccessToastScope, type SuccessToastMessage } from '../feedback/SuccessToastScope';
 import { ControlIcon } from './ControlIcon';
 
 interface BottomSheetProps {
@@ -19,11 +21,13 @@ interface BottomSheetProps {
   pinned?: ReactNode;
   refreshControl?: ReactElement<RefreshControlProps>;
   dismissible?: boolean;
+  successToast?: SuccessToastMessage | null;
+  onSuccessToastShown?: () => void;
   onClose: () => void;
 }
 
 export function BottomSheet({
-  visible, title, eyebrow, subtitle, purposeTone, children, footer, pinned, refreshControl, dismissible = true, onClose,
+  visible, title, eyebrow, subtitle, purposeTone, children, footer, pinned, refreshControl, dismissible = true, successToast, onSuccessToastShown, onClose,
 }: BottomSheetProps) {
   const { colors } = useAppTheme();
   const recordInteraction = useSessionInteraction();
@@ -39,6 +43,14 @@ export function BottomSheet({
     setFrameKey((key) => key + 1);
     onClose();
   }
+
+  const footerContent = successToast === undefined ? footer : <SuccessToastScope render={(toast) => (
+    <View style={styles.footerContent}>
+      {footer}
+      {toast}
+      {successToast ? <SuccessFeedback title={successToast.title} message={successToast.detail} onShown={onSuccessToastShown} /> : null}
+    </View>
+  )} />;
 
   if (refreshControl) return (
     <SheetFrame key={frameKey} visible dismissDisabled={!dismissible} onDismiss={closeFrame} onInteraction={recordInteraction}
@@ -57,13 +69,13 @@ export function BottomSheet({
         {pinned}
         {children}
       </ScrollView>
-      {footer ? <View style={[styles.scrollFooter, { borderColor: colors.softBorder }]}>{footer}</View> : null}
+      {footerContent ? <View style={[styles.scrollFooter, { borderColor: colors.softBorder }]}>{footerContent}</View> : null}
     </SheetFrame>
   );
 
   return (
     <SharedBottomSheet key={frameKey} visible closeDisabled={!dismissible} title={title} subtitle={subtitle}
-      eyebrow={eyebrow} pinned={pinned} footer={footer ? <View style={styles.footerContent}>{footer}</View> : undefined} onClose={closeFrame} onInteraction={recordInteraction}
+      eyebrow={eyebrow} pinned={pinned} footer={footerContent ? <View style={styles.footerContent}>{footerContent}</View> : undefined} onClose={closeFrame} onInteraction={recordInteraction}
       leading={purposeColors && purposeTone ? (
         <View style={[styles.purposeIcon, { backgroundColor: purposeColors.surface, borderColor: purposeColors.border }]}>
           <ControlIcon name={feedbackPresentation[purposeTone].icon} color={purposeColors.foreground} />
