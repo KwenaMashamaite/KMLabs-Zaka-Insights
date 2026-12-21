@@ -25,8 +25,8 @@ test('nested tabs use the compact scrolling treatment even when they fit', () =>
 test('Categories selects the shared primary and nested navigation treatments', () => {
   for (const name of ['DerivedCategoriesView', 'TransactionCategoriesView']) {
     const source = readFileSync(new URL(`../src/features/transactions/presentation/screens/${name}.tsx`, import.meta.url), 'utf8');
-    assert.match(source, /<PanelTabs label="Transaction views"/);
-    assert.match(source, /<PanelTabs level="nested" label="Category views"/);
+    assert.match(source, /<TransactionTabs active="categories"/);
+    assert.match(source, /<CategoryViewTabs/);
     assert.doesNotMatch(source, /<SegmentedTabs/);
   }
 });
@@ -97,7 +97,7 @@ test('shared second level has a filled active tab while the primary row stays un
     const { colors, navigation, PanelTabs } = resolveTabs(themeMode);
     const nested = PanelTabs({ ...props, level: 'nested' });
     const primary = PanelTabs(props).props.children;
-    const rendered = nested.type(nested.props);
+    const rendered = nested.type(nested.props).props.children[0];
     assert.equal(nested.type, navigation.FilledTabs);
     assert.equal(rendered.props.accessibilityRole, 'tablist');
     assert.equal(Object.assign({}, ...rendered.props.style).borderWidth, 1);
@@ -157,7 +157,7 @@ test('transaction category source uses the illustrated panel-linked third level'
 });
 
 
-test('the app attaches the existing guidance only to Category groups, Import rules and System transfers', () => {
+test('the app attaches the existing guidance only to Category groups, Import rules and the transfer-rule tabs', () => {
   const source = (name) => readFileSync(new URL('../src/features/transactions/presentation/' + name, import.meta.url), 'utf8');
   const common = source('components/TransactionTabs.tsx');
   assert.match(common, /value: 'managed', label: 'Category groups', panel:/);
@@ -165,16 +165,39 @@ test('the app attaches the existing guidance only to Category groups, Import rul
   assert.doesNotMatch(common, /value: 'derived', label: 'Transaction categories', panel:/);
   for (const name of ['TransactionCategoriesView', 'FutureOverridesView']) {
     const screen = source('screens/' + name + '.tsx');
-    assert.match(screen, /<PanelTabs level="nested" label="Category views" options=\{categorySubpanels\}/);
+    assert.match(screen, /<CategoryViewTabs/);
     assert.doesNotMatch(screen, /styles.hint/);
   }
   const transfers = source('screens/TransferRulesView.tsx');
-  assert.match(transfers, /value: 'system', label: 'System', panel:/);
+  assert.match(transfers, /value: 'system', label: 'Built-in rules', panel:/);
   assert.doesNotMatch(transfers, /<FeedbackNotice title="System rules are read-only"/);
-  assert.doesNotMatch(transfers, /value: 'personal', label: 'Your rules', panel:/);
+  assert.match(transfers, /value: 'personal', label: 'Your rules', panel:/);
   const props = { label: 'Section', options: [{ value: 'a', label: 'A', panel: { tone: 'info', message: 'A panel' } }],
     value: 'a', onChange() {} };
   const { PanelTabs } = resolveTabs('dark');
   const entry = PanelTabs({ ...props, level: 'nested' }).props.options[0];
   assert.equal(entry.panel.palette.backgroundColor, '#30251c');
+});
+
+
+test('all category routes restore the same navigator-owned level 2 scroll reference', () => {
+  const main = readFileSync(new URL('../src/features/transactions/presentation/components/TransactionTabs.tsx', import.meta.url), 'utf8');
+  const mock = {
+    createContext() { return { Provider: 'Provider' }; },
+    useContext() { return position; },
+    useRef: (value) => ({ current: value }),
+  };
+  const position = { current: 138 };
+  const { CategoryViewTabs, TransactionTabsProvider } = evaluate(ts.transpileModule(main, { compilerOptions: {
+    module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
+  } }).outputText, { ...imports, react: mock, '@react-navigation/native': {},
+    '../../../../shared/components/PanelTabs': { PanelTabs: 'PanelTabs' } });
+  assert.equal(TransactionTabsProvider({ children: null }).props.children.props.value.current, 0);
+  const { PanelTabs } = resolveTabs('dark');
+  for (const value of ['derived', 'managed', 'importRules']) {
+    const route = CategoryViewTabs({ value, onChange() {} });
+    assert.equal(route.props.scrollPosition, position);
+    assert.equal(PanelTabs(route.props).props.scrollPosition, position);
+  }
+  assert.equal(position.current, 138);
 });
