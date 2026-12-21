@@ -15,6 +15,14 @@ namespace KMLabs.ZakaInsights.Application.Providers
         public static IReadOnlySet<int> FindMatchedIndexes(
             IReadOnlyList<CapitecInternalTransferCandidate> transactions)
         {
+            return FindPairs(transactions)
+                .SelectMany(pair => new[] { pair.SourceIndex, pair.DestinationIndex })
+                .ToHashSet();
+        }
+
+        public static IReadOnlyList<TransferMatchPair> FindPairs(
+            IReadOnlyList<CapitecInternalTransferCandidate> transactions)
+        {
             var parsed = transactions
                 .Select(Parse)
                 .Where(transfer => transfer != null)
@@ -25,7 +33,7 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 .Where(transfer => transfer.IsMoneyIn)
                 .ToList();
             var usedIncomingIndexes = new HashSet<int>();
-            var matchedIndexes = new HashSet<int>();
+            var pairs = new List<TransferMatchPair>();
 
             foreach (var outgoing in parsed.Where(transfer => !transfer.IsMoneyIn))
             {
@@ -46,12 +54,11 @@ namespace KMLabs.ZakaInsights.Application.Providers
                     continue;
                 }
 
-                matchedIndexes.Add(outgoing.Index);
-                matchedIndexes.Add(match.Index);
+                pairs.Add(new TransferMatchPair(outgoing.Index, match.Index));
                 usedIncomingIndexes.Add(match.Index);
             }
 
-            return matchedIndexes;
+            return pairs;
         }
 
         private static ParsedTransfer? Parse(CapitecInternalTransferCandidate transaction)

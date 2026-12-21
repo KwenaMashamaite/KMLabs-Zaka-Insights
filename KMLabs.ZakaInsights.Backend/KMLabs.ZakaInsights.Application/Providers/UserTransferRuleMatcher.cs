@@ -11,7 +11,16 @@ namespace KMLabs.ZakaInsights.Application.Providers
             IReadOnlyList<ZInTransaction> transactions,
             IReadOnlyList<ZInTransferRule> rules)
         {
-            var matchedIndexes = new HashSet<int>();
+            return FindPairs(transactions, rules)
+                .SelectMany(pair => new[] { pair.SourceIndex, pair.DestinationIndex })
+                .ToHashSet();
+        }
+
+        public static IReadOnlyList<TransferMatchPair> FindPairs(
+            IReadOnlyList<ZInTransaction> transactions,
+            IReadOnlyList<ZInTransferRule> rules)
+        {
+            var pairs = new List<TransferMatchPair>();
             var usedDestinationIndexes = new HashSet<int>();
 
             foreach (var rule in rules)
@@ -42,13 +51,12 @@ namespace KMLabs.ZakaInsights.Application.Providers
                         continue;
                     }
 
-                    matchedIndexes.Add(source.Index);
-                    matchedIndexes.Add(destination.Index);
+                    pairs.Add(new TransferMatchPair(source.Index, destination.Index));
                     usedDestinationIndexes.Add(destination.Index);
                 }
             }
 
-            return matchedIndexes;
+            return pairs;
         }
 
         private static bool IsSource(ZInTransaction transaction, ZInTransferRule rule)
