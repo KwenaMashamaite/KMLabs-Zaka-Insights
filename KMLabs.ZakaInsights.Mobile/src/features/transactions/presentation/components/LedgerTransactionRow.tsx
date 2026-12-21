@@ -1,5 +1,5 @@
 import type { Ref } from 'react';
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { BankProviderIcon } from '../../../../shared/components/BankProviderIcon';
 import { bankProviderPresentation } from '../../../../shared/components/bankProviderPresentation';
@@ -16,6 +16,7 @@ import { TransactionCategoryBadge } from './TransactionCategoryBadge';
 interface LedgerTransactionRowProps {
   transaction: TransactionRecord;
   categoryIcon?: string;
+  matchNumber?: number;
   onPress?: () => void;
   rowRef?: Ref<View>;
   showBalance?: boolean;
@@ -23,7 +24,7 @@ interface LedgerTransactionRowProps {
   compactSortMetadata?: boolean;
 }
 
-export function LedgerTransactionRow({ transaction, categoryIcon, onPress, rowRef, showBalance = false, showDate = false, compactSortMetadata = false }: LedgerTransactionRowProps) {
+export function LedgerTransactionRow({ transaction, categoryIcon, matchNumber, onPress, rowRef, showBalance = false, showDate = false, compactSortMetadata = false }: LedgerTransactionRowProps) {
   const { themeMode } = useAppTheme();
   const { amount, direction } = ledgerAmount(transaction);
   const description = transaction.nameOverride?.trim() || transaction.descriptionOverride || transaction.description || 'Transaction';
@@ -34,7 +35,7 @@ export function LedgerTransactionRow({ transaction, categoryIcon, onPress, rowRe
   return <LedgerTransactionCard description={description} category={category} categoryIcon={categoryIcon} provider={transaction.provider}
     accountNumber={transaction.accountNumber} amount={amount} direction={direction}
     date={showDate ? transaction.date : undefined} balance={showBalance ? transaction.balance : undefined} compactSortMetadata={compactSortMetadata}
-    splitLabel={splitLabel} transferLabel={match?.label} transferColor={match && 'foreground' in match ? match.foreground : undefined}
+    splitLabel={splitLabel} matchNumber={matchNumber} transferLabel={match?.label} transferColor={match && 'foreground' in match ? match.foreground : undefined}
     emphasis={match?.style && { ...match.style, borderColor: match.style.borderStartColor }}
     rowRef={rowRef} onPress={onPress} />;
 }
@@ -52,6 +53,7 @@ interface LedgerTransactionCardProps {
   compactSortMetadata?: boolean;
   splitLabel?: string;
   transferLabel?: string;
+  matchNumber?: number;
   transferColor?: string;
   emphasis?: StyleProp<ViewStyle>;
   rowRef?: Ref<View>;
@@ -60,11 +62,13 @@ interface LedgerTransactionCardProps {
 
 /** Shared transaction presentation. Without an action it is a read-only card, not a button. */
 export function LedgerTransactionCard({ description, category, categoryIcon, provider, accountNumber, amount, direction, date, balance, compactSortMetadata = false,
-  splitLabel, transferLabel, transferColor, emphasis, rowRef, onPress }: LedgerTransactionCardProps) {
+  splitLabel, transferLabel, matchNumber, transferColor, emphasis, rowRef, onPress }: LedgerTransactionCardProps) {
   const { colors } = useAppTheme();
   const metadata = [bankProviderPresentation(provider).label, ledgerAccountSuffix(accountNumber ?? '')].filter(Boolean).join(' · ');
   const sign = amount ? direction === 'in' ? '+' : direction === 'out' ? '−' : '' : '';
   const matchForeground = transferColor ?? colors.muted;
+  const { fontScale } = useWindowDimensions();
+  const badgeSize = matchNumber == null ? 0 : Math.ceil(Math.max(20, 10 + String(matchNumber).length * 7) * Math.max(1, fontScale));
   const content = (
     <>
       <View style={styles.header}>
@@ -98,6 +102,15 @@ export function LedgerTransactionCard({ description, category, categoryIcon, pro
               stroke={matchForeground} strokeWidth={2} strokeLinecap="round" fill="none" />
           </Svg>
           <Text style={[typography.caption, styles.transferText, { color: matchForeground }]}>{transferLabel}</Text>
+          {matchNumber != null ? (
+            <View style={[styles.matchBadge, {
+              width: badgeSize, height: badgeSize, borderRadius: badgeSize / 2, borderColor: colors.softBorder,
+            }]}>
+              <Text accessibilityLabel={`Transfer match ${matchNumber}`} style={[styles.matchBadgeText, { color: matchForeground }]}>
+                {matchNumber}
+              </Text>
+            </View>
+          ) : null}
         </View>
       ) : null}
     </>
@@ -132,4 +145,6 @@ const styles = StyleSheet.create({
   flag: { ...typography.compactLabel, borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 2 },
   transfer: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm },
   transferText: { flexShrink: 1 },
+  matchBadge: { marginStart: 'auto', alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  matchBadgeText: { ...typography.compactLabel, fontVariant: ['tabular-nums'] },
 });

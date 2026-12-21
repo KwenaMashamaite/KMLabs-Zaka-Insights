@@ -23,6 +23,14 @@ namespace KMLabs.ZakaInsights.Application.Providers
         public static IReadOnlySet<int> FindMatchedIndexes(
             IReadOnlyList<DiscoveryInternalTransferCandidate> transactions)
         {
+            return FindPairs(transactions)
+                .SelectMany(pair => new[] { pair.SourceIndex, pair.DestinationIndex })
+                .ToHashSet();
+        }
+
+        public static IReadOnlyList<TransferMatchPair> FindPairs(
+            IReadOnlyList<DiscoveryInternalTransferCandidate> transactions)
+        {
             var parsed = transactions
                 .Select(Parse)
                 .Where(transfer => transfer != null)
@@ -36,7 +44,7 @@ namespace KMLabs.ZakaInsights.Application.Providers
                     transfer.Direction == TransferDirection.From)
                 .ToList();
             var usedIncomingIndexes = new HashSet<int>();
-            var matchedIndexes = new HashSet<int>();
+            var pairs = new List<TransferMatchPair>();
 
             foreach (var outgoing in parsed.Where(transfer =>
                          !transfer.IsMoneyIn &&
@@ -56,8 +64,7 @@ namespace KMLabs.ZakaInsights.Application.Providers
                     continue;
                 }
 
-                matchedIndexes.Add(outgoing.Index);
-                matchedIndexes.Add(match.Index);
+                pairs.Add(new TransferMatchPair(outgoing.Index, match.Index));
                 usedIncomingIndexes.Add(match.Index);
             }
 
@@ -81,8 +88,7 @@ namespace KMLabs.ZakaInsights.Application.Providers
                     continue;
                 }
 
-                matchedIndexes.Add(outgoing.Index);
-                matchedIndexes.Add(match.Index);
+                pairs.Add(new TransferMatchPair(outgoing.Index, match.Index));
                 usedDebitOrderIncomingIndexes.Add(match.Index);
             }
 
@@ -106,8 +112,7 @@ namespace KMLabs.ZakaInsights.Application.Providers
                     continue;
                 }
 
-                matchedIndexes.Add(outgoing.Index);
-                matchedIndexes.Add(match.Index);
+                pairs.Add(new TransferMatchPair(outgoing.Index, match.Index));
                 usedInterestAdjustmentIncomingIndexes.Add(match.Index);
             }
 
@@ -137,12 +142,11 @@ namespace KMLabs.ZakaInsights.Application.Providers
                     continue;
                 }
 
-                matchedIndexes.Add(outgoing.Index);
-                matchedIndexes.Add(match.Index);
+                pairs.Add(new TransferMatchPair(outgoing.Index, match.Index));
                 usedOverduePaymentIncomingIndexes.Add(match.Index);
             }
 
-            return matchedIndexes;
+            return pairs;
         }
 
         private static ParsedTransfer? ParseDebitOrder(DiscoveryInternalTransferCandidate transaction)

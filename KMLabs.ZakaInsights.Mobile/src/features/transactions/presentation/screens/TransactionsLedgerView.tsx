@@ -20,10 +20,11 @@ import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { useTransactionActionSheet } from '../../viewmodels/useTransactionActionSheet';
 import { useTransactionLedgerViewModel } from '../../viewmodels/useTransactionLedgerViewModel';
+import { numberTransferMatches, transferMatchNumber } from '../../viewmodels/transferMatchPresentation';
 import { formatTransactionPeriod, latestStatementMonth } from '../../viewmodels/transactionFormatting';
 import { hasSingleAccountScope, resetTransactionFilter, transactionFilterActivity } from '../../viewmodels/transactionFilterDraft';
 import { groupLedgerByDate, ledgerDateLabel, ledgerRowKey, ledgerSortAccessibilityLabel, ledgerSortLabel } from '../../viewmodels/transactionLedgerPresentation';
-import { TransactionChangeKind, useTransactionChangeListener } from '../TransactionChanges';
+import { useTransactionChangeListener } from '../TransactionChanges';
 import { TransactionActionSheet } from '../components/TransactionActionSheet';
 import { LedgerTransactionRow } from '../components/LedgerTransactionRow';
 import { TransactionFilteredEmptyState } from '../components/TransactionFilteredEmptyState';
@@ -44,16 +45,16 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
   const recordInteraction = useSessionInteraction();
   const styles = createTransactionStyles(colors);
   const viewModel = useTransactionLedgerViewModel(client, filter);
+  const matchNumbers = useMemo(() => numberTransferMatches(viewModel.transactions), [viewModel.transactions]);
   const sheet = useTransactionActionSheet(viewModel.transactions);
   const { finishAction } = sheet;
   const [sortOpen, setSortOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const handleChange = useCallback((transaction: TransactionRecord, kind: TransactionChangeKind) => {
+  const handleChange = useCallback((transaction: TransactionRecord) => {
     finishAction();
     viewModel.updateTransaction(transaction);
-    if (kind === 'category') {
-      void viewModel.refresh();
-    }
+    // Edit responses contain the updated row, not its query-level transfer match.
+    void viewModel.refresh();
   }, [finishAction, viewModel.refresh, viewModel.updateTransaction]);
   const refreshAfterWrite = useCallback(() => {
     finishAction();
@@ -99,7 +100,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
         )}
         renderItem={({ item }) => (
           <View style={local.row}>
-            <LedgerTransactionRow transaction={item} showBalance={singleAccount} showDate={!byDate} compactSortMetadata={!byDate}
+            <LedgerTransactionRow transaction={item} matchNumber={transferMatchNumber(item, matchNumbers)} showBalance={singleAccount} showDate={!byDate} compactSortMetadata={!byDate}
               rowRef={(row) => { sheet.registerRow(ledgerRowKey(item), row); }}
               onPress={() => sheet.open(item)}
             />

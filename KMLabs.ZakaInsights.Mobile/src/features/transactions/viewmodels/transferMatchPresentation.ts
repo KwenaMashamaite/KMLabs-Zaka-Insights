@@ -12,7 +12,26 @@ const matchPalette = {
   },
 } as const;
 
-type TransferMatch = Pick<TransactionRecord, 'isMatchedInternalTransfer' | 'isMatchedCrossBankTransfer'>;
+type TransferMatch = Pick<TransactionRecord, 'isMatchedInternalTransfer' | 'isMatchedCrossBankTransfer' | 'transferMatchId'>;
+
+function matchId(record: TransferMatch): string | undefined {
+  return record.isMatchedInternalTransfer && record.transferMatchId ? record.transferMatchId : undefined;
+}
+
+export function numberTransferMatches(records: readonly TransferMatch[]): ReadonlyMap<string, number> {
+  const ids = new Set<string>();
+  for (const record of records) {
+    const id = matchId(record);
+    if (id) ids.add(id);
+  }
+
+  return new Map([...ids].sort().map((id, index) => [id, index + 1]));
+}
+
+export function transferMatchNumber(record: TransferMatch, numbers: ReadonlyMap<string, number>): number | undefined {
+  const id = matchId(record);
+  return id ? numbers.get(id) : undefined;
+}
 
 export function transferMatchPresentation(record: TransferMatch, theme: ThemeMode) {
   if (!record.isMatchedInternalTransfer) {

@@ -15,6 +15,14 @@ namespace KMLabs.ZakaInsights.Application.Providers
         public static IReadOnlySet<int> FindMatchedIndexes(
             IReadOnlyList<ZInTransaction> transactions)
         {
+            return FindPairs(transactions)
+                .SelectMany(pair => new[] { pair.SourceIndex, pair.DestinationIndex })
+                .ToHashSet();
+        }
+
+        public static IReadOnlyList<TransferMatchPair> FindPairs(
+            IReadOnlyList<ZInTransaction> transactions)
+        {
             var capitecOut = transactions
                 .Select((transaction, index) => new { Transaction = transaction, Index = index })
                 .Where(item => IsCapitecToDiscoveryOut(item.Transaction))
@@ -26,7 +34,7 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 .ToList();
 
             var usedDiscoveryIndexes = new HashSet<int>();
-            var matchedIndexes = new HashSet<int>();
+            var pairs = new List<TransferMatchPair>();
 
             foreach (var outgoing in capitecOut)
             {
@@ -41,12 +49,11 @@ namespace KMLabs.ZakaInsights.Application.Providers
                     continue;
                 }
 
-                matchedIndexes.Add(outgoing.Index);
-                matchedIndexes.Add(match.Index);
+                pairs.Add(new TransferMatchPair(outgoing.Index, match.Index));
                 usedDiscoveryIndexes.Add(match.Index);
             }
 
-            return matchedIndexes;
+            return pairs;
         }
 
         private static bool IsCapitecToDiscoveryOut(ZInTransaction transaction)
