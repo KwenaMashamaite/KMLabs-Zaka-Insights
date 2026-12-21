@@ -13,7 +13,7 @@ import { TransactionDetailsView } from '../../transactions/presentation/screens/
 import { TransactionsApiClient } from '../../transactions/services/TransactionsApiClient';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
 import { BudgetsApiClient } from '../services/BudgetsApiClient';
-import { BudgetReferenceView } from './BudgetItemRelationshipsView';
+import { BudgetCategorySetupView, BudgetReferenceView } from './BudgetItemSetupView';
 import { BudgetItemDetailView } from './BudgetItemDetailView';
 import { BudgetItemFormView } from './BudgetItemFormView';
 import { BudgetPeriodFormView } from './BudgetPeriodFormView';
@@ -50,6 +50,7 @@ export function BudgetNavigator({ session }: BudgetNavigatorProps) {
     <Stack.Screen name="Split">{({ navigation, route }) => <SplitTransactionView client={transactionClient} navigation={navigation}
       transaction={route.params.transaction} originRouteKey={route.params.originRouteKey} split={route.params.split} backActionLabel="Back to budget item" />}</Stack.Screen>
     <Stack.Screen name="BudgetReference" component={BudgetReferenceView} />
+    <Stack.Screen name="BudgetCategorySetup">{(props) => <BudgetCategorySetupView {...props} client={transactionClient} />}</Stack.Screen>
     <Stack.Screen name="BudgetItemForm" options={{ presentation: 'transparentModal' }}>
       {({ navigation, route }) => <BudgetItemFormView budget={route.params.budget} budgetItem={route.params.budgetItem}
         client={client} items={route.params.items} navigation={navigation} />}

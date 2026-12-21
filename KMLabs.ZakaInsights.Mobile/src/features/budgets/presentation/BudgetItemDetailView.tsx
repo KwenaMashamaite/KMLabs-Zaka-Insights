@@ -24,9 +24,10 @@ import { budgetTransactionLedgerRecord } from '../viewmodels/budgetTransactionLe
 import { BudgetChartType } from '../models/BudgetChartType';
 import { BudgetItem } from '../models/BudgetItem';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
+import { useBudgetItemSetup } from '../viewmodels/useBudgetItemSetup';
 import { useBudgetItemDetailsViewModel } from '../viewmodels/useBudgetItemDetailsViewModel';
 import { BudgetStackParamList } from './BudgetNavigation';
-import { BudgetItemRelationshipsContent } from './BudgetItemRelationshipsView';
+import { BudgetItemSetupContent } from './BudgetItemSetupView';
 import { BudgetRecurringHistoryContent } from './BudgetRecurringHistoryView';
 import type { BudgetHistoryMode } from './BudgetRecurringHistoryView';
 import { getBudgetKey } from '../viewmodels/useBudgetsOverviewViewModel';
@@ -88,14 +89,19 @@ export function BudgetItemDetailView({ budget, budgetItem, client, transactionCl
   }, [isDeleting, item.name, navigation, period, removed]);
 
   const panels: { value: BudgetItemPanel; label: string }[] = [{ value: 'overview', label: 'Overview' }];
-  if (model.state.data !== null && !item.isSystemGenerated) panels.push({ value: 'rules', label: 'Rules & relationships' });
+  if (model.state.data !== null && !item.isSystemGenerated) panels.push({ value: 'rules', label: 'Setup' });
   if (model.state.data !== null && item.isRecurring) panels.push({ value: 'history', label: 'Spending history' });
   const selectedPanel = panels.some(({ value }) => value === panel) ? panel : 'overview';
+  const setup = useBudgetItemSetup(client, transactionClient, period, item, selectedPanel === 'rules' && !!model.data);
+  const refreshSetup = () => { refresh(); void setup.refresh(); };
+  const setupRefreshControl = useLoadRefreshControl(
+    model.state.activity === 'idle' ? setup.activity : model.state.activity, refreshSetup,
+  );
 
   function renderWorkspace(content: ReactNode, control = refreshControl) {
     return (
       <Screen refreshControl={control} header={<ScreenHeader title={item.name}
-        description={period.isFinalized ? 'Review final spending and budget transactions for this item.' : 'See how your spending compares with your budget.'}
+        description={selectedPanel === 'rules' ? 'Review this item’s settings and matching rules.' : period.isFinalized ? 'Review final spending and budget transactions for this item.' : 'See how your spending compares with your budget.'}
         titleLeading={<BudgetItemIcon icon={item.icon} />}
         onBack={isDeleting ? undefined : goBack} />}>
         <View style={styles.stack}>
@@ -135,11 +141,12 @@ export function BudgetItemDetailView({ budget, budgetItem, client, transactionCl
       mode={historyMode} onModeChange={setHistoryMode} renderWorkspace={renderWorkspace} />;
   }
   if (selectedPanel === 'rules') {
-    return renderWorkspace(<LoadBoundary state={model.state} loadingLabel="Loading rules and relationships"
-      failureTitle="Couldn’t load rules and relationships" empty={model.state.data === null}
-      emptyTitle="Budget item unavailable" emptyMessage="This item is no longer available for the selected period." onRetry={refresh}>
-      {model.data ? <BudgetItemRelationshipsContent budget={period} item={item} client={client} navigation={navigation} /> : null}
-    </LoadBoundary>);
+    return renderWorkspace(<LoadBoundary state={model.state} loadingLabel="Loading budget item setup"
+      failureTitle="Couldn’t load budget item setup" empty={model.state.data === null}
+      emptyTitle="Budget item unavailable" emptyMessage="This item is no longer available for the selected period." onRetry={refreshSetup}>
+      {model.data ? <BudgetItemSetupContent budget={period} item={item} client={client} navigation={navigation}
+        editable={model.editable} setup={setup} /> : null}
+    </LoadBoundary>, setupRefreshControl);
   }
   return renderWorkspace(<>
         {model.state.data !== null ? <BudgetItemPeriodSummary period={period} item={item}
