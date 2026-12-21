@@ -57,6 +57,38 @@ function harness(file, component, initial, supplied = {}) {
 }
 const label = (tree, type, value) => find(tree, type).find((props) => props.label === value || props.accessibilityLabel === value);
 
+test('the ledger shows Reset filters only for applied criteria and always after Summary', () => {
+  const defaultFilter = createTransactionFilter('2026-12');
+  const accounts = [{ provider: 'Capitec', accountNumber: '12345678', statementMonths: ['2026-12-01'] }];
+  const vm = { filter: defaultFilter, accounts, state: { data: {}, activity: 'idle' }, search: '',
+    transactions: [], visibleTransactions: [], summaries: [], refresh() {} };
+  const changes = [];
+  const render = harness('screens/TransactionsLedgerView.tsx', 'TransactionsLedgerView',
+    { client: {}, navigation: { setParams: (params) => changes.push(params) }, routeKey: 'ledger' }, {
+      react: { useState: (value) => [value, () => {}], useCallback: (fn) => fn, useMemo: (factory) => factory() },
+      'react-native': { SectionList: 'SectionList', View: 'View', Text: 'Text', StyleSheet: { create: (v) => v } },
+      'kmlabs.components.reactnative': { SearchActionToolbar: 'SearchActionToolbar' },
+      useTransactionLedgerViewModel: { useTransactionLedgerViewModel: () => vm },
+      transferMatchPresentation: { numberTransferMatches: () => new Map() },
+      useTransactionActionSheet: { useTransactionActionSheet: () => ({}) },
+      TransactionChanges: { useTransactionChangeListener() {} },
+      transactionLedgerPresentation: { groupLedgerByDate: () => [], ledgerSortLabel: () => 'Newest first',
+        ledgerSortAccessibilityLabel: () => 'Sort transactions' },
+      transactionStyles: { createTransactionStyles: () => ({}) },
+    });
+  const actions = () => find(find(render(), 'SectionList')[0].ListHeaderComponent, 'SearchActionToolbar')[0].actions;
+  assert.deepEqual(actions().map(({ id }) => id), ['filters', 'sort', 'summary']);
+  vm.filter = { ...defaultFilter, sort: { sortBy: 2, direction: 1 } };
+  assert.deepEqual(actions().map(({ id }) => id), ['filters', 'sort', 'summary']);
+  vm.filter = { ...vm.filter, category: 'Groceries' };
+  assert.deepEqual(actions().map(({ id }) => id), ['filters', 'sort', 'summary', 'reset-filters']);
+  actions().at(-1).onPress();
+  assert.equal(changes[0].filter.category, '');
+  assert.deepEqual(changes[0].filter.sort, vm.filter.sort);
+  vm.filter = changes[0].filter;
+  assert.deepEqual(actions().map(({ id }) => id), ['filters', 'sort', 'summary']);
+});
+
 test('filters switch one sheet at a time, retain draft, use exact provider/account identity and only commit from root', () => {
   const initial = createTransactionFilter('2026-12');
   const accounts = [
@@ -159,8 +191,17 @@ test('period year grid replaces the repeated month list and custom calendar uses
   let tree = render();
   label(tree, 'ActionButton', '2026').onPress();
   tree = render();
-  assert.equal(label(tree, 'ActionButton', 'Apply period').disabled, true);
-  label(tree, 'Pressable', '2025').onPress();
+  assert.equal(tree.props.title, 'Choose year');
+  assert.equal(find(tree, 'SegmentedTabs').length, 0);
+  assert.equal(label(tree, 'ActionButton', 'Apply period'), undefined);
+  assert.deepEqual(find(tree, 'Pressable').map(({ accessibilityLabel }) => accessibilityLabel), ['2025', '2026']);
+  tree.props.onClose();
+  tree = render();
+  assert.equal(tree.props.title, 'Choose a period');
+  assert.equal(find(tree, 'SegmentedTabs')[0].value, 'month');
+  assert.equal(events.length, 0);
+  label(tree, 'ActionButton', '2026').onPress();
+  label(render(), 'Pressable', '2025').onPress();
   tree = render();
   assert.equal(label(tree, 'Pressable', 'January').disabled, true);
   label(tree, 'Pressable', 'August').onPress();
