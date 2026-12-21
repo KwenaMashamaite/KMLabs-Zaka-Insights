@@ -1,6 +1,8 @@
+import { ActionButton, Icon } from 'kmlabs.components.reactnative';
 import { StyleSheet, Text, View } from 'react-native';
 import { AppArtwork } from '../../../../shared/components/AppArtwork';
 import { Panel } from '../../../../shared/components/Panel';
+import { useSessionInteraction } from '../../../../shared/interaction/SessionActivity';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import type { Budget } from '../../models/Budget';
@@ -8,8 +10,14 @@ import type { BudgetItem } from '../../models/BudgetItem';
 import { formatCurrency, formatDayMonth, formatLongMonth } from '../../viewmodels/budgetFormatting';
 import { itemBudgetStatus } from '../../viewmodels/budgetItemOverviewPresentation';
 
-export function BudgetItemPeriodSummary({ period, item }: { period: Budget; item: BudgetItem }) {
+export function BudgetItemPeriodSummary({ period, item, onOpenActions, actionsDisabled }: {
+  period: Budget;
+  item: BudgetItem;
+  onOpenActions?: () => void;
+  actionsDisabled?: boolean;
+}) {
   const { colors } = useAppTheme();
+  const recordInteraction = useSessionInteraction();
   const month = formatLongMonth(period.month);
   const dates = `${formatDayMonth(item.fromDate ?? period.periodStartDate)} – ${formatDayMonth(item.toDate ?? period.periodEndDate)}`;
   const { state, percent, difference, stop } = itemBudgetStatus(item.spentAmount, item.amount, item.isMinimumAmount);
@@ -54,11 +62,20 @@ export function BudgetItemPeriodSummary({ period, item }: { period: Budget; item
         {percentText ? <Text style={[typography.caption, styles.right, { color: colors.muted }]}>{percentText}</Text> : null}
       </View>
     </> : null}
+    {onOpenActions ? <ActionButton label="Actions" accessibilityLabel="Budget item actions" appearance="compact" variant="secondary"
+      disabled={actionsDisabled} style={[styles.actions, { backgroundColor: colors.informationSurface, borderColor: colors.feedback.info.border }]}
+      leading={() => <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+        style={[styles.actionsIcon, { borderColor: colors.informationText }]}>
+        <Icon name="more" color={colors.informationText} size={14} />
+      </View>}
+      onPress={() => { recordInteraction(); onOpenActions(); }} /> : null}
   </Panel>;
 }
 
 const styles = StyleSheet.create({
   panel: { gap: spacing.md },
+  actions: { alignSelf: 'stretch' },
+  actionsIcon: { width: 20, height: 20, borderRadius: radius.round, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: spacing.xs },
   period: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
   wrap: { flexShrink: 1 },

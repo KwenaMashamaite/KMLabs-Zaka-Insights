@@ -7,7 +7,6 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { ActionButton } from '../../../shared/components/ActionButton';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
@@ -98,8 +97,7 @@ export function BudgetItemDetailView({ budget, budgetItem, client, transactionCl
       <Screen refreshControl={control} header={<ScreenHeader title={item.name}
         description={period.isFinalized ? 'Review final spending and budget transactions for this item.' : 'See how your spending compares with your budget.'}
         titleLeading={<BudgetItemIcon icon={item.icon} />}
-        onBack={isDeleting ? undefined : goBack}
-        action={model.editable ? <ActionButton label="Actions" variant="secondary" disabled={isDeleting} onPress={() => setActionsVisible(true)} /> : undefined} />}>
+        onBack={isDeleting ? undefined : goBack} />}>
         <View style={styles.stack}>
           <PanelTabs<BudgetItemPanel> label="Budget item sections" options={panels} value={selectedPanel} onChange={setPanel} />
           {content}
@@ -144,7 +142,8 @@ export function BudgetItemDetailView({ budget, budgetItem, client, transactionCl
     </LoadBoundary>);
   }
   return renderWorkspace(<>
-        {model.state.data !== null ? <BudgetItemPeriodSummary period={period} item={item} /> : null}
+        {model.state.data !== null ? <BudgetItemPeriodSummary period={period} item={item}
+          onOpenActions={model.editable ? () => setActionsVisible(true) : undefined} actionsDisabled={isDeleting} /> : null}
         {model.state.data !== null && item.isSystemGenerated ? (
           <StateText>Managed by ZakaInsights. This item can’t be edited or removed.</StateText>
         ) : null}
