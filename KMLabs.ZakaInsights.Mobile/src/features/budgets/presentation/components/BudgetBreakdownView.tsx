@@ -11,7 +11,7 @@ import type { BudgetChartType } from '../../models/BudgetChartType';
 import type { BudgetItem } from '../../models/BudgetItem';
 import { breakdownData, spendOptions, targetDifference, type BreakdownRow } from '../../viewmodels/budgetBreakdownPresentation';
 import { formatCurrency } from '../../viewmodels/budgetFormatting';
-import { budgetAmounts, type SpendView } from '../../viewmodels/budgetWorkspaceData';
+import { type SpendView } from '../../viewmodels/budgetWorkspaceData';
 import { BudgetBreakdownControls } from './BudgetBreakdownControls';
 import { BudgetBreakdownRing } from './BudgetBreakdownRing';
 import { BudgetItemIcon } from './BudgetItemIcon';
@@ -30,10 +30,10 @@ const formatAxis = (value: number) => 'R' + value.toLocaleString('en-ZA', { maxi
 const formatShare = (amount: number, total: number) => (total > 0 ? amount / total : 0)
   .toLocaleString('en-ZA', { style: 'percent', maximumFractionDigits: 1 });
 
-export function BudgetBreakdownView({ budget, items, mode, chartType, onModeChange, onChartTypeChange, onShowItems }: BudgetBreakdownViewProps) {
+export function BudgetBreakdownView({ items, mode, chartType, onModeChange, onChartTypeChange, onShowItems }: BudgetBreakdownViewProps) {
   const { colors, themeMode } = useAppTheme();
   const { width, fontScale } = useWindowDimensions();
-  const { rows, total, targetTotal, maximum } = breakdownData(items, mode, budgetAmounts(budget, items).remaining, themeMode);
+  const { rows, total, targetTotal, maximum } = breakdownData(items, mode, themeMode);
   const compare = mode === 'expectations';
   const totalLabel = mode === 'budgeted' ? 'Total budgeted' : 'Total spent';
   const icon = spendOptions.find(({ value }) => value === mode)?.icon;

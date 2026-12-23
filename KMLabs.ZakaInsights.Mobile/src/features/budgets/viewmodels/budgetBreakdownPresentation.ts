@@ -35,10 +35,10 @@ function categoryColor(icon: string | undefined, key: string, theme: ThemeMode):
   return breakdownPaletteColor(index, theme);
 }
 
-export function breakdownData(items: BudgetItem[], mode: SpendView, remaining: number, theme: ThemeMode) {
+export function breakdownData(items: BudgetItem[], mode: SpendView, theme: ThemeMode) {
   const icons = new Map(items.map((item) => [String(item.id), item.icon]));
-  const rows = budgetSpendRows(items, mode, remaining).map((row) => {
-    const icon = icons.get(row.key) ?? (row.key === 'remaining' ? 'cash' : undefined);
+  const rows = budgetSpendRows(items, mode).map((row) => {
+    const icon = icons.get(row.key);
     return { ...row, icon, color: categoryColor(icon, row.key, theme) };
   });
   const total = rows.reduce((sum, row) => sum + Math.max(0, row.amount), 0);
