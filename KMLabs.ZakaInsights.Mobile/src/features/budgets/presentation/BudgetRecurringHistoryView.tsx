@@ -184,9 +184,11 @@ export function BudgetRecurringHistoryContent({ client, navigation, budget, item
             else selectChart(lastChart);
           }} />
         {mode === 'periods' ? rows.map(renderPeriod) : <Panel style={styles.stack}>
-          <BudgetChartSwitch<SpendingHistoryChart> title="Spending history chart" options={charts} value={mode} onChange={selectChart} />
-          {mode !== 'comparison' ? <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Spending by budget</Text> : null}
-          <BudgetHistoryPlot rows={chronological} mode={mode} />
+          <View style={styles.chartGroup}>
+            <BudgetChartSwitch<SpendingHistoryChart> title="Spending history chart" options={charts} value={mode} onChange={selectChart} />
+            {mode !== 'comparison' ? <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Spending by budget</Text> : null}
+            <BudgetHistoryPlot rows={chronological} mode={mode} />
+          </View>
           {insight ? <View style={styles.insight}><Icon name="info" size={16} color={colors.informationText} />
             <Text style={[typography.caption, styles.grow, { color: colors.text }]}>{insight}</Text></View> : null}
           <ChartValuesDisclosure title="Budget details" expanded={expanded} onToggle={() => setExpanded(value => !value)}>
@@ -200,6 +202,7 @@ export function BudgetRecurringHistoryContent({ client, navigation, budget, item
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
+  chartGroup: { gap: spacing.xs },
   period: { gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   label: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
