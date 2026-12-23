@@ -31,17 +31,15 @@ export function filterBudgetItems(items: BudgetItem[], search: string): BudgetIt
     .sort((left, right) => budgetListRank(left) - budgetListRank(right));
 }
 
-export function budgetSpendRows(items: BudgetItem[], mode: SpendView, remaining: number) {
-  const rows = items.filter((item) => !isOtherIncome(item)).map((item) => ({
-    key: String(item.id),
-    name: item.name,
-    amount: mode === 'budgeted' && !item.isSystemGenerated ? item.amount : item.spentAmount,
-    target: !item.isSystemGenerated && item.amount > 0 ? item.amount : null,
-  })).filter((entry) => entry.amount > 0 || (mode === 'expectations' && entry.target !== null));
-
-  if (mode === 'budgeted' && remaining > 0 && rows.length > 0) {
-    rows.push({ key: 'remaining', name: 'Remaining salary', amount: remaining, target: null });
-  }
-
-  return rows.sort((left, right) => right.amount - left.amount || left.name.localeCompare(right.name));
+export function budgetSpendRows(items: BudgetItem[], mode: SpendView) {
+  return items.filter((item) => !item.isComponent && !isOtherIncome(item)
+    && (mode !== 'budgeted' || !item.isSystemGenerated)
+    && (!isUnallocated(item) || item.transactionCount > 0))
+    .map((item) => ({
+      key: String(item.id),
+      name: item.name,
+      amount: mode === 'budgeted' ? item.amount : item.spentAmount,
+      target: !item.isSystemGenerated && item.amount > 0 ? item.amount : null,
+    })).filter((entry) => entry.amount > 0 || (mode === 'expectations' && entry.target !== null))
+    .sort((left, right) => right.amount - left.amount || left.name.localeCompare(right.name));
 }

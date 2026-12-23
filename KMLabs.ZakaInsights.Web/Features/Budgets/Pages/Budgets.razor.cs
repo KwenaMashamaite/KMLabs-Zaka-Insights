@@ -638,33 +638,29 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                     return [];
                 }
 
-                var items = FilteredBudgets
-                    .Where(budget => !IsIncomeSystemBudget(budget))
+                return FilteredBudgets
+                    .Where(budget => !budget.IsSystemGenerated)
                     .Select(budget => new BudgetBreakdownItem(
-                        budget.Name,
-                        budget.IsSystemGenerated ? budget.SpentAmount : budget.Amount,
-                        budget.SpentAmount,
-                        budget.TransactionCount,
-                        budget.IsSystemGenerated))
+                        budget.Name, budget.Amount, budget.SpentAmount, budget.TransactionCount, false))
                     .Where(item => item.Amount > 0m)
-                    .ToList();
-
-                if (SelectedSalaryRemainingAmount > 0m)
-                {
-                    items.Add(new BudgetBreakdownItem(
-                        "Remaining salary",
-                        SelectedSalaryRemainingAmount,
-                        0m,
-                        0,
-                        false));
-                }
-
-                return items
                     .OrderByDescending(item => item.Amount)
                     .ThenBy(item => item.Name)
                     .ToList();
             }
         }
+
+        private IReadOnlyList<BudgetBreakdownItem> BudgetExpectationItems => SelectedSalary == null
+            ? []
+            : FilteredBudgets
+                .Where(budget => !IsIncomeSystemBudget(budget))
+                .Where(budget => !IsUnallocatedSystemBudget(budget) || budget.TransactionCount > 0)
+                .Select(budget => new BudgetBreakdownItem(budget.Name,
+                    budget.IsSystemGenerated ? 0m : budget.Amount, budget.SpentAmount,
+                    budget.TransactionCount, budget.IsSystemGenerated))
+                .Where(item => item.Amount > 0m || item.SpentAmount > 0m)
+                .OrderByDescending(item => item.SpentAmount)
+                .ThenBy(item => item.Name)
+                .ToList();
 
         private IReadOnlyList<BudgetBreakdownItem> ActualBudgetBreakdownItems
         {
@@ -677,6 +673,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
                 return FilteredBudgets
                     .Where(budget => !IsIncomeSystemBudget(budget))
+                    .Where(budget => !IsUnallocatedSystemBudget(budget) || budget.TransactionCount > 0)
                     .Select(budget => new BudgetBreakdownItem(
                         budget.Name,
                         budget.SpentAmount,
@@ -709,7 +706,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private decimal BudgetBreakdownTotal => budgetBreakdownChartView == BudgetBreakdownChartView.ActualSpend
             ? ActualBudgetBreakdownItems.Sum(item => item.Amount)
-            : SelectedSalary?.Amount ?? BudgetBreakdownItems.Sum(item => item.Amount);
+            : BudgetBreakdownItems.Sum(item => item.Amount);
 
         private decimal SalaryPieBreakdownTotal => budgetBreakdownChartView == BudgetBreakdownChartView.ActualSpend
             ? ActualBudgetBreakdownItems.Sum(item => item.Amount)
@@ -1197,7 +1194,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private static void ApplyBudgetExpectationMarker(ApexCharts.DataPoint<BudgetBreakdownItem> point)
         {
             var item = point.Items?.FirstOrDefault();
-            if (item == null)
+            if (item == null || item.IsSystemGenerated)
             {
                 return;
             }
