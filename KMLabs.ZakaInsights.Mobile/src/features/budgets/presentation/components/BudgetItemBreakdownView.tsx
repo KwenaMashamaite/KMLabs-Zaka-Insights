@@ -30,15 +30,18 @@ export function BudgetItemBreakdownView({ chartType, entries, onChartTypeChange,
 
   return (
     <Panel style={styles.stack}>
-      <BudgetChartSwitch<BudgetChartType> title="Breakdown chart" value={chartType} onChange={onChartTypeChange}
-        options={[{ value: 'bar', label: 'Bars', icon: 'horizontal' }, { value: 'pie', label: 'Pie chart', icon: 'pie' }]} />
-      {rows.length && total > 0 ? <>
-        {pie ? <BudgetBreakdownRing label="Total spent" total={total} rows={rows} value="amount" size={chartWidth} /> : null}
-        <View style={styles.row}>
-          <Text style={[typography.caption, styles.label, { color: colors.muted }]}>Group</Text>
-          <Text style={[typography.caption, styles.right, { color: colors.muted }]}>Amount and share</Text>
-        </View>
-        {rows.map((entry) => {
+      <View style={styles.chartGroup}>
+        <BudgetChartSwitch<BudgetChartType> title="Breakdown chart" value={chartType} onChange={onChartTypeChange}
+          options={[{ value: 'bar', label: 'Bars', icon: 'horizontal' }, { value: 'pie', label: 'Pie chart', icon: 'pie' }]} />
+        {rows.length > 0 && total > 0 ? <>
+          {pie ? <BudgetBreakdownRing label="Total spent" total={total} rows={rows} value="amount" size={chartWidth} /> : null}
+          <View style={styles.row}>
+            <Text style={[typography.caption, styles.label, { color: colors.muted }]}>Group</Text>
+            <Text style={[typography.caption, styles.right, { color: colors.muted }]}>Amount and share</Text>
+          </View>
+        </> : <EmptyState icon="chart" compact title="No breakdown available" message="No matching spend is available to break down." />}
+      </View>
+      {rows.length > 0 && total > 0 ? rows.map((entry) => {
           const fraction = entry.amount / total;
           const share = fraction > 0 && fraction < 0.001 ? '<' + percentage.format(0.001) : percentage.format(fraction);
           const count = `${entry.transactionCount} ${entry.transactionCount === 1 ? 'transaction' : 'transactions'}`;
@@ -54,14 +57,14 @@ export function BudgetItemBreakdownView({ chartType, entries, onChartTypeChange,
               <Text style={[typography.caption, styles.right, { color: pie ? colors.muted : colors.informationText }]}>{share}</Text>
             </View>
           </View>;
-        })}
-      </> : <EmptyState icon="chart" compact title="No breakdown available" message="No matching spend is available to break down." />}
+        }) : null}
     </Panel>
   );
 }
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
+  chartGroup: { gap: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   group: { gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md },
   label: { flex: 1, minWidth: 0 },

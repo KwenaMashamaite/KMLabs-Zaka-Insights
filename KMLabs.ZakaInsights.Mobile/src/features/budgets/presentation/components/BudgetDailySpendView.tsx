@@ -54,14 +54,18 @@ export function BudgetDailySpendView({ mode, onModeChange, group, groups, onGrou
         <Text style={[typography.segment, styles.title, { color: colors.text }]}>{groupName}</Text>
         <Icon name="chevronDown" size={19} color={colors.muted} />
       </Pressable>
-      <BudgetChartSwitch<DailySpendMode> title="Daily spend chart" value={mode} onChange={onModeChange}
-        options={[{ value: 'bars', label: 'Bars', icon: 'bars' }, { value: 'movement', label: 'Line', icon: 'line' }]} />
-      {points.length ? <>
-        {group ? <View style={styles.totals}>
-          <Text style={[typography.sectionTitle, { color: colors.text }]}>{formatCurrency(total)}</Text>
-          <Text style={[typography.body, { color: colors.muted }]}>{count} {count === 1 ? 'transaction' : 'transactions'}</Text>
-        </View> : null}
-        <BudgetDailySpendPlot fromDate={fromDate} toDate={toDate} points={points} line={mode === 'movement'} />
+      <View style={styles.chartGroup}>
+        <BudgetChartSwitch<DailySpendMode> title="Daily spend chart" value={mode} onChange={onModeChange}
+          options={[{ value: 'bars', label: 'Bars', icon: 'bars' }, { value: 'movement', label: 'Line', icon: 'line' }]} />
+        {points.length ? <>
+          {group ? <View style={styles.totals}>
+            <Text style={[typography.sectionTitle, { color: colors.text }]}>{formatCurrency(total)}</Text>
+            <Text style={[typography.body, { color: colors.muted }]}>{count} {count === 1 ? 'transaction' : 'transactions'}</Text>
+          </View> : null}
+          <BudgetDailySpendPlot fromDate={fromDate} toDate={toDate} points={points} line={mode === 'movement'} />
+        </> : <EmptyState icon="chart" compact title="No matching transactions" message={group ? 'Choose another group to see its daily spend.' : 'No daily spend is available for this item.'} />}
+      </View>
+      {points.length ? (
         <ChartValuesDisclosure title="Daily values" expanded={expanded} onToggle={() => setExpanded((value) => !value)}>
           <View style={[styles.row, { borderColor: colors.softBorder }]}>
             <Text style={[typography.caption, styles.cell, { color: colors.muted }]}>Date</Text>
@@ -78,7 +82,7 @@ export function BudgetDailySpendView({ mode, onModeChange, group, groups, onGrou
             </View>;
           }) : null}
         </ChartValuesDisclosure>
-      </> : <EmptyState icon="chart" compact title="No matching transactions" message={group ? 'Choose another group to see its daily spend.' : 'No daily spend is available for this item.'} />}
+      ) : null}
       {choosing ? <BudgetChoiceSheet title="Filter daily spend" searchable searchPlaceholder="Search groups" confirmLabel="Apply"
         options={[0, ...groups.map((_, index) => index + 1)]} selected={selectedIndex}
         labelFor={(choice) => choice ? groups[choice - 1] : 'All groups'}
@@ -90,6 +94,7 @@ export function BudgetDailySpendView({ mode, onModeChange, group, groups, onGrou
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
+  chartGroup: { gap: spacing.xs },
   trigger: { minHeight: 48, flexDirection: 'row', alignItems: 'center', borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.sm, gap: spacing.sm },
   title: { flex: 1, minWidth: 0 },
