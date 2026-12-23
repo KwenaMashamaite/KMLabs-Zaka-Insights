@@ -159,7 +159,6 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
   const observeScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (userScrolling.current) followLatest.current = nativeEvent.contentSize.height - nativeEvent.layoutMeasurement.height - nativeEvent.contentOffset.y < 64;
   };
-  const needsAction = (last?.state === 'failed' || last?.state === 'stopped') && !last.writeRetryBlocked;
   const getSettings = useCallback((signal: AbortSignal) => client.getHistoryAvailability(signal), [client]);
   const settings = useLoadBoundary('chat-preferences', getSettings);
   const refresh = () => { void settings.refresh(); };
@@ -258,7 +257,7 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
   function send() {
     if (conversation.activeSessionId() && changes.needsReconciliation(conversation.activeSessionId())) return;
     if (approvalFlight.current) return;
-    if ((!draft.trim() && !images.length) || checkingDeletedChats || (deletedChatsCheckFailed && !!conversation.activeSessionId() && changes.needsReconciliation(conversation.activeSessionId())) || !conversation.canSubmit() || needsAction || pickerFlight.current) return;
+    if ((!draft.trim() && !images.length) || checkingDeletedChats || (deletedChatsCheckFailed && !!conversation.activeSessionId() && changes.needsReconciliation(conversation.activeSessionId())) || !conversation.canSubmit() || pickerFlight.current) return;
     ++openingIntent.current;
     const message = draft;
     followLatest.current = true;
@@ -339,7 +338,8 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
     const unchanged = attachments.length === start.length && attachments.every((image, index) => image === start[index]);
     const beforeTurns = conversation.snapshot();
     const lastBefore = beforeTurns[beforeTurns.length - 1];
-    const eligible = (!conversation.activeSessionId() || !changes.needsReconciliation(conversation.activeSessionId())) && unchanged && (!lastBefore || lastBefore.state === 'answered') && !pickerFlight.current;
+    const eligible = (!conversation.activeSessionId() || !changes.needsReconciliation(conversation.activeSessionId())) && unchanged && (!lastBefore || (lastBefore.state !== 'waiting' && !lastBefore.approval && !lastBefore.approvalGroup))
+      && conversation.canSubmit() && !pickerFlight.current;
     const plan = planChatDictation(currentDraft.current, text, autoSend, eligible);
     if (!plan) return;
     if (plan.send) {
@@ -406,7 +406,7 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
                 onPress={() => { setPreviewFailed(false); setPreview(current); }}
                 uri={'data:' + current.mediaType + ';base64,' + current.data} style={styles.thumbnail} /> : <Text key={i} style={[typography.caption, { color: colors.muted }]}>{name} · Preview unavailable</Text>;
             })}</Panel> : null}
-          {(turn.state === 'answered' || turn.state === 'interrupted' || turn.state === 'stopped') && turn.response ? <StructuredChatAnswer assistantName={assistantName} answer={turn.response} onOpen={onRelated} onOpenRecord={onOpenRecord} /> : null}
+          {(turn.state === 'answered' || turn.state === 'interrupted' || turn.state === 'stopped' || turn.state === 'failed') && turn.response ? <StructuredChatAnswer assistantName={assistantName} answer={turn.response} onOpen={onRelated} onOpenRecord={onOpenRecord} /> : null}
           {turn.id === last?.id && turn.approval ? <Panel style={styles.stack}>
             <FeedbackNotice title={turn.approval.operation} message={turn.approval.target} tone="warning" />
             {turn.approval.changes.map((change, index) => <Text key={index} style={[typography.body, { color: colors.text }]}>{change}</Text>)}
@@ -436,7 +436,7 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
           </Panel> : null}
           {turn.state === 'interrupted' ? <StateText live>Interrupted by your follow-up.</StateText> : null}
           <ChatTurnFeedback turn={turn} current={turn.id === last?.id} reconciling={reconciling && turn.id === last?.id}
-            onCheckStatus={conversation.stop} onRetry={() => { followLatest.current = true; void conversation.retry(); }}
+            onCheckStatus={conversation.stop} onContinue={conversation.continueAfterUnconfirmed} onRetry={() => { followLatest.current = true; void conversation.retry(); }}
             onEdit={() => { setImages(turn.images ?? []); setDraft(conversation.edit() ?? draft); }} />
         </View>)}
       </ScrollView>
@@ -445,8 +445,8 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
         draft={draft} images={images.map((item, index) => ({
           key: String(index), uri: 'data:' + item.mediaType + ';base64,' + item.data, name: item.fileName,
         }))} isSending={waiting && !reconciling} maxImages={maximumChatImages}
-        inputDisabled={needsAction || reconciling}
-        sendEnabled={!needsAction && !reconciling && !picking && !checkingDeletedChats && !decidingApproval
+        inputDisabled={false}
+        sendEnabled={!reconciling && !picking && !checkingDeletedChats && !decidingApproval
           && !(deletedChatsCheckFailed && !!conversation.activeSessionId() && changes.needsReconciliation(conversation.activeSessionId()))
           && conversation.canSubmit()}
         attachmentDisabled={picking} removeDisabled={picking} dictationDisabled={waiting || picking}

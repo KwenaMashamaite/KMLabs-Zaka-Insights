@@ -34,7 +34,8 @@ export class FinancialConversation {
   public activeSessionId = () => this.sessionId;
   public pendingSnapshot = () => this.pending;
   public followUpMode = (mode: FinancialChatFollowUpMode) => { this.mode = mode; };
-  public canSubmit = () => this.pending.length < 5 && !this.unresolvedTurn;
+  public canSubmit = () => !this.unresolvedTurn && (this.pending.length < 5 ||
+    (this.pauseQueue && !this.controller && !this.interruptFlight && !this.turns.at(-1)?.approval && !this.turns.at(-1)?.approvalGroup));
   public needsReconciliation = () => !!this.unresolvedTurn;
 
   public subscribe = (listener: () => void) => {
@@ -45,12 +46,13 @@ export class FinancialConversation {
   public submit = async (value: string, images?: ChatAttachment[]) => {
     const message = value.trim();
     const last = this.turns.at(-1);
-    if ((!message && !images?.length) || !this.canSubmit() ||
-      (!this.controller && !this.pending.length && last && last.state !== 'answered' && last.state !== 'interrupted' && !last.writeRetryBlocked)) return false;
+    if ((!message && !images?.length) || !this.canSubmit()) return false;
 
     const turn: FinancialChatTurn = { id: this.nextId++, requestId: financialChatTurnId(), message,
       state: 'queued', ...(images?.length ? { images: [...images] } : {}) };
-    if (this.controller || this.interruptFlight || this.pending.length || last?.approval || last?.approvalGroup) {
+    // A fresh explicit message may proceed independently of a paused queue.
+    // Previously queued messages stay paused until the user deliberately resumes them.
+    if (this.controller || this.interruptFlight || (this.pending.length && !this.pauseQueue) || last?.approval || last?.approvalGroup) {
       this.pending = [...this.pending, turn];
       this.notify();
       if (this.mode === 'immediate' && this.controller && !this.pauseQueue) await this.interrupt(true);
@@ -58,6 +60,7 @@ export class FinancialConversation {
       return true;
     }
 
+    if (!this.pending.length) this.pauseQueue = false;
     await this.run({ ...turn, state: 'waiting' }, [...this.turns, { ...turn, state: 'waiting' }]);
     return true;
   };
@@ -75,7 +78,7 @@ export class FinancialConversation {
   private drain() {
     const last = this.turns.at(-1);
     if (this.pauseQueue || this.interruptFlight || this.unresolvedTurn || this.controller || !this.pending.length ||
-        (last?.state === 'failed' && !last.writeRetryBlocked) || last?.approval || last?.approvalGroup) return;
+        last?.approval || last?.approvalGroup) return;
     const first = { ...this.pending[0], state: 'waiting' as const };
     this.pending = this.pending.slice(1);
     void this.run(first, [...this.turns, first]);
@@ -148,7 +151,7 @@ export class FinancialConversation {
         ? 'A write may have completed. Check its result before continuing.'
         : result.confirmedWrites?.length ? 'Confirmed changes were kept. Interrupting did not undo them.' : undefined;
       if (result.writeOutcomeUnknown) this.pauseQueue = true;
-      this.publish(this.turns.map((item) => item.id === turn.id ? { ...turn, state: resume ? 'interrupted' : 'stopped',
+      this.publish(this.turns.map((item) => item.id === turn.id ? { ...turn, state: result.state === 'failed' ? 'failed' : resume ? 'interrupted' : 'stopped',
         approval: undefined, approvalGroup: undefined, approvalStatus: review,
         writeRetryBlocked: result.writeOutcomeUnknown || !!result.confirmedWrites?.length,
         ...(result.confirmedWrites?.length ? { response: { summary: review!, writeDestinations: result.confirmedWrites } } : {})
@@ -162,9 +165,26 @@ export class FinancialConversation {
     return task;
   }
 
+  /** Explicitly leave an unconfirmed turn behind without replaying or removing it. */
+  public continueAfterUnconfirmed = () => {
+    const last = this.turns.at(-1);
+    if (!this.unresolvedTurn || !last || last.id !== this.unresolvedTurn.id) return false;
+    // Ignore a late local response or status check from the abandoned turn.
+    ++this.epoch;
+    const active = this.controller;
+    this.controller = undefined;
+    this.interruptFlight = undefined;
+    this.unresolvedTurn = undefined;
+    this.pauseQueue = true;
+    active?.abort();
+    this.publish([...this.turns.slice(0, -1), { ...last, state: 'unconfirmed', writeRetryBlocked: true,
+      approval: undefined, approvalGroup: undefined, approvalStatus: undefined, activityText: undefined }]);
+    return true;
+  };
+
   public edit = () => {
     const last = this.turns[this.turns.length - 1];
-    if (!last || this.unresolvedTurn || (last.state !== 'failed' && last.state !== 'stopped' && last.state !== 'interrupted')) return;
+    if (!last || last.writeRetryBlocked || this.unresolvedTurn || (last.state !== 'failed' && last.state !== 'stopped' && last.state !== 'interrupted')) return;
     this.publish(this.turns.slice(0, -1));
     return last.message;
   };
@@ -229,6 +249,7 @@ export class FinancialConversation {
     } catch (error) {
       if (this.controller !== controller || controller.signal.aborted || this.interruptFlight) return;
       const failure = toAppError(error);
+      this.pauseQueue = true;
       if (failure.kind === 'cancelled') {
         this.publish([...this.turns.slice(0, -1), { ...turn, state: 'stopped' }]);
         return;
