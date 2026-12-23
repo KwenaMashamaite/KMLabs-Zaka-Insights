@@ -35,7 +35,7 @@ function harness(file, component, initial, supplied = {}) {
     'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', StyleSheet: { create: (v) => v, hairlineWidth: 1 },
       useWindowDimensions: () => ({ width: 390, fontScale: 1 }) },
     'kmlabs.components.reactnative': { UnderlineTabs: 'UnderlineTabs' },
-    AppThemeProvider: { useAppTheme: () => ({ colors: {} }) },
+    AppThemeProvider: { useAppTheme: () => ({ colors: { feedback: { info: { surface: 'surface', border: 'border', foreground: 'text' } } } }) },
     layoutTokens: { radius: {}, spacing: {}, typography: {} },
     SessionActivity: { useSessionInteraction: () => () => {} },
     CategoryIconPreferences: { useCategoryIconPreferences: () => ({ iconFor: (name) => name === 'Food' ? 'groceries' : undefined }) },
@@ -241,13 +241,17 @@ test('bank options respect scope, while every custom definition appears with rea
   assert.match(content.bankGuidance, /selected accounts during this period/);
   assert.equal(content.allowAny, true);
   const render = harness('components/TransactionCategoryPickerContent.tsx', 'TransactionCategoryPickerContent',
-    content, { GroupingCategoryFields: { GroupingHint: 'GroupingHint' } });
+    content);
   let tree = render();
   assert.equal(label(tree, 'FilterChoiceRow', 'Food').leading.props.icon, 'groceries');
-  assert.match(find(tree, 'GroupingHint')[0].children, /selected accounts during this period/);
+  assert.equal(find(tree, 'UnderlineTabs')[0].value, 'bank');
+  assert.match(find(tree, 'UnderlineTabs')[0].options.find(({ value }) => value === 'bank').panel.message, /selected accounts during this period/);
+  assert.equal(find(tree, 'GroupingHint').length, 0);
   find(tree, 'UnderlineTabs')[0].onChange('custom');
   tree = render();
-  assert.match(find(tree, 'GroupingHint')[0].children, /all banks/);
+  assert.equal(find(tree, 'UnderlineTabs')[0].value, 'custom');
+  assert.match(find(tree, 'UnderlineTabs')[0].options.find(({ value }) => value === 'custom').panel.message, /all banks/);
+  assert.equal(find(tree, 'GroupingHint').length, 0);
   assert.equal(label(tree, 'FilterChoiceRow', 'Car Wash').leading.props.icon, 'custom-car-wash');
   assert.ok(label(tree, 'FilterChoiceRow', 'Unused'));
   label(tree, 'FilterChoiceRow', 'Unused').onPress();

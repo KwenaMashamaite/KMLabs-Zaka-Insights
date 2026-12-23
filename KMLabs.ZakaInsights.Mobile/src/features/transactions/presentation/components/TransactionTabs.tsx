@@ -1,17 +1,21 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { createContext, useContext, useRef, type ReactNode } from 'react';
+import type { NavigationTabOption } from 'kmlabs.components.reactnative';
 import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import type { TransactionFilterState } from '../../models/TransactionFilterState';
 import type { TransactionStackParamList } from '../../models/TransactionNavigation';
 
 type TransactionView = 'transactions' | 'categories' | 'transfers' | 'names';
 
-const tabs: Array<{ value: TransactionView; label: string }> = [
+const tabs: NavigationTabOption<TransactionView>[] = [
   { value: 'transactions', label: 'Ledger' },
   { value: 'categories', label: 'Categories' },
   { value: 'transfers', label: 'Transfers' },
-  { value: 'names', label: 'Names' },
+  { value: 'names', label: 'Names', panel: {
+    tone: 'info',
+    message: 'When you rename a transaction, the name you choose appears here above the original description from your bank statement.',
+  } },
 ];
 
 const CategoryScrollContext = createContext<{ current: number } | undefined>(undefined);

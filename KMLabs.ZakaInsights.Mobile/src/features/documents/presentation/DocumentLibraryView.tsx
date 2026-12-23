@@ -12,7 +12,6 @@ import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../shared/components/SearchField';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
-import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
@@ -69,8 +68,9 @@ export function DocumentLibraryView({ client, passwordClient, onBack, onOpen, em
           {data?.kind === 'password' ? <EmptyState icon="lock" title="Set a document password"
             message="This separate password protects your stored PDFs." actionLabel="Set password" onAction={() => setSetup(true)} /> : null}
           {data?.kind === 'ready' && state.failure?.kind !== 'forbidden' && state.failure?.kind !== 'sessionExpired' ? <>
-            <PanelTabs label="Document type" value={group} options={groups} onChange={setGroup} />
-            {notice ? <FeedbackNotice {...notice} variant="panel" tone="info" /> : null}
+            <PanelTabs label="Document type" value={group} options={groups.map((option) => ({
+              ...option, panel: option.value === group && notice ? { ...notice, tone: 'info' as const } : undefined,
+            }))} onChange={setGroup} />
             {group === 'budgets' ? <BudgetReportEmailAction client={emailClient} /> : null}
             <SearchField placeholder="Search documents" value={query} onChangeText={setQuery} />
             {!results.length && !state.failure ? <EmptyState icon="search" title={query.trim() ? 'No matching documents' : groups.find(({ value }) => value === group)?.empty ?? 'No documents'}
