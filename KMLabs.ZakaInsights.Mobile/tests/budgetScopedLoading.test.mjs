@@ -66,6 +66,7 @@ function harness(workspace = new Map()) {
             state.data = await state.operation(new AbortController().signal);
           };
           state.refresh = state.loadFresh;
+          state.updateData = (update) => { if (state.data !== undefined) state.data = update(state.data); };
           operations.set(key, state);
           return state;
         },
@@ -142,4 +143,36 @@ test('a Budget workspace remount loads the same selected period and shows the sa
   await restored.state.loadFresh();
   assert.equal(resumed().selectedBudget.id, 42);
   assert.deepEqual(calls, ['catalog', ['period', 42, other.month], ['items', 42, other.month]]);
+});
+
+test('transaction menu dismissal and read-only focus returns keep cached rows; a write refreshes the same scope', async () => {
+  const h = harness();
+  const scope = budget(41, '2026-07-01');
+  const record = item(71, scope);
+  let rows = [{ description: 'Original', amount: 100 }];
+  let calls = 0;
+  const client = {
+    async getBudgetPeriod() { return scope; },
+    async getBudgetItem() { return record; },
+    async getBudgetItemTransactions() { calls++; return rows; },
+  };
+  const { useBudgetItemDetailsViewModel } = load('viewmodels/useBudgetItemDetailsViewModel.ts', h.imports);
+  const render = () => h.render(() => useBudgetItemDetailsViewModel(client, scope, record, true));
+  await render().state.loadFresh();
+  const original = render().transactions;
+  await original.loadFresh();
+  const signal = new AbortController().signal;
+  assert.equal(await original.operation(signal, original.data), rows);
+  assert.equal(calls, 1);
+  render().setDetailView('transactions');
+  assert.equal(render().transactions, original);
+  const oldRows = original.data;
+  rows = [];
+  render().refreshAfterMutation();
+  assert.equal(original.data, oldRows);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(original.data, []);
+  assert.equal(calls, 2);
+  assert.equal(render().detailView, 'transactions');
+  assert.equal(render().transactions, original);
 });
