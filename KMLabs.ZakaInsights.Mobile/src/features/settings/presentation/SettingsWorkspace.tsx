@@ -1,7 +1,7 @@
 import { SuccessToastScope } from '../../../shared/feedback/SuccessToastScope';
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { BackLink, SegmentedControl, SettingRow, SettingsLayout, SettingsNotice } from 'kmlabs.components.reactnative';
+import { BackLink, SegmentedControl, SettingRow, SettingsLayout, SettingsNotice, type NavigationTabOption } from 'kmlabs.components.reactnative';
 import { AppArtwork } from '../../../shared/components/AppArtwork';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { useFocusedBack } from '../../../shared/navigation/useFocusedBack';
@@ -11,6 +11,7 @@ import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import type { ThemePreference } from '../../../theme/themePreference';
 import type { IUploadsApiClient } from '../../uploads/services/IUploadsApiClient';
+import type { SettingsEditorDefinition } from '../models/SettingsEditorDefinition';
 import type { SettingsReadClient } from '../services/SettingsReadClient';
 import type { PersonalAccessTokenClient } from '../services/PersonalAccessTokenClient';
 import { reportSectionPreferences } from '../viewmodels/reportPreferences';
@@ -78,6 +79,7 @@ export function SettingsWorkspace({ client, chatClient, passwordClient, tokenCli
   const load = useCallback((signal: AbortSignal) => client.getAvailability(signal), [client]);
   const availability = useLoadBoundary('settings-availability', load);
   const features = availability.data ?? noFeatures;
+  const { colors } = useAppTheme();
   const { panel, child } = selection;
   const results = searchIndividualSettings(query, features).map((entry) => ({
     ...entry, title: entry.label, category: entry.section, description: entry.detail,
@@ -89,9 +91,20 @@ export function SettingsWorkspace({ client, chatClient, passwordClient, tokenCli
     try { await Promise.allSettled([availability.refresh(), ...[...active.current].map((run) => run())]); }
     finally { inFlight.current = false; setRefreshing(false); }
   };
-  const editors = settingsPanels[panel].options;
+  const definitionFor = (id: SettingsEditorId): SettingsEditorDefinition =>
+    id === 'reportSections' ? reportSectionPreferences(features.has('AdvancedBudgetReports')) : settingsEditors[id];
+  const guidanceFor = (id: SettingsSelection['child']): NavigationTabOption<string>['panel'] => {
+    const editor = id === 'history' && features.has('PersistentChatHistory') ? 'chatRetention' : id;
+    if (!(editor in settingsEditors)) return undefined;
+    const notice = definitionFor(editor as SettingsEditorId).notice;
+    if (!notice?.length) return undefined;
+    return { tone: 'info', message: notice.join(' '), palette: {
+      backgroundColor: colors.feedback.info.surface, borderColor: colors.feedback.info.border, color: colors.feedback.info.foreground,
+    } };
+  };
+  const editors = settingsPanels[panel].options.map((option) => ({ ...option, panel: guidanceFor(option.value) }));
   const show = (id: SettingsEditorId) => {
-    const definition = id === 'reportSections' ? reportSectionPreferences(features.has('AdvancedBudgetReports')) : settingsEditors[id];
+    const definition = definitionFor(id);
     return <SettingsEditor key={id} client={client} definition={definition} onBack={goBack}
       additionalSettings={id === 'aiFeatures' ? <ChatActivitySettings /> : undefined} onReportSections={id === 'reportGeneration'
       ? () => openChild({ panel: 'reports', child: 'reportSections' }) : undefined} />;
@@ -105,6 +118,7 @@ export function SettingsWorkspace({ client, chatClient, passwordClient, tokenCli
       onSelect={({ destination }) => openChild(settingsPanelFor(destination))}
       afterHeading={!blocked && backTarget.kind !== 'workspace' ? <BackLink label="Back" onPress={goBack} /> : undefined}
       panels={{ options: Object.entries(settingsPanels).map(([value, item]) => ({ value: value as SettingsPanel, label: item.label,
+        panel: item.options.length === 1 ? guidanceFor(item.options[0].value) : undefined,
         renderIcon: (_color: string, size: number) => <AppArtwork name={item.icon} size={size} /> })),
         value: panel, onChange: (value) => choosePeer({ panel: value, child: settingsPanels[value].options[0].value }) }}>
       {editors.length > 1 ? <PanelTabs label="Settings subsections" level="nested" options={editors} value={child}

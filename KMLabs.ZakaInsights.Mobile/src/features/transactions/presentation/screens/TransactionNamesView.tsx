@@ -8,7 +8,6 @@ import { bankProviderPresentation } from '../../../../shared/components/bankProv
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { SheetConfirmationAction } from '../../../../shared/components/ConfirmationActions';
 import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
-import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
@@ -97,12 +96,6 @@ export function TransactionNamesView({ client }: { client: ITransactionsApiClien
       refreshControl={busy ? undefined : refreshControl}>
       <View style={styles.stack}>
         <TransactionTabs active="names" />
-        <View style={styles.hint}>
-          <ControlIcon name="info" color={colors.informationText} size={18} />
-          <Text style={[typography.body, styles.fill, { color: colors.informationText }]}>
-            When you rename a transaction, the name you choose appears here above the original description from your bank statement.
-          </Text>
-        </View>
         {rules.length > 0 ? <SearchField accessibilityLabel="Search saved names" placeholder="Search saved names"
           value={query} onChangeText={setQuery} onClear={() => setQuery('')} clearAccessibilityLabel="Clear saved-name search" /> : null}
         <LoadBoundary state={state} empty={false} loadingLabel="Loading saved names"
@@ -176,7 +169,6 @@ function NameSource({ rule }: { rule: TransactionNameRule }) {
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
   source: { gap: spacing.sm },
-  hint: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   provider: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing.sm },
   name: { flexBasis: 120, flexGrow: 1, flexShrink: 1, minWidth: 0 },
