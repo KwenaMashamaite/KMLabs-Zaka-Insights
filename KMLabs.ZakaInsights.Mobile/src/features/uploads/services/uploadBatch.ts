@@ -84,3 +84,9 @@ export function queueAfterUpload(files: UploadFile[], outcomes: UploadOutcome[])
   const noRetry = new Set(outcomes.filter(({ state }) => state === 'imported' || state === 'uncertain').map(({ key }) => key));
   return files.filter((file) => !noRetry.has(file.uri));
 }
+
+/** Only files that are still queued and definitively failed or were never sent can be retried. */
+export function retryableUploadFiles(files: UploadFile[], outcomes: UploadOutcome[]): UploadFile[] {
+  const eligible = new Set(outcomes.filter(({ state }) => state === 'failed' || state === 'not-started').map(({ key }) => key));
+  return files.filter(({ uri }) => eligible.has(uri));
+}

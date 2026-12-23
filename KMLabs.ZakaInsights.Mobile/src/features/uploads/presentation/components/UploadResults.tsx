@@ -1,6 +1,7 @@
 import { SuccessFeedback } from '../../../../shared/feedback/SuccessFeedback';
 import { StyleSheet, Text, View } from 'react-native';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
+import { ActionButton } from '../../../../shared/components/ActionButton';
 import { Panel } from '../../../../shared/components/Panel';
 import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
@@ -10,9 +11,11 @@ import { UploadOutcome } from '../../models/UploadOutcome';
 interface UploadResultsProps {
   results: UploadOutcome[];
   announceSuccess?: boolean;
+  retryableFileKeys?: readonly string[];
+  onRetry?: (key: string) => void;
 }
 
-export function UploadResults({ results, announceSuccess = false }: UploadResultsProps) {
+export function UploadResults({ results, announceSuccess = false, retryableFileKeys = [], onRetry }: UploadResultsProps) {
   const { colors } = useAppTheme();
   const imported = results.filter((result) => result.state === 'imported').length;
   const uncertain = results.filter((result) => result.state === 'uncertain').length;
@@ -48,6 +51,9 @@ export function UploadResults({ results, announceSuccess = false }: UploadResult
               <Text style={[typography.compactLabel, { color: colors.text }]}>{fileName}</Text>
               <Text style={[typography.caption, { color: foreground }]}>{status}</Text>
               {state !== 'imported' && message ? <Text style={[typography.body, { color: colors.text }]}>{message}</Text> : null}
+              {(state === 'failed' || state === 'not-started') && onRetry && retryableFileKeys.includes(key) ? (
+                <ActionButton label="Retry" variant="secondary" icon="refresh" onPress={() => onRetry(key)} />
+              ) : null}
             </View>
           </Panel>
         );
