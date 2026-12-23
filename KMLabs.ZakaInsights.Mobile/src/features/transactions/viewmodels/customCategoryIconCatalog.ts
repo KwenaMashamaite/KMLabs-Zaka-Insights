@@ -230,7 +230,48 @@ function atlasChoices(group: string, source: BudgetIconOption['source'], choices
 const educationIcons = atlasChoices('Education', educationAtlas, educationChoices);
 const familyIcons = atlasChoices('Family', familyAtlas, familyChoices);
 
-const artworkOptions: CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...vehicleIcons, ...entertainmentIcons, ...lifestyleIcons, ...personalCareIcons, ...educationIcons, ...familyIcons, ...generalIcons, ...miscellaneousIcons];
+const professionalAtlas = require('../../../../assets/category-icons/professional-development.webp');
+const subscriptionsAtlas = require('../../../../assets/category-icons/subscriptions.webp');
+const professionalChoices = [
+  ["professional-certification","Professional certification","professional industry certification certification fee accreditation credentials AWS Azure Microsoft CompTIA"],
+  ["certification-exams","Certification exams","professional certification test exam voucher testing proctored exam"],
+  ["exam-preparation","Exam preparation","certification study prep revision practice exams study materials"],
+  ["workplace-training","Workplace training","employee training employer work on the job corporate learning skills development"],
+  ["workshops","Workshops","practical workshops hands-on training masterclass"],
+  ["professional-conferences","Professional conferences","conference convention summit industry event speaker networking seminar"],
+  ["professional-membership","Professional membership","professional body association membership institute annual dues SAICA ECSA"],
+  ["professional-licences","Professional licences and registration","professional license registration practicing licence council renewal HPCSA SACE"],
+  ["cpd","Continuing professional development (CPD)","CPD continuing professional development credits points hours continuous education"],
+  ["technical-bootcamps","Technical bootcamps","coding bootcamp developer technical training programming engineering"],
+  ["career-coaching","Career coaching","mentoring coaching career counselling guidance professional development"],
+  ["leadership-development","Leadership development","management training leadership team lead supervisor development executive training"],
+  ["professional-learning","Professional learning platforms","professional learning subscription training platform Pluralsight LinkedIn learning"],
+  ["industry-publications","Industry publications","research professional journal industry publications standards journals"],
+  ["skills-assessment","Skills assessments","competency assessment aptitude test skills evaluation proficiency test"],
+  ["apprenticeships","Apprenticeships and learnerships","apprenticeship learnership trade qualification vocational training internship"],
+] as const;
+const subscriptionChoices = [
+  ["video-subscription","Video and TV subscription","streaming Netflix DSTV Showmax Disney movies video recurring"],
+  ["music-subscription","Music subscription","Spotify Apple Music YouTube music streaming audio recurring"],
+  ["gaming-subscription","Gaming subscription","Xbox Game Pass PlayStation Plus Nintendo gaming subscription"],
+  ["cloud-storage-subscription","Cloud storage subscription","cloud backup iCloud Google One Dropbox OneDrive storage recurring"],
+  ["software-subscription","Software subscription","software applications SaaS Microsoft 365 Adobe app license subscription"],
+  ["ai-subscription","AI subscription","AI artificial intelligence ChatGPT Claude Gemini Copilot assistant subscription"],
+  ["news-subscription","News and magazines subscription","newspaper journalism news digital magazine subscription"],
+  ["gym-membership","Gym and fitness membership","gym fitness club yoga pilates exercise membership recurring"],
+  ["mobile-subscription","Mobile subscription","cellphone mobile plan contract airtime data monthly"],
+  ["internet-subscription","Internet subscription","fibre wifi broadband ISP internet monthly recurring"],
+  ["vpn-subscription","VPN and privacy subscription","VPN virtual private network privacy security recurring"],
+  ["hosting-subscription","Web hosting subscription","server cloud hosting domain website VPS hosting development recurring"],
+  ["learning-subscription","Learning subscription","online classes learning platform education courses subscription"],
+  ["reading-subscription","E-books and audiobooks subscription","Kindle Audible ebooks audiobook book reading recurring subscription"],
+  ["delivery-membership","Delivery membership","delivery membership shipping free delivery recurring online shopping"],
+  ["meal-kit-subscription","Meal kit subscription","meal kit weekly groceries subscription food box recurring meals"],
+] as const;
+const professionalIcons = atlasChoices('Education', professionalAtlas, professionalChoices);
+const subscriptionIcons = atlasChoices('Subscriptions', subscriptionsAtlas, subscriptionChoices);
+
+const artworkOptions: CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...vehicleIcons, ...entertainmentIcons, ...lifestyleIcons, ...personalCareIcons, ...educationIcons, ...professionalIcons, ...familyIcons, ...subscriptionIcons, ...generalIcons, ...miscellaneousIcons];
 const sectionOrder = new Map(Object.keys(sectionBudgetKeys).map((section, index) => [section, index]));
 const sectionRank = (section: string) => sectionOrder.get(section) ?? sectionOrder.size;
 export const customCategoryIcons: readonly CustomCategoryIconOption[] = artworkOptions

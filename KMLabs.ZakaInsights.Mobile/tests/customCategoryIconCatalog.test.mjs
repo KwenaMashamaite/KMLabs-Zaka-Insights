@@ -30,7 +30,7 @@ test('custom category icons cover the suggested individual examples without chan
 test('sprite coordinates are unique and bounded, and granular keywords work after normalization', () => {
   const { customCategoryIcons, customCategoryAtlasColumns: columns, searchCustomCategoryIcons: search } = catalog;
   const sprites = customCategoryIcons.flatMap((icon) => icon.sprite ? [{ ...icon.sprite, source: icon.source }] : []);
-  assert.equal(sprites.length, 48);
+  assert.equal(sprites.length, 80);
   assert.equal(new Set(sprites.map(({ source, row, column }) => source + ':' + row + ':' + column)).size, sprites.length);
   assert.ok(sprites.every(({ row, column }) => row >= 0 && column >= 0 && row < columns && column < columns));
   assert.ok(search('car  vâlet').some(({ key }) => key === 'custom-car-wash'));
@@ -357,4 +357,23 @@ test('Education and Family have comprehensive distinct icons with stable searcha
     assert.equal(new Set(unique).size, pairs.length);
     assert.ok(customCategoryIcons.filter(({ group }) => group === section).length >= 18);
   }
+});
+
+test('professional Education and Subscriptions cover distinct, searchable category illustrations', () => {
+  const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  const collections = {"Education":[["professional-certification","Professional certification"],["certification-exams","Certification exams"],["exam-preparation","Exam preparation"],["workplace-training","Workplace training"],["workshops","Workshops"],["professional-conferences","Professional conferences"],["professional-membership","Professional membership"],["professional-licences","Professional licences and registration"],["cpd","Continuing professional development (CPD)"],["technical-bootcamps","Technical bootcamps"],["career-coaching","Career coaching"],["leadership-development","Leadership development"],["professional-learning","Professional learning platforms"],["industry-publications","Industry publications"],["skills-assessment","Skills assessments"],["apprenticeships","Apprenticeships and learnerships"]],"Subscriptions":[["video-subscription","Video and TV subscription"],["music-subscription","Music subscription"],["gaming-subscription","Gaming subscription"],["cloud-storage-subscription","Cloud storage subscription"],["software-subscription","Software subscription"],["ai-subscription","AI subscription"],["news-subscription","News and magazines subscription"],["gym-membership","Gym and fitness membership"],["mobile-subscription","Mobile subscription"],["internet-subscription","Internet subscription"],["vpn-subscription","VPN and privacy subscription"],["hosting-subscription","Web hosting subscription"],["learning-subscription","Learning subscription"],["reading-subscription","E-books and audiobooks subscription"],["delivery-membership","Delivery membership"],["meal-kit-subscription","Meal kit subscription"]]};
+  for (const [section, choices] of Object.entries(collections)) {
+    const cells = choices.map(([key, label]) => {
+      const option = find('custom-' + key);
+      assert.equal(option.group, section);
+      assert.equal(option.label, label);
+      assert.ok(search(label).some(item => item.key === option.key));
+      assert.equal(budget.findBudgetIcon(option.key), undefined);
+      return option.source + ':' + option.sprite.row + ':' + option.sprite.column;
+    });
+    assert.equal(new Set(cells).size, choices.length);
+  }
+  assert.ok(search('certification').some(({ key }) => key === 'custom-professional-certification'));
+  assert.ok(search('CPD').some(({ key }) => key === 'custom-cpd'));
+  assert.ok(search('ChatGPT').some(({ key }) => key === 'custom-ai-subscription'));
 });
