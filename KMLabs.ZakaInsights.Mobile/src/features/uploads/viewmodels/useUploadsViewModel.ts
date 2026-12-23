@@ -6,7 +6,7 @@ import type { LoadSnapshot } from '../../../shared/feedback/LoadController';
 import { DocumentPasswordStatus, UploadFile, UploadMode } from '../models/UploadApiTypes';
 import { defaultProviderId, supportsUploadProvider, uploadProviders, uploadTypeDetails } from '../models/uploadOptions';
 import { UploadOutcome } from '../models/UploadOutcome';
-import { mergeUploadOutcomes, queueAfterUpload, runUploadBatch } from '../services/uploadBatch';
+import { mergeUploadOutcomes, queueAfterUpload, retryableUploadFiles, runUploadBatch } from '../services/uploadBatch';
 import { documentPasswordGate } from './documentPasswordRules';
 import { addPickedUploadFiles, maxUploadFiles, queueFileType } from '../models/uploadQueue';
 import { IUploadsApiClient } from '../services/IUploadsApiClient';
@@ -33,6 +33,8 @@ export interface UploadsViewModel {
   removeFile: (uri: string) => void;
   clearFiles: () => void;
   upload: () => Promise<boolean>;
+  retryFile: (key: string) => Promise<boolean>;
+  retryableFileKeys: string[];
   markPasswordConfigured: () => void;
 }
 
@@ -121,13 +123,14 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
     setSelectionError(null);
   }, []);
 
-  const upload = useCallback(async () => {
+  const upload = useCallback(async (retryKey?: string) => {
     if (!canUpload || pickerOpen.current || uploadInFlight.current) return false;
+    const selectedFiles = retryKey === undefined ? [...files] : retryableUploadFiles(files, fileResults).filter(({ uri }) => uri === retryKey);
+    if (!selectedFiles.length) return false;
     uploadInFlight.current = true;
 
     setStatusMessage(null);
     setSelectionError(null);
-    const selectedFiles = [...files];
     setProgress(selectedFiles.map((file) => ({ key: file.uri, fileName: file.name, state: 'queued', message: 'Waiting to import' })));
     const result = await request.run(async (signal) => {
       const results = await runUploadBatch(selectedFiles, signal, (file, requestSignal) => client.uploadFile(mode, providerId, file, requestSignal),
@@ -144,8 +147,10 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
 
     if (result) void passwordStatus.refresh();
     return result === true;
-  }, [canUpload, client, files, mode, providerId, request.run, passwordStatus.refresh]);
+  }, [canUpload, client, files, fileResults, mode, providerId, request.run, passwordStatus.refresh]);
 
+  const retryableFileKeys = useMemo(() => canUpload ? retryableUploadFiles(files, fileResults).map(({ uri }) => uri) : [], [canUpload, files, fileResults]);
+  const retryFile = useCallback((key: string) => upload(key), [upload]);
   const providers = uploadProviders[mode];
   return useMemo(() => ({
     mode,
@@ -168,6 +173,8 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
     removeFile,
     clearFiles,
     upload,
+    retryFile,
+    retryableFileKeys,
     markPasswordConfigured: () => { void passwordStatus.refresh(); },
-  }), [canUpload, passwordStatus, fileResults, progress, files, passwordGate, isPicking, mode, pickFiles, providerId, providers, removeFile, request.error, request.isLoading, selectionError, setMode, setProvider, statusMessage, upload, clearFiles]);
+  }), [canUpload, passwordStatus, fileResults, progress, files, passwordGate, isPicking, mode, pickFiles, providerId, providers, removeFile, request.error, request.isLoading, selectionError, setMode, setProvider, statusMessage, upload, retryFile, retryableFileKeys, clearFiles]);
 }

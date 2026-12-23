@@ -190,3 +190,14 @@ test('storage flags determine the active tab guidance without a duplicate standa
     assert.equal(find(render(props), 'UploadTabs')[0].panel, undefined);
   }
 });
+
+test('retry actions appear only in eligible failed or not-sent result cards', () => {
+  const Results = load('UploadResults');
+  const retries = [];
+  const results = ['imported', 'failed', 'uncertain', 'not-started', 'failed'].map((state, index) => ({ key: String(index), fileName: 'file' + index, state, message: 'Result' }));
+  const tree = Results({ results, retryableFileKeys: ['0','1','2','3'], onRetry: (key) => retries.push(key) });
+  const cards = find(tree, 'Panel');
+  assert.deepEqual(cards.map(card => find(card.children, 'ActionButton').length), [0,1,0,1,0]);
+  for (const card of cards) for (const button of find(card.children, 'ActionButton')) { assert.equal(button.label, 'Retry'); button.onPress(); }
+  assert.deepEqual(retries, ['1','3']);
+});
