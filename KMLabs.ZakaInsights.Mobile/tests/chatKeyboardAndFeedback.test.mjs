@@ -32,14 +32,16 @@ test('a failed unconfirmed request presents exactly one actionable error and ret
   const { ChatTurnFeedback } = load('features/chat/presentation/ChatTurnFeedback.tsx', {
     errorPresentation: { errorPresentation: error => ({ heading: 'Couldn’t get a response', icon: 'alert', message: 'Your message is still here. Reference: ' + error.referenceId }) },
   });
-  let checked = 0, retried = 0, edited = 0;
+  let checked = 0, continued = 0, retried = 0, edited = 0;
   const props = { turn: failure, current: true, reconciling: true,
-    onCheckStatus: () => checked++, onRetry: () => retried++, onEdit: () => edited++ };
+    onCheckStatus: () => checked++, onContinue: () => continued++, onRetry: () => retried++, onEdit: () => edited++ };
   const tree = ChatTurnFeedback(props);
   const [notice] = find(tree, 'FeedbackNotice');
   assert.equal(find(tree, 'FeedbackNotice').length, 1);
   assert.equal(find(tree, 'ErrorNotice').length, 0);
-  assert.equal(find(tree, 'ActionButton').length, 0);
+  assert.deepEqual(find(tree, 'ActionButton').map(({ label }) => label), ['Continue chat']);
+  find(tree, 'ActionButton')[0].onPress();
+  assert.equal(continued, 1);
   assert.equal(notice.actionLabel, 'Check status');
   assert.equal(notice.message.split(ref).length, 2);
   notice.onAction();
@@ -52,13 +54,17 @@ test('a failed unconfirmed request presents exactly one actionable error and ret
   assert.equal(find(ChatTurnFeedback({ ...props, current: false, reconciling: false }), 'ActionButton').length, 0);
   const blocked = ChatTurnFeedback({ ...props, reconciling: false, turn: { ...failure, writeRetryBlocked: true } });
   assert.equal(find(blocked, 'ActionButton').find(p => p.label === 'Retry').disabled, true);
+  assert.equal(find(blocked, 'ActionButton').find(p => p.label === 'Edit message').disabled, true);
+  const abandoned = ChatTurnFeedback({ ...props, reconciling: false, turn: { ...failure, state: 'unconfirmed', writeRetryBlocked: true } });
+  assert.equal(find(abandoned, 'FeedbackNotice').length, 1);
+  assert.equal(find(abandoned, 'ActionButton').length, 0);
 });
 
 test('the workspace places the shared composer after the flexible transcript and gives the latest failure sole control of recovery', () => {
   let turns = [{ ...failure, approvalStatus: 'Could not confirm that the prior request stopped.' }];
   let needsCheck = true;
   const conversation = { snapshot: () => turns, pendingSnapshot: () => [], subscribe() {}, activeSessionId: () => null,
-    needsReconciliation: () => needsCheck, canSubmit: () => !needsCheck, stop() {}, retry() {} };
+    needsReconciliation: () => needsCheck, continueAfterUnconfirmed() {}, canSubmit: () => !needsCheck, stop() {}, retry() {} };
   const { FinancialChatView } = load('features/chat/presentation/FinancialChatView.tsx', {
     'kmlabs.components.reactnative': { ChatComposer: 'ChatComposer', ChatImagePreview: 'ChatImagePreview', MessageBubble: 'MessageBubble' },
     '@react-navigation/native': { useFocusEffect() {} },
@@ -81,9 +87,12 @@ test('the workspace places the shared composer after the flexible transcript and
   assert.equal(find(tree, 'FeedbackNotice').length, 0);
   assert.equal(find(tree, 'ChatTurnFeedback').length, 1);
   assert.equal(find(tree, 'ChatTurnFeedback')[0].reconciling, true);
-  assert.equal(find(tree, 'ChatComposer')[0].inputDisabled, true);
+  assert.equal(find(tree, 'ChatComposer')[0].inputDisabled, false);
+  assert.equal(find(tree, 'ChatTurnFeedback')[0].onContinue, conversation.continueAfterUnconfirmed);
   assert.equal(find(tree, 'ChatComposer')[0].sendEnabled, false);
-  needsCheck = false; turns = [{ id: 2, state: 'waiting', message: 'One more thing' }];
+  needsCheck = false; turns = [failure];
+  assert.equal(find(render(), 'ChatComposer')[0].sendEnabled, true);
+  turns = [{ id: 2, state: 'waiting', message: 'One more thing' }];
   tree = render();
   const [composer] = find(tree, 'ChatComposer');
   assert.equal(composer.inputDisabled, false);
