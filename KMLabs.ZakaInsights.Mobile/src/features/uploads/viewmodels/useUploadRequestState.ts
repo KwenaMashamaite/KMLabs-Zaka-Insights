@@ -1,3 +1,4 @@
+import { runWithBackgroundUpload } from '../services/backgroundUpload';
 import { errorMessageOf } from '../../../shared/errors/errors';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -19,7 +20,7 @@ export function useUploadRequestState(): UploadRequestState & {
     setState({ isLoading: true, error: null });
 
     try {
-      const result = await operation(controller.signal);
+      const result = await runWithBackgroundUpload(controller.signal, operation);
       if (!controller.signal.aborted) {
         setState({ isLoading: false, error: null });
       }
