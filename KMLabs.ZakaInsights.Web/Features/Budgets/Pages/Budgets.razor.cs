@@ -146,6 +146,42 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private decimal? salaryAmount;
         private int? salaryPayDay = DateTime.Today.Day;
         private bool hasRecurringBudgetGap;
+        private List<RecurringItemDraft> recurringItemDrafts = [];
+
+        private sealed class RecurringItemDraft(RecurringBudgetItemProposal item)
+        {
+            public RecurringBudgetItemProposal Item { get; } = item;
+            public bool Selected { get; set; } = true;
+            public decimal? Amount { get; set; } = item.Amount;
+        }
+
+        private decimal RecurringAllocationTotal => recurringItemDrafts
+            .Where(draft => draft.Selected && (!draft.Item.ParentItemId.HasValue ||
+                !recurringItemDrafts.Any(parent => parent.Selected && parent.Item.Id == draft.Item.ParentItemId.Value)))
+            .Sum(draft => draft.Amount ?? 0m);
+
+        private string? RecurringAllocationError
+        {
+            get
+            {
+                var selected = recurringItemDrafts.Where(draft => draft.Selected).ToList();
+                if (selected.Any(draft => draft.Amount is null or <= 0m ||
+                    decimal.Round(draft.Amount.Value, 2) != draft.Amount.Value))
+                {
+                    return "Enter a positive amount with up to two decimal places for each selected item.";
+                }
+
+                if (selected.Any(parent => selected.Where(child => child.Item.ParentItemId == parent.Item.Id)
+                    .Sum(child => child.Amount ?? 0m) > (parent.Amount ?? 0m)))
+                {
+                    return "Included items cannot exceed their parent budget item amount.";
+                }
+
+                return RecurringAllocationTotal > (salaryAmount ?? 0m)
+                    ? "The recurring items exceed your budget. Choose fewer items or adjust their amounts."
+                    : null;
+            }
+        }
         private DateTime? salaryFromMonth = DateTime.Today.AddDays(1 - DateTime.Today.Day);
         private DateTime? salaryToMonth = DateTime.Today.AddDays(1 - DateTime.Today.Day);
         private HashSet<string> ruleProviders = new(StringComparer.OrdinalIgnoreCase);
@@ -374,7 +410,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             salaryAmount is null or <= 0m ||
             salaryPayDay is null or < 1 or > 31 ||
             !salaryFromMonth.HasValue ||
-            !salaryToMonth.HasValue;
+            !salaryToMonth.HasValue ||
+            (!editingBudgetPeriodId.HasValue && RecurringAllocationError != null);
 
         private IReadOnlyList<string> CategoryOptions => ruleOptions
             .Where(option => ruleProviders.Contains(option.Provider))
@@ -1300,6 +1337,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             salaryToMonth = null;
             salaryAmount = null;
             hasRecurringBudgetGap = false;
+            recurringItemDrafts = [];
             isLoadingSalarySetup = true;
             actionErrorMessage = null;
             try
@@ -1327,6 +1365,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             salaryFromMonth = proposal.BudgetMonth;
             salaryToMonth = proposal.BudgetMonth;
             hasRecurringBudgetGap = proposal.HasRecurringBudgetGap;
+            recurringItemDrafts = (proposal.RecurringItems ?? []).Select(item => new RecurringItemDraft(item)).ToList();
         }
 
         private async Task OpenSalaryDialog()
@@ -1681,6 +1720,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private async Task SaveSalary()
         {
+            if (IsSaveSalaryDisabled) return;
+
             if (!editingBudgetPeriodId.HasValue)
             {
                 actionErrorMessage = null;
@@ -1698,7 +1739,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private async Task SaveSalaryCore(bool confirmed)
         {
-            if (isSavingSalary)
+            if (IsSaveSalaryDisabled)
             {
                 return;
             }
@@ -1713,7 +1754,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                         salaryPayDay ?? 1,
                         salaryFromMonth ?? DateTime.Today,
                         salaryToMonth ?? DateTime.Today,
-                        confirmed);
+                        confirmed,
+                        editingBudgetPeriodId.HasValue ? null : recurringItemDrafts
+                            .Where(draft => draft.Selected)
+                            .Select(draft => new RecurringBudgetItemSelection(draft.Item.Id, draft.Amount ?? 0m)).ToList());
 
                     IReadOnlyList<Budget> created;
                     if (editingBudgetPeriodId.HasValue)

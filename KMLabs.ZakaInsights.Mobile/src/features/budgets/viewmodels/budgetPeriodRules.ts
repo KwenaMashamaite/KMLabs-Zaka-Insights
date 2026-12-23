@@ -1,3 +1,4 @@
+import type { RecurringBudgetItemProposal } from '../models/BudgetPeriodProposal';
 import type { BudgetPeriodOption } from '../models/BudgetPeriodOption';
 import type { Budget } from '../models/Budget';
 
@@ -50,5 +51,32 @@ export function validateBudgetPeriod(
       : fromMonth > untilMonth ? 'The start month must not be after the end month.'
       : !existing && fromMonth !== untilMonth ? 'Create one budget period at a time.'
       : periodsOverlap(budgets, fromMonth, untilMonth, existing?.id) ? 'An existing budget overlaps these months.' : null,
+  };
+}
+
+export interface RecurringItemDraft {
+  selected: boolean;
+  amount: string;
+}
+
+export function recurringItemDraft(item: RecurringBudgetItemProposal, drafts: Record<number, RecurringItemDraft>): RecurringItemDraft {
+  return drafts[item.id] ?? { selected: true, amount: item.amount.toFixed(2) };
+}
+
+export function evaluateRecurringItems(items: RecurringBudgetItemProposal[], drafts: Record<number, RecurringItemDraft>, budgetAmount: number) {
+  const selected = items.filter(item => recurringItemDraft(item, drafts).selected);
+  const cents = new Map(selected.map(item => [item.id, Math.round(parseBudgetPeriodAmount(recurringItemDraft(item, drafts).amount) * 100)]));
+  const total = selected.filter(item => item.parentItemId == null || !cents.has(item.parentItemId))
+    .reduce((sum, item) => sum + (cents.get(item.id) ?? 0), 0);
+  const invalidAmount = [...cents.values()].some(value => value <= 0 || !Number.isSafeInteger(value));
+  const invalidParent = selected.some(parent => selected.filter(item => item.parentItemId === parent.id)
+    .reduce((sum, item) => sum + (cents.get(item.id) ?? 0), 0) > (cents.get(parent.id) ?? 0));
+  const over = total > Math.round(budgetAmount * 100);
+  return {
+    total: total / 100,
+    error: invalidAmount ? 'Enter a positive amount for each selected recurring item.'
+      : invalidParent ? 'Included items cannot exceed their parent budget item amount.'
+      : over ? 'The recurring items exceed your budget. Choose fewer items or adjust their amounts.' : null,
+    selection: selected.map(item => ({ id: item.id, amount: (cents.get(item.id) ?? 0) / 100 })),
   };
 }

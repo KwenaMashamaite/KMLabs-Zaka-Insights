@@ -10,6 +10,7 @@ import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SelectField } from '../../../shared/components/SelectField';
+import { Toggle } from '../../../shared/components/Toggle';
 import { TextField } from '../../../shared/components/TextField';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
@@ -19,7 +20,7 @@ import { spacing, typography } from '../../../theme/layoutTokens';
 import { Budget } from '../models/Budget';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
 import { formatCurrency, formatLongMonth } from '../viewmodels/budgetFormatting';
-import { parseBudgetPeriodAmount } from '../viewmodels/budgetPeriodRules';
+import { parseBudgetPeriodAmount, recurringItemDraft } from '../viewmodels/budgetPeriodRules';
 import { useBudgetPeriodViewModel } from '../viewmodels/useBudgetPeriodViewModel';
 import { getBudgetKey } from '../viewmodels/useBudgetsOverviewViewModel';
 import { BudgetStackParamList } from './BudgetNavigation';
@@ -79,6 +80,33 @@ export function BudgetPeriodFormView({ budget, budgets, client, navigation }: Bu
         <SelectField label="From month" value={formatLongMonth(model.fromMonth)} disabled={isSaving} onPress={() => openMonth('from')} />
         <SelectField label="Until month" value={formatLongMonth(model.toMonth)} disabled={isSaving} onPress={() => openMonth('until')} />
       </> : null}
+      {!budget && model.recurringItems.length > 0 ? <Panel>
+        <View style={styles.stack}>
+          <Text style={[typography.contentHeading, { color: colors.text }]}>Recurring budget items</Text>
+          <Text style={[typography.body, { color: colors.muted }]}>Choose which items to carry over from the previous period and adjust their amounts if needed.</Text>
+          {model.recurringItems.map(item => {
+            const draft = recurringItemDraft(item, model.recurringDrafts);
+            const parent = model.recurringItems.find(candidate => candidate.id === item.parentItemId);
+            return <View key={item.id} style={styles.stack}>
+              <View style={styles.actions}>
+                <View style={styles.submit}>
+                  <Text style={[typography.body, { color: colors.text }]}>{item.name}</Text>
+                  {parent ? <Text style={[typography.caption, { color: colors.muted }]}>Included in {parent.name} when both are selected</Text> : null}
+                </View>
+                <Toggle accessibilityLabel={`Carry over ${item.name}`} value={draft.selected}
+                  onValueChange={selected => model.updateRecurringItem(item, { selected })} />
+              </View>
+              {draft.selected ? <TextField label="Amount" accessibilityLabel={`${item.name} amount`} keyboardType="decimal-pad"
+                value={draft.amount} onChangeText={amount => model.updateRecurringItem(item, { amount })} editable={!isSaving} /> : null}
+            </View>;
+          })}
+          <View style={styles.actions}>
+            <Text style={[typography.body, styles.submit, { color: colors.muted }]}>Total recurring allocation</Text>
+            <Text style={[typography.contentHeading, { color: colors.text }]}>{formatCurrency(model.recurring.total)}</Text>
+          </View>
+          {model.recurring.error ? <FeedbackNotice title={model.recurring.error} tone="warning" /> : null}
+        </View>
+      </Panel> : null}
       {model.validation.months ? <FeedbackNotice title={model.validation.months} /> : null}
       {model.error && !confirm ? <FeedbackNotice title={model.error} /> : null}
       <FeedbackNotice title="Period starts on pay day" message="The budget runs from the previous month’s pay day to the day before this month’s pay day." tone="info" compact />
@@ -125,6 +153,9 @@ export function BudgetPeriodFormView({ budget, budgets, client, navigation }: Bu
         busy={isSaving} confirmLabel="Confirm and create" onCancel={() => setConfirm(false)} onConfirm={() => { void save(); }}>
         <View style={styles.stack}>
           <PeriodSummary amount={parseBudgetPeriodAmount(model.amount)} payDay={Number(model.payDay)} />
+          {model.recurringItems.length ? <Text style={[typography.body, { color: colors.text }]}>
+            {model.recurring.selection.length} recurring items · {formatCurrency(model.recurring.total)} planned
+          </Text> : null}
           {proposal.data?.hasRecurringBudgetGap ? (
             <FeedbackNotice title="Recurring items won’t carry over"
               message="There’s no budget for the previous month. You can still create this budget and add items yourself." tone="warning" />
