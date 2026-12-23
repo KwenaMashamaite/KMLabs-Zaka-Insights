@@ -1,5 +1,4 @@
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
-import { useFocusEffect } from '@react-navigation/native';
 import { errorMessageOf } from '../../../shared/errors/errors';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
@@ -14,7 +13,8 @@ import { summarizeBudgetTransactions } from './budgetDetailSeries';
 
 export function useBudgetItemDetailsViewModel(client: IBudgetsApiClient, scope: Budget, original: BudgetItem, overviewActive: boolean) {
   const [detailView, setDetailView] = useWorkspacePosition<BudgetDetailView>('itemSubtab', 'transactions');
-  const [transactionRevision, setTransactionRevision] = useState(0);
+  const transactionRevision = useRef(0);
+  const loadedTransactionRevision = useRef(-1);
   const [group, setGroup] = useWorkspacePosition<string | undefined>('spendGroup', undefined);
   const [isDeleting, setIsDeleting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -30,23 +30,31 @@ export function useBudgetItemDetailsViewModel(client: IBudgetsApiClient, scope: 
   }, [client, month, original.id, scope.id]);
 
   const itemKey = `${scope.id}:${month}:${original.id}`;
-  const focusedItem = useRef<string | null>(null);
-  useFocusEffect(useCallback(() => {
-    // Keep results across in-screen tabs, but revalidate when returning from another screen.
-    if (focusedItem.current === itemKey) setTransactionRevision(value => value + 1);
-    focusedItem.current = itemKey;
-  }, [itemKey]));
   const state = useLoadBoundary(`budget-item:${itemKey}`, load);
   const data = state.data;
   const editable = !!data && canChangeBudgetItem(data.budget, data.item);
-  const loadTransactions = useCallback((signal: AbortSignal, previous?: BudgetTransaction[]) =>
-    previous ? Promise.resolve(previous) : client.getBudgetItemTransactions(original.id, signal), [client, original.id]);
-  const transactions = useLoadBoundary(`budget-item-transactions:${itemKey}:${transactionRevision}`, loadTransactions, overviewActive && !!data);
-
-  function refresh() {
-    if (overviewActive) setTransactionRevision(value => value + 1);
+  const loadTransactions = useCallback(async (signal: AbortSignal, previous?: BudgetTransaction[]) => {
+    const revision = transactionRevision.current;
+    // Closing a menu or returning from a read-only action does not invalidate the list.
+    if (previous !== undefined && loadedTransactionRevision.current === revision) return previous;
+    const rows = await client.getBudgetItemTransactions(original.id, signal);
+    if (!signal.aborted) loadedTransactionRevision.current = revision;
+    return rows;
+  }, [client, original.id]);
+  const transactions = useLoadBoundary(`budget-item-transactions:${itemKey}`, loadTransactions, overviewActive && !!data);
+  const refresh = useCallback(() => {
+    transactionRevision.current += 1;
+    if (overviewActive) void transactions.refresh();
     void state.refresh();
-  }
+  }, [overviewActive, transactions.refresh, state.refresh]);
+
+  const refreshAfterMutation = useCallback(() => {
+    // A successful write invalidates any earlier read. Retain the last confirmed data
+    // while reloading; if unfocused, activation will fetch the new revision on return.
+    transactions.updateData((rows) => rows);
+    state.updateData((current) => current);
+    refresh();
+  }, [transactions.updateData, state.updateData, refresh]);
 
   const series = useMemo(() => summarizeBudgetTransactions(transactions.data ?? []), [transactions.data]);
   const composition = useMemo(() => group ? summarizeBudgetTransactions(transactions.data ?? [], group) : series, [transactions.data, group, series]);
@@ -68,5 +76,5 @@ export function useBudgetItemDetailsViewModel(client: IBudgetsApiClient, scope: 
     }
   }
 
-  return { state, data, editable, transactions, refresh, detailView, setDetailView, group, setGroup, series, composition, deleteItem, isDeleting, actionError, clearActionError: () => setActionError(null) };
+  return { state, data, editable, transactions, refresh, refreshAfterMutation, detailView, setDetailView, group, setGroup, series, composition, deleteItem, isDeleting, actionError, clearActionError: () => setActionError(null) };
 }

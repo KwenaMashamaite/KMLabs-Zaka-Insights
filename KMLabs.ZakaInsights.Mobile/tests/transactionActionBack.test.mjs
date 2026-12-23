@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
-import { CommonActions, StackRouter } from '@react-navigation/routers';
+import { CommonActions, StackActions, StackRouter } from '@react-navigation/routers';
 
 const file = (name) => readFileSync(new URL('../src/features/transactions/' + name, import.meta.url), 'utf8');
 const js = ts.transpileModule(file('viewmodels/useTransactionActionSheet.ts'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS },
 }).outputText;
-const names = ['Ledger', 'CategoryBreakdown', 'GroupingCategory', 'Split', 'EditDescription', 'EditName',
+const names = ['Ledger', 'CategoryBreakdown', 'GroupingCategory', 'BudgetItemDetail', 'Split', 'EditDescription', 'EditName',
   'ChangeCategory', 'OverrideHistory', 'Details'];
 const router = StackRouter({ initialRouteName: 'Ledger' });
 const options = { routeNames: names, routeParamList: {}, routeGetIdList: {} };
@@ -61,16 +61,17 @@ function harness(origin, resumeMenu = false) {
       return read();
     },
     navigate(name) { nav = router.getStateForAction(nav, CommonActions.navigate(name), options); },
+    push(name) { nav = router.getStateForAction(nav, StackActions.push(name), options); },
     back() { nav = router.getStateForAction(nav, CommonActions.goBack(), options); },
     active,
   };
 }
 
 test('Back returns to the same transaction actions menu from all routed actions and list entry points', () => {
-  for (const origin of names.slice(0, 3)) {
+  for (const origin of names.slice(0, 4)) {
     const h = harness(origin);
     h.render().open(row);
-    for (const destination of names.slice(3)) {
+    for (const destination of names.slice(4)) {
       const sheet = h.render();
       assert.equal(sheet.visible, true);
       assert.equal(sheet.transaction, row);
@@ -117,4 +118,17 @@ test('after a remount the saved menu resolves its row from the reloaded ledger',
   assert.deepEqual(resumed.render().transaction, row);
   resumed.render().close(false);
   assert.equal(resumed.render().transaction, null);
+});
+
+test('Budget action saves pop the pushed editor to the exact budget item and close its menu', () => {
+  for (const destination of ['ChangeCategory', 'EditDescription', 'EditName', 'Split']) {
+    const h = harness('BudgetItemDetail');
+    h.render().open(row);
+    h.render().launch(() => h.push(destination));
+    assert.equal(h.active(), destination);
+    h.render().finishAction();
+    h.back();
+    assert.equal(h.active(), 'BudgetItemDetail');
+    assert.equal(h.render().transaction, null);
+  }
 });
