@@ -2,8 +2,8 @@ import { StateText } from '../../../shared/feedback/StateText';
 import { LoadingSkeleton } from '../../../shared/feedback/LoadingSkeleton';
 import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
-import { ChatComposerLayout, ChatImagePreview, MessageBubble } from 'kmlabs.components.reactnative';
-import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
+import { ChatComposer, ChatImagePreview, MessageBubble } from 'kmlabs.components.reactnative';
+import { ChatTurnFeedback } from './ChatTurnFeedback';
 import { financialChatProductName } from '../models/financialChatIdentity';
 import { canPasteChatImage, pasteChatImage } from '../services/pasteChatImage';
 import { useFocusEffect } from '@react-navigation/native';
@@ -22,7 +22,7 @@ import { maximumChatImages } from '../viewmodels/chatAttachments';
 import { StructuredChatAnswer } from './StructuredChatAnswer';
 import type { FinancialChatRecordDestination, FinancialDestination } from '../models/FinancialChatAnswer';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, AppState, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Image, ScrollView, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
 import { Panel } from '../../../shared/components/Panel';
@@ -30,7 +30,6 @@ import { Screen } from '../../../shared/components/Screen';
 import { ChatTopBar } from './ChatTopBar';
 import { readChatActivityPreference } from '../services/chatActivityPreference';
 import { SheetAction } from '../../../shared/components/SheetAction';
-import { TextField } from '../../../shared/components/TextField';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
@@ -153,7 +152,13 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
   const scroll = useRef<ScrollView>(null);
   const last = turns[turns.length - 1];
   const waiting = last?.state === 'waiting';
-  const restricted = last?.state === 'failed' && (last.statusCode === 401 || last.statusCode === 403);
+  const reconciling = conversation.needsReconciliation();
+  const followLatest = useRef(true);
+  const userScrolling = useRef(false);
+  const scrollToEnd = useCallback(() => { if (followLatest.current && conversation.snapshot().length) scroll.current?.scrollToEnd({ animated: false }); }, [conversation]);
+  const observeScroll = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (userScrolling.current) followLatest.current = nativeEvent.contentSize.height - nativeEvent.layoutMeasurement.height - nativeEvent.contentOffset.y < 64;
+  };
   const needsAction = (last?.state === 'failed' || last?.state === 'stopped') && !last.writeRetryBlocked;
   const getSettings = useCallback((signal: AbortSignal) => client.getHistoryAvailability(signal), [client]);
   const settings = useLoadBoundary('chat-preferences', getSettings);
@@ -256,6 +261,7 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
     if ((!draft.trim() && !images.length) || checkingDeletedChats || (deletedChatsCheckFailed && !!conversation.activeSessionId() && changes.needsReconciliation(conversation.activeSessionId())) || !conversation.canSubmit() || needsAction || pickerFlight.current) return;
     ++openingIntent.current;
     const message = draft;
+    followLatest.current = true;
     setDraft('');
     void conversation.submit(message, images);
     setImages([]);
@@ -302,6 +308,7 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
     ++openingIntent.current;
     dictationStartImages.current = null;
     if (!conversation.resume(chat.sessionId, savedTranscriptTurns(chat))) return;
+    followLatest.current = true;
     setActiveSaved({ id: chat.sessionId, title: chat.title });
     resumeChat.current = undefined;
     rememberChat(chat.sessionId);
@@ -313,6 +320,7 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
 
   function confirmNewChat() {
     conversation.newChat();
+    followLatest.current = true;
     setActiveSaved(undefined);
     resumeChat.current = undefined;
     rememberChat(null);
@@ -335,6 +343,7 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
     const plan = planChatDictation(currentDraft.current, text, autoSend, eligible);
     if (!plan) return;
     if (plan.send) {
+      followLatest.current = true;
       void conversation.submit(plan.text, attachments);
       if (conversation.snapshot() !== beforeTurns) {
         setDraft('');
@@ -352,41 +361,22 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
   const openNewChat = () => { ++openingIntent.current; setNewChat(true); };
   const openSavedChats = () => { ++openingIntent.current; setHistoryOpen(true); };
   const header = settings.data === true && !historyDisabled
-    ? <View style={styles.conversationHeader}>
-      <ChatTopBar title={chatTitle} onNewChat={openNewChat} onOpenList={openSavedChats} />
-    </View>
+    ? <ChatTopBar title={chatTitle} onNewChat={openNewChat} onOpenList={openSavedChats} />
     : <ChatTopBar title={chatTitle} actions={
       <ChatIconButton label="New chat" icon="plus" disabled={newChatDisabled} onPress={openNewChat} />
     } />;
 
   return (
-    <Screen backdrop="home" scroll={false} header={header}
-      footer={<View style={{ gap: spacing.xs }}>
-        {attachError ? <FeedbackNotice title={attachError} compact /> : null}
-        {images.length ? <ScrollView horizontal keyboardShouldPersistTaps="handled" contentContainerStyle={styles.actions}>
-          {images.map((item, index) => <View key={index} style={{ gap: spacing.xs }}>
-            <ActionButton label={'Preview image ' + (index + 1)} variant="secondary" onPress={() => { setPreviewFailed(false); setPreview(item); }} />
-            <ActionButton label={'Remove image ' + (index + 1)} variant="secondary" disabled={picking} onPress={() => setImages((rows) => rows.filter((_, i) => index !== i))} />
-          </View>)}
-        </ScrollView> : null}
-        <ChatComposerLayout flat style={styles.composer} rowStyle={styles.composerRow} inputStyle={styles.input}
-          leading={<><ChatIconButton label="Attach images" icon="paperclip" disabled={needsAction || picking || images.length >= maximumChatImages}
-            onPress={() => setAttachOpen(true)} />
-          {dictationSeconds !== null ? <ChatIconButton label="Record voice message" icon="microphone" disabled={waiting || needsAction || picking}
-            onPress={() => { dictationStartImages.current = [...currentImages.current]; setDictationOpen(true); }} /> : null}</>}
-          input={<TextField accessibilityLabel="Message" placeholder={`Ask ${assistantName} a question…`} value={draft} multiline
-            disabled={needsAction} onChangeText={(text) => { ++openingIntent.current; currentDraft.current = text; setDraft(text); }} inputStyle={styles.textInput} />}
-          trailing={<>{waiting ? <ChatIconButton label="Stop response" icon="stop" onPress={conversation.stop} /> : null}
-          <ChatIconButton label={waiting ? 'Send follow-up' : 'Send message'} icon="arrow-up" primary
-            disabled={(!draft.trim() && !images.length) || !conversation.canSubmit() || needsAction || picking} onPress={send} /></>}
-        />
-      </View>}>
-
-      <ScrollView ref={scroll} refreshControl={refreshControl} contentContainerStyle={styles.stack}
-        keyboardShouldPersistTaps="handled" onContentSizeChange={() => { if (turns.length) scroll.current?.scrollToEnd(); }}>
-        {conversation.needsReconciliation() ? <FeedbackNotice title="Check the previous response"
-          message="Chat could not confirm that the last request stopped."
-          actionLabel="Check status" onAction={conversation.stop} /> : null}
+    <Screen backdrop="home" scroll={false} edges={['top', 'left', 'right']} contentStyle={styles.workspace}>
+      {header}
+      <ScrollView ref={scroll} style={styles.flex} refreshControl={refreshControl} contentContainerStyle={styles.stack}
+        showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+        onContentSizeChange={scrollToEnd} onLayout={scrollToEnd}
+        onScrollBeginDrag={() => { userScrolling.current = true; }}
+        onScroll={observeScroll} scrollEventThrottle={64}
+        onScrollEndDrag={(event) => { observeScroll(event); userScrolling.current = false; }}
+        onMomentumScrollBegin={() => { userScrolling.current = true; }}
+        onMomentumScrollEnd={(event) => { observeScroll(event); userScrolling.current = false; }}>
         {pending.length ? <Panel style={styles.stack}>
           <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Queued follow-ups</Text>
           {pending.map((item) => <View key={item.id} style={styles.stack}>
@@ -394,7 +384,7 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
               {item.images?.length ? ' · ' + item.images.length + ' attachment(s)' : ''}</Text>
             <ActionButton label="Remove follow-up" variant="secondary" onPress={() => conversation.removePending(item.id)} />
           </View>)}
-          {!waiting && !conversation.needsReconciliation() ? <ActionButton label="Resume queue" variant="secondary"
+          {!waiting && !reconciling ? <ActionButton label="Resume queue" variant="secondary"
             onPress={conversation.resumePending} /> : null}
         </Panel> : null}
         {openingChat ? <LoadingSkeleton label="Opening chat" rows={2} /> : null}
@@ -404,9 +394,7 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
           actionLabel="Retry check" onAction={() => setDeletedChatsRetry((count) => count + 1)} /> : null}
         {settings.failure ? <FeedbackNotice title="Couldn’t check chat history settings" tone="warning"
           actionLabel="Try again" onAction={refresh} /> : null}
-        {restricted ? <EmptyState icon="lock" title="Chat is unavailable for this account"
-          message="Your message is still here. You can go back to More or edit the draft." /> : null}
-        {!turns.length && !openingChat && !restricted ? <MessageBubble role="assistant"
+        {!turns.length && !openingChat ? <MessageBubble role="assistant"
           text={`Hi, I’m ${assistantName}. Ask me about your accounts, spending, budgets or financial patterns.`}
           attachments={[]} links={[]} onOpenImage={() => {}} userName="" /> : null}
         {turns.map((turn) => <View key={turn.id} style={styles.stack}>
@@ -437,9 +425,9 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
             <ActionButton label="Reject all" variant="secondary" disabled={decidingApproval} onPress={() => { void decideGroup(false); }} />
           </Panel> : null}
           {turn.groupApprovalResults?.map((message, index) => <FeedbackNotice key={index} title={message} tone="info" />)}
-          {turn.approvalStatus ? <FeedbackNotice title={turn.approvalStatus} tone="info" /> : null}
+          {turn.approvalStatus && !(reconciling && turn.id === last?.id) ? <FeedbackNotice title={turn.approvalStatus} tone="info" /> : null}
           {turn.legacyAssistantText ? <LegacyAssistantText value={turn.legacyAssistantText} /> : null}
-          {turn.state === 'waiting' ? <Panel style={styles.stack}>
+          {turn.state === 'waiting' && !(reconciling && turn.id === last?.id) ? <Panel style={styles.stack}>
             <View style={styles.actions} accessibilityLiveRegion="polite">
               <ActivityIndicator color={colors.muted} size="small" />
               <Text style={[typography.contentHeading, { color: colors.text }]}>{(showActivity && turn.activityText) || 'Preparing your answer…'}</Text>
@@ -447,19 +435,28 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
             <Text style={[typography.caption, { color: colors.muted }]}>You can stop waiting for this response.</Text>
           </Panel> : null}
           {turn.state === 'interrupted' ? <StateText live>Interrupted by your follow-up.</StateText> : null}
-          {turn.state === 'failed' || turn.state === 'stopped' ? <>
-            {turn.state === 'stopped' ? <StateText live>Stopped waiting. No reply was received.</StateText> : <ErrorNotice error={turn.error ?? { statusCode: turn.statusCode }}
-              title="Couldn’t get a response" detail="Your message is still here." />}
-            {turn.state === 'failed' && turn.traceReference && !turn.error?.referenceId ? (
-              <Text selectable style={[typography.caption, { color: colors.muted }]}>Support reference: {turn.traceReference}</Text>
-            ) : null}
-            <View style={styles.actions}>
-              <ActionButton label="Retry" variant="secondary" disabled={turn.writeRetryBlocked || conversation.needsReconciliation() || turn.error?.kind === 'sessionExpired' || turn.error?.kind === 'forbidden'} onPress={() => void conversation.retry()} />
-              <ActionButton label="Edit message" variant="secondary" disabled={conversation.needsReconciliation()} onPress={() => { setImages(turn.images ?? []); setDraft(conversation.edit() ?? draft); }} />
-            </View>
-          </> : null}
+          <ChatTurnFeedback turn={turn} current={turn.id === last?.id} reconciling={reconciling && turn.id === last?.id}
+            onCheckStatus={conversation.stop} onRetry={() => { followLatest.current = true; void conversation.retry(); }}
+            onEdit={() => { setImages(turn.images ?? []); setDraft(conversation.edit() ?? draft); }} />
         </View>)}
       </ScrollView>
+      {attachError ? <FeedbackNotice title={attachError} compact /> : null}
+      <ChatComposer canAttach canDictate={dictationSeconds !== null}
+        draft={draft} images={images.map((item, index) => ({
+          key: String(index), uri: 'data:' + item.mediaType + ';base64,' + item.data, name: item.fileName,
+        }))} isSending={waiting && !reconciling} maxImages={maximumChatImages}
+        inputDisabled={needsAction || reconciling}
+        sendEnabled={!needsAction && !reconciling && !picking && !checkingDeletedChats && !decidingApproval
+          && !(deletedChatsCheckFailed && !!conversation.activeSessionId() && changes.needsReconciliation(conversation.activeSessionId()))
+          && conversation.canSubmit()}
+        attachmentDisabled={picking} removeDisabled={picking} dictationDisabled={waiting || picking}
+        placeholder={`Ask ${assistantName} a question…`} sendAccessibilityLabel={waiting ? 'Send follow-up' : 'Send message'}
+        onAttach={() => setAttachOpen(true)}
+        onStartDictation={() => { dictationStartImages.current = [...currentImages.current]; setDictationOpen(true); }}
+        onChangeDraft={(text) => { ++openingIntent.current; currentDraft.current = text; setDraft(text); }}
+        onOpenImage={(_uri, index) => { setPreviewFailed(false); setPreview(images[index]); }}
+        onRemoveImage={(_uri, index) => setImages((rows) => rows.filter((_, i) => index !== i))}
+        onStopResponse={waiting && !reconciling ? conversation.stop : undefined} onSend={send} />
       {dictationOpen && dictationSeconds !== null ? <ChatDictationOverlay maximumSeconds={dictationSeconds} client={client}
         onClose={() => { dictationStartImages.current = null; setDictationOpen(false); }} onTranscribed={finishDictation} /> : null}
       <BottomSheet visible={attachOpen} title="Attach images" subtitle="Up to 3 images, 4 MiB each." onClose={() => setAttachOpen(false)}>
@@ -482,9 +479,9 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
 }
 
 const styles = StyleSheet.create({
-  conversationHeader: { paddingHorizontal: spacing.screen, paddingVertical: spacing.sm },
-  stack: { gap: spacing.md, paddingBottom: spacing.sm }, composer: { borderRadius: 14, padding: spacing.xs }, composerRow: { gap: spacing.xs },
-  input: { flexGrow: 1, flexShrink: 1, minWidth: 0 }, textInput: { minHeight: 40, maxHeight: 96 },
+  workspace: { flex: 1, gap: spacing.md, paddingBottom: spacing.sm },
+  flex: { flex: 1 },
+  stack: { gap: spacing.md, paddingBottom: spacing.sm },
   thumbnail: { width: 94, height: 76, borderRadius: 8 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }, user: { alignSelf: 'flex-end', gap: spacing.xs, maxWidth: '92%' },
 });
