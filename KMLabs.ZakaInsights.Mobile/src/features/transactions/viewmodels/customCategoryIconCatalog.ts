@@ -180,7 +180,57 @@ const lifestyleIcons: CustomCategoryIconOption[] = [
     source: require('../../../../assets/category-icons/lifestyle/markets.webp') },
 ];
 
-const artworkOptions: CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...vehicleIcons, ...entertainmentIcons, ...lifestyleIcons, ...personalCareIcons, ...generalIcons, ...miscellaneousIcons];
+// Additional 4×4 atlases keep the persisted icon keys independent of the budget catalogue.
+const educationAtlas = require('../../../../assets/category-icons/education.webp');
+const familyAtlas = require('../../../../assets/category-icons/family.webp');
+const educationChoices = [
+  ["school-fees","School fees","school tuition primary secondary high school private public school fees"],
+  ["university-fees","University and college fees","university varsity college tertiary tuition TVET degree diploma NSFAS"],
+  ["stationery","Stationery","pencils pens erasers ruler notebooks stationery school stationery"],
+  ["textbooks","Textbooks and study materials","textbooks workbooks study guides academic books reading course materials"],
+  ["school-transport","School transport","school bus scholar transport shuttle school lift commute"],
+  ["tutoring","Tutoring and extra lessons","tutor private lessons extra classes maths tutoring academic support"],
+  ["exam-fees","Exam fees","examination testing assessment matric rewrite supplementary exams"],
+  ["online-learning","Online courses","e-learning elearning distance learning course online classes udemy training"],
+  ["school-meals","School meals","lunch lunchbox tuckshop school canteen packed lunch"],
+  ["school-trips","School trips","educational excursion camp field trip outing"],
+  ["school-supplies","School supplies","school bag backpack pencil case bookbag school equipment"],
+  ["admission-fees","Admission and registration","application registration enrolment enrollment admission fees"],
+  ["learning-devices","Learning devices","student tablet laptop computer stylus calculator device"],
+  ["extracurricular","Extracurricular activities","after school sport music arts clubs extra mural extramurals activities"],
+  ["student-accommodation","Student accommodation","student residence res dorm dormitory boarding hostel student housing"],
+  ["certificates","Certificates and qualifications","certificate diploma qualification graduation transcripts professional certification"],
+] as const;
+const familyChoices = [
+  ["baby-essentials","Baby essentials","baby bottle feeding newborn infant essentials dummy pacifier"],
+  ["nappies","Nappies and wipes","diaper nappies wet wipes baby hygiene"],
+  ["baby-food","Baby food and formula","baby formula infant food toddler food puree"],
+  ["baby-equipment","Baby equipment","pram stroller pushchair car seat baby carrier equipment"],
+  ["child-maintenance","Child maintenance","child support maintenance payment parental obligation co parenting allowance"],
+  ["pocket-money","Pocket money","child allowance kids spending money pocket money"],
+  ["toys","Toys and games","kids toys toddler toys teddy bear play games"],
+  ["babysitting","Babysitting","babysitter supervision childcare child minder nanny aftercare"],
+  ["family-support","Family support","parents relatives sibling support remittance dependants family responsibility"],
+  ["elder-care","Elder care","elderly parent grandparent senior care frail care caregiver"],
+  ["family-outings","Family outings","family day out picnic family activities children outings"],
+  ["birthdays","Birthdays","birthday party cake candles celebration kids birthday"],
+  ["family-celebrations","Family celebrations","family occasions gatherings anniversary ceremony invitations party"],
+  ["dependant-health","Dependant health","child medical parent medical dependent dependant care health expenses"],
+  ["family-travel","Family travel","family holiday relative visit children transport family vacation"],
+  ["nursery-furniture","Nursery furniture","baby cot crib nursery furniture changing table bassinet"],
+] as const;
+
+function atlasChoices(group: string, source: BudgetIconOption['source'], choices: readonly (readonly [string, string, string])[]): CustomCategoryIconOption[] {
+  return choices.map(([key, label, keywords], index) => ({
+    key: 'custom-' + key, label, group, keywords, source,
+    sprite: { column: index % customCategoryAtlasColumns, row: Math.floor(index / customCategoryAtlasColumns) },
+  }));
+}
+
+const educationIcons = atlasChoices('Education', educationAtlas, educationChoices);
+const familyIcons = atlasChoices('Family', familyAtlas, familyChoices);
+
+const artworkOptions: CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...vehicleIcons, ...entertainmentIcons, ...lifestyleIcons, ...personalCareIcons, ...educationIcons, ...familyIcons, ...generalIcons, ...miscellaneousIcons];
 const sectionOrder = new Map(Object.keys(sectionBudgetKeys).map((section, index) => [section, index]));
 const sectionRank = (section: string) => sectionOrder.get(section) ?? sectionOrder.size;
 export const customCategoryIcons: readonly CustomCategoryIconOption[] = artworkOptions
