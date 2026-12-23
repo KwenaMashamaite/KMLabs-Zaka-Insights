@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
 import * as options from '../src/features/uploads/models/uploadOptions.ts';
+import { documentStorageNotice } from '../src/features/documents/services/documentStorageNotice.ts';
 import * as queue from '../src/features/uploads/models/uploadQueue.ts';
 import { getAppColors } from '../src/theme/appTheme.ts';
 
@@ -138,5 +139,54 @@ test('import results show the reason inside its file card and use semantic icons
     ]);
     assert.equal(find(tree, 'SheetAction').length, 0);
     assert.equal(find(tree, 'Pressable').length, 0);
+  }
+});
+
+test('each upload type attaches retention guidance to its active primary tab only', () => {
+  const Tabs = load('UploadTabs');
+  const modes = ['statements', 'transactions', 'payslips', 'benefits'];
+  const panel = { tone: 'info', title: 'Document storage is disabled by your administrator.', message: 'Files will be discarded after processing.' };
+  for (const active of modes) {
+    const choose = [];
+    const tabs = Tabs({ active, onChange: (mode) => choose.push(mode), panel });
+    assert.equal(tabs.type, 'PanelTabs');
+    assert.equal(tabs.props.value, active);
+    assert.deepEqual(tabs.props.options.map(({ value }) => value), modes);
+    assert.deepEqual(tabs.props.options.filter((option) => option.panel).map(({ value, panel }) => [value, panel]), [[active, panel]]);
+    tabs.props.onChange('benefits');
+    assert.deepEqual(choose, ['benefits']);
+    assert.ok(Tabs({ active, disabled: true, onChange() {} }).props.options.every((option) => option.disabled && !option.panel));
+  }
+});
+
+test('storage flags determine the active tab guidance without a duplicate standalone notice', () => {
+  let model;
+  let storage;
+  const render = load('UploadsView', '', {
+    apiHttpClientFactory: { createAuthenticatedApiHttpClient() {} },
+    UploadsApiClient: { UploadsApiClient: class {} },
+    useUploadsViewModel: { useUploadsViewModel: () => model },
+    documentStorageNotice: { documentStorageNotice },
+    useLoadBoundary: { useLoadBoundary: () => storage },
+    useLoadRefreshControl: { useLoadRefreshControl() {} },
+  });
+  const flags = { statements: 'PersistBankStatementDocuments', transactions: 'PersistTransactionImportDocuments',
+    payslips: 'PersistPaySlipDocuments', benefits: 'PersistBenefitStatementDocuments' };
+  const props = { session: { accessToken: 'test' } };
+  for (const [mode, name] of Object.entries(flags)) {
+    model = { mode, providerId: options.uploadProviders[mode][0].id, providers: options.uploadProviders[mode],
+      passwordStatus: { data: { isSet: true } }, passwordGate: 'ready', fileResults: [], files: [] };
+    for (const enabled of [true, false]) {
+      storage = { data: [{ name, enabled }] };
+      const view = render(props);
+      assert.equal(find(view, 'FeedbackNotice').length, 0);
+      const tab = find(view, 'UploadTabs')[0];
+      assert.deepEqual(tab.panel, enabled ? undefined : { ...documentStorageNotice(mode, storage.data), tone: 'info' });
+    }
+    storage = { data: [{ name, enabled: false }], failure: new Error('Unavailable') };
+    assert.equal(find(render(props), 'UploadTabs')[0].panel, undefined);
+    storage = { data: [{ name, enabled: false }] };
+    model = { ...model, isUploading: true, progress: [] };
+    assert.equal(find(render(props), 'UploadTabs')[0].panel, undefined);
   }
 });
