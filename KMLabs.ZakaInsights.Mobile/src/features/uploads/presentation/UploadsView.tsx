@@ -119,8 +119,8 @@ export function UploadsView({ session }: UploadsViewProps) {
           message="A separate password protects the documents you upload."
           actionLabel="Set password" onAction={() => setShowPassword(true)} /> : null}
         {showWorkspace ? <>
-          <UploadTabs active={viewModel.mode} onChange={(mode) => changeDestination({ kind: 'mode', mode })} disabled={busy} />
-          {notice && !viewModel.isUploading ? <FeedbackNotice {...notice} variant="panel" tone="info" /> : null}
+          <UploadTabs active={viewModel.mode} onChange={(mode) => changeDestination({ kind: 'mode', mode })} disabled={busy}
+            panel={notice && !viewModel.isUploading ? { ...notice, tone: 'info' } : undefined} />
           <UploadProviderField
             label={uploadTypeDetails[viewModel.mode].providerLabel}
             providerId={selectedProvider?.id}
