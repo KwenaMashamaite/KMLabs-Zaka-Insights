@@ -23,7 +23,7 @@ export function AuthScreenLayout({
   footer,
 }: AuthScreenLayoutProps) {
   return (
-    <SuccessToastScope><ScreenFrame edges={['top', 'right', 'bottom', 'left']} viewportStyle={styles.safeArea}
+    <SuccessToastScope><ScreenFrame edges={['top', 'right', 'bottom', 'left']} viewportStyle={styles.safeArea} keyboardBehavior="padding"
       backdrop={themeMode === 'light' ? <ScreenBackdrop /> : undefined}
       chrome={<StatusBar backgroundColor={themeMode === 'light' ? 'transparent' : colors.background}
         barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} />}
