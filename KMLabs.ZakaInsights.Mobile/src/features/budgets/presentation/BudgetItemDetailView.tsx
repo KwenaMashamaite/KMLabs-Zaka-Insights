@@ -59,6 +59,7 @@ export function BudgetItemDetailView({ budget, budgetItem, client, transactionCl
   const [deleteVisible, setDeleteVisible] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [panel, setPanel] = useWorkspacePosition<BudgetItemPanel>('itemPanel', 'overview');
+  const [transactionReturnRevision, setTransactionReturnRevision] = useState(0);
   const model = useBudgetItemDetailsViewModel(client, budget, budgetItem, panel === 'overview');
   const [historyMode, setHistoryMode] = useWorkspacePosition<BudgetHistoryMode>('itemHistory', 'periods');
   const [dailyMode, setDailyMode] = useWorkspacePosition<DailySpendMode>('dailyChart', 'bars');
@@ -73,10 +74,14 @@ export function BudgetItemDetailView({ budget, budgetItem, client, transactionCl
   }), [model.transactions.data]);
   const transactionSheet = useTransactionActionSheet(records);
   const { finishAction } = transactionSheet;
+  const { refreshAfterMutation } = model;
   const refreshAfterTransactionAction = useCallback(() => {
     finishAction();
-    refresh();
-  }, [finishAction, refresh]);
+    refreshAfterMutation();
+    // After reallocation the list can become much shorter (including empty).
+    // Reset the scroll viewport, not the budget item or its selected tabs.
+    setTransactionReturnRevision((revision) => revision + 1);
+  }, [finishAction, refreshAfterMutation]);
   useTransactionChangeListener(routeKey, refreshAfterTransactionAction, refreshAfterTransactionAction);
   const refreshControl = useLoadRefreshControl(
     model.state.activity === 'idle' && panel === 'overview' ? model.transactions.activity : model.state.activity, refresh,
@@ -106,7 +111,7 @@ export function BudgetItemDetailView({ budget, budgetItem, client, transactionCl
 
   function renderWorkspace(content: ReactNode, control = refreshControl) {
     return (
-      <Screen refreshControl={control} header={<ScreenHeader title={item.name}
+      <Screen key={transactionReturnRevision} refreshControl={control} header={<ScreenHeader title={item.name}
         description={selectedPanel === 'history' ? 'Compare spending across previous budgets.' : selectedPanel === 'rules' ? 'Review this item’s settings and matching rules.' : period.isFinalized ? 'Review final spending and budget transactions for this item.' : 'See how your spending compares with your budget.'}
         titleLeading={<BudgetItemIcon icon={item.icon} />}
         onBack={isDeleting ? undefined : goBack} />}>
@@ -117,14 +122,14 @@ export function BudgetItemDetailView({ budget, budgetItem, client, transactionCl
         {selectedPanel === 'overview' && model.detailView === 'transactions' && transactionSheet.transaction ? (
           <TransactionActionSheet key={ledgerRowKey(transactionSheet.transaction)} client={transactionClient}
             transaction={transactionSheet.transaction} visible={transactionSheet.visible}
-            onClose={() => transactionSheet.close()} onUpdated={refresh}
+            onClose={() => transactionSheet.close()} onUpdated={refreshAfterTransactionAction}
             onNavigate={(route, transaction, split) => transactionSheet.launch(() => {
               if (route === 'Split') {
-                navigation.navigate(route, { transaction, originRouteKey: routeKey, split });
+                navigation.push(route, { transaction, originRouteKey: routeKey, split });
               } else if (route === 'EditName' || route === 'EditDescription' || route === 'ChangeCategory') {
-                navigation.navigate(route, { transaction, originRouteKey: routeKey });
+                navigation.push(route, { transaction, originRouteKey: routeKey });
               } else {
-                navigation.navigate(route, { transaction });
+                navigation.push(route, { transaction });
               }
             })} />
         ) : null}

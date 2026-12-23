@@ -12,7 +12,7 @@ export interface FinancialChatTurn {
   images?: ChatAttachment[];
   imageNames?: string[];
   previewImages?: ChatAttachment[];
-  state: 'waiting' | 'answered' | 'failed' | 'stopped' | 'interrupted' | 'queued';
+  state: 'waiting' | 'answered' | 'failed' | 'stopped' | 'interrupted' | 'unconfirmed' | 'queued';
   response?: FinancialChatReply['response'];
   approval?: FinancialChatReply['approval'];
   approvalStatus?: string;

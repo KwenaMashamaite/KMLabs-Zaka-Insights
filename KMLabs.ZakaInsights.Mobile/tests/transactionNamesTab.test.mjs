@@ -43,6 +43,9 @@ test('four tabs share one order, keep the last ledger filter, and replace siblin
   TransactionTabs({ active: 'transfers' }).props.onChange('categories');
   TransactionTabs({ active: 'categories' }).props.onChange('transactions');
   assert.equal(names.value, 'names');
+  assert.equal(names.options.filter(({ panel }) => panel).length, 1);
+  assert.equal(names.options.find(({ value }) => value === 'names').panel.tone, 'info');
+  assert.match(names.options.find(({ value }) => value === 'names').panel.message, /original description from your bank statement/);
   assert.deepEqual(replacements, [
     ['TransactionNames'], ['TransferRules'], ['DerivedCategories'], ['Ledger', { filter }],
   ]);
@@ -99,6 +102,7 @@ test('Names shows both status pills, has no Back button, and clears search back 
   const view = render();
   assert.equal(view.props.header.props.onBack, undefined);
   assert.equal(find(view, 'TransactionTabs')[0].active, 'names');
+  assert.doesNotMatch(source('screens/TransactionNamesView.tsx'), /When you rename a transaction/);
   assert.deepEqual(find(view, 'Pill').map(({ label, tone }) => [label, tone]), [
     ['Existing only', 'neutral'], ['Existing & future', 'positive'],
   ]);

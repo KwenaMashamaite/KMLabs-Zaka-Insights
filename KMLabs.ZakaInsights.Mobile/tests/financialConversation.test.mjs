@@ -113,3 +113,88 @@ test('An unknown write prevents replay and pauses dispatch until the user resume
   await tick();
   assert.deepEqual(sent, ['Prior', 'Later']);
 });
+
+test('a definitive failure does not block a fresh message in the same confirmed chat', async () => {
+  const sent = [];
+  const conversation = new FinancialConversation(async (message, session) => {
+    sent.push([message, session]);
+    if (message === 'Failed') throw { statusCode: 400 };
+    return turnReply(message);
+  }, async () => { throw new Error('Definitive failures need no reconciliation'); });
+  await conversation.submit('First');
+  await conversation.submit('Failed');
+  assert.equal(conversation.needsReconciliation(), false);
+  assert.equal(conversation.canSubmit(), true);
+  await conversation.submit('Different question');
+  assert.deepEqual(sent, [['First', null], ['Failed', 'owned-session'], ['Different question', 'owned-session']]);
+  assert.deepEqual(conversation.snapshot().map(t => t.state), ['answered', 'failed', 'answered']);
+});
+
+test('continuing an unconfirmed request retains history and session, never resends it, and leaves queued requests paused', async () => {
+  const sent = [];
+  let fail;
+  const conversation = new FinancialConversation(async (message, session) => {
+    sent.push([message, session]);
+    if (message === 'Unconfirmed') return new Promise((_, reject) => { fail = reject; });
+    return turnReply(message);
+  }, async () => ({ state: 'unknown' }));
+  await conversation.submit('First');
+  const run = conversation.submit('Unconfirmed');
+  await conversation.submit('Queued earlier');
+  fail({ statusCode: 500 });
+  await run;
+  assert.equal(conversation.canSubmit(), false);
+  assert.equal(await conversation.submit('Blocked'), false);
+  assert.equal(conversation.continueAfterUnconfirmed(), true);
+  assert.equal(conversation.continueAfterUnconfirmed(), false);
+  assert.equal(conversation.needsReconciliation(), false);
+  assert.equal(conversation.snapshot().at(-1).state, 'unconfirmed');
+  assert.equal(conversation.snapshot().at(-1).writeRetryBlocked, true);
+  await conversation.retry();
+  assert.equal(conversation.edit(), undefined);
+  await conversation.submit('Fresh question');
+  assert.deepEqual(sent, [['First', null], ['Unconfirmed', 'owned-session'], ['Fresh question', 'owned-session']]);
+  assert.equal(conversation.pendingSnapshot()[0].message, 'Queued earlier');
+  conversation.resumePending();
+  await tick();
+  assert.deepEqual(sent.at(-1), ['Queued earlier', 'owned-session']);
+});
+
+test('continuing during an unresolved status check ignores its late outcome', async () => {
+  let status;
+  const sent = [];
+  const conversation = new FinancialConversation(async (message, session, signal) => {
+    sent.push([message, session]);
+    if (message === 'Failed') throw { statusCode: 500 };
+    return turnReply(message);
+  }, () => new Promise(resolve => { status = resolve; }));
+  await conversation.submit('First');
+  await conversation.submit('Failed');
+  conversation.stop();
+  await tick();
+  assert.equal(conversation.continueAfterUnconfirmed(), true);
+  await conversation.submit('New message');
+  status({ state: 'completed', reply: turnReply('Late status', 'other-session') });
+  await tick();
+  assert.equal(conversation.activeSessionId(), 'owned-session');
+  assert.equal(conversation.snapshot().at(-1).response.summary, 'New message');
+  assert.equal(conversation.snapshot()[1].state, 'unconfirmed');
+  assert.equal(sent.length, 3);
+});
+
+test('confirmed failed status unlocks the same chat without retry or edit', async () => {
+  const sent = [];
+  const conversation = new FinancialConversation(async (message, session) => {
+    sent.push([message, session]);
+    if (message === 'Failed') throw { statusCode: 500 };
+    return turnReply(message);
+  }, async () => ({ state: 'failed', sessionId: 'owned-session' }));
+  await conversation.submit('First');
+  await conversation.submit('Failed');
+  conversation.stop();
+  await tick();
+  assert.equal(conversation.needsReconciliation(), false);
+  assert.equal(conversation.snapshot().at(-1).state, 'failed');
+  await conversation.submit('Carry on');
+  assert.deepEqual(sent.at(-1), ['Carry on', 'owned-session']);
+});

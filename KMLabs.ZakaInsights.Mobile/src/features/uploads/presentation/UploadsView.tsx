@@ -81,20 +81,24 @@ export function UploadsView({ session }: UploadsViewProps) {
   useFocusEffect(useCallback(() => {
     if (!resultsVisible) return;
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      setResultsVisible(false);
+      if (!viewModel.isUploading) setResultsVisible(false);
       return true;
     });
     return () => back.remove();
-  }, [resultsVisible]));
+  }, [resultsVisible, viewModel.isUploading]));
 
   if (resultsVisible) {
     const back = () => setResultsVisible(false);
-    return <Screen header={<ScreenHeader title="Import results" description="Check which files were imported and which need attention." eyebrow="Uploads" onBack={back}
+    return <Screen header={<ScreenHeader title="Import results" description="Check which files were imported and which need attention." eyebrow="Uploads" onBack={viewModel.isUploading ? undefined : back}
       subtitle={`${uploadTypeDetails[viewModel.mode].format} · ${selectedProvider?.name ?? ''}`} />}
-      footer={count > 0 ? <SheetActionFooter>
+      footer={count > 0 && !viewModel.isUploading ? <SheetActionFooter>
         <ActionButton label="Review selected files" onPress={back} />
       </SheetActionFooter> : undefined}>
-      <UploadResults results={viewModel.fileResults} announceSuccess={announceImportSuccess} />
+      {viewModel.isUploading ? <UploadProgress outcomes={viewModel.progress} /> : <UploadResults results={viewModel.fileResults} announceSuccess={announceImportSuccess}
+        retryableFileKeys={viewModel.retryableFileKeys} onRetry={async (key) => {
+          setAnnounceImportSuccess(false);
+          if (await viewModel.retryFile(key)) setAnnounceImportSuccess(true);
+        }} />}
     </Screen>;
   }
 
@@ -119,8 +123,8 @@ export function UploadsView({ session }: UploadsViewProps) {
           message="A separate password protects the documents you upload."
           actionLabel="Set password" onAction={() => setShowPassword(true)} /> : null}
         {showWorkspace ? <>
-          <UploadTabs active={viewModel.mode} onChange={(mode) => changeDestination({ kind: 'mode', mode })} disabled={busy} />
-          {notice && !viewModel.isUploading ? <FeedbackNotice {...notice} variant="panel" tone="info" /> : null}
+          <UploadTabs active={viewModel.mode} onChange={(mode) => changeDestination({ kind: 'mode', mode })} disabled={busy}
+            panel={notice && !viewModel.isUploading ? { ...notice, tone: 'info' } : undefined} />
           <UploadProviderField
             label={uploadTypeDetails[viewModel.mode].providerLabel}
             providerId={selectedProvider?.id}

@@ -1,5 +1,4 @@
 import { EmptyState } from '../../../../shared/feedback/EmptyState';
-import { UnderlineTabs } from 'kmlabs.components.reactnative';
 import { useEffect, useRef, useState } from 'react';
 import { SearchField } from '../../../../shared/components/SearchField';
 import { ErrorState } from '../../../../shared/feedback/ErrorState';
@@ -8,7 +7,8 @@ import type { LoadSnapshot } from '../../../../shared/feedback/LoadController';
 import { categoryPickerKey, type FilterCategoryChoices } from '../../viewmodels/transactionFilterCategories';
 import { useCategoryIconPreferences } from '../CategoryIconPreferences';
 import { FilterChoiceRow } from './FilterChoiceRow';
-import { GroupingHint } from './GroupingCategoryFields';
+import { UnderlineTabs } from 'kmlabs.components.reactnative';
+import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { TransactionCategoryArtwork } from './TransactionCategoryBadge';
 
 interface TransactionCategoryPickerContentProps {
@@ -26,6 +26,7 @@ const equals = (a: string, b?: string) => b !== undefined && categoryPickerKey(a
 
 /** One category-choice design for transaction filters, edits, split lines and matching rules. */
 export function TransactionCategoryPickerContent({ selected, choices, state, allowAny = false, bankGuidance, customGuidance = 'Your own categories are available across all banks.', onSelect }: TransactionCategoryPickerContentProps) {
+  const { colors } = useAppTheme();
   const data = choices ?? state?.data;
   const [tab, setTab] = useState<'bank' | 'custom'>(() => data?.custom.some(({ name }) => equals(name, selected)) ? 'custom' : 'bank');
   const initialTabResolved = useRef(Boolean(data));
@@ -40,8 +41,10 @@ export function TransactionCategoryPickerContent({ selected, choices, state, all
   const options = data?.[tab] ?? [];
   const matches = options.filter(({ name }) => categoryPickerKey(name).includes(categoryPickerKey(search)));
   return <>
-    <UnderlineTabs appearance="unfilled" options={tabs} value={tab} onChange={(value) => { initialTabResolved.current = true; setTab(value); setSearch(''); }} />
-    <GroupingHint>{tab === 'bank' ? bankGuidance : customGuidance}</GroupingHint>
+    <UnderlineTabs appearance="unfilled" options={tabs.map((option) => ({
+      ...option, panel: { tone: 'info' as const, message: option.value === 'bank' ? bankGuidance : customGuidance,
+        palette: { backgroundColor: colors.feedback.info.surface, borderColor: colors.feedback.info.border, color: colors.feedback.info.foreground } },
+    }))} value={tab} onChange={(value) => { initialTabResolved.current = true; setTab(value); setSearch(''); }} />
     <SearchField accessibilityLabel={'Search ' + tab + ' categories'} placeholder={'Search ' + tab + ' categories'} value={search} onChangeText={setSearch} />
     {allowAny ? <FilterChoiceRow label="Any category" leading={<TransactionCategoryArtwork category="Any category" size={30} />}
       selected={selected === ''} onPress={() => onSelect('')} /> : null}

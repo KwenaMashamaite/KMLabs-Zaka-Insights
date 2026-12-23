@@ -87,7 +87,6 @@ export function SettingsEditor({ client, definition, onBack, onReportSections, a
       {definition.showTimeZone && typeof values.timeZoneId === 'string' ? <StateText>{'Schedule time zone: ' + values.timeZoneId}</StateText> : null}
       <StateText>{state.data ? definition.stateNotice?.(state.data) : undefined}</StateText>
       {saved ? <SuccessFeedback title={saved} onShown={() => setSaved(undefined)} /> : null}
-      <SettingsNotice text={definition.notice?.join(' ') ?? ''} />
       <StateText>{locked}</StateText>
       <SettingsNotice error text={failure ?? ''} />
       {fields.map((field) => {

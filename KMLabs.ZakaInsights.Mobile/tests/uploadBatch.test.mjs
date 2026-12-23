@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mergeUploadOutcomes, parseUploadAcknowledgement, queueAfterUpload, runUploadBatch } from '../src/features/uploads/services/uploadBatch.ts';
+import { mergeUploadOutcomes, parseUploadAcknowledgement, queueAfterUpload, retryableUploadFiles, runUploadBatch } from '../src/features/uploads/services/uploadBatch.ts';
 
 const fixture = ['one', 'two', 'three'].map((uri) => ({ uri, name: 'same-name.pdf' }));
 const statusError = (statusCode, message = 'Raw server details') => Object.assign(new Error(message), { statusCode });
@@ -48,4 +48,12 @@ test('an aborted request is uncertain only if sent; manual follow-up merges by U
   }, () => {});
   const next = await runUploadBatch([fixture[2]], new AbortController().signal, async () => ok, () => {});
   assert.deepEqual(mergeUploadOutcomes(outcomes, next).map(({ state }) => state), ['imported', 'uncertain', 'imported']);
+});
+
+test('retry eligibility excludes successful, unconfirmed, missing and newly selected files', () => {
+  const files = ['ok', 'failed', 'uncertain', 'not-started', 'new'].map(uri => ({ uri, name: uri + '.pdf' }));
+  const states = ['imported', 'failed', 'uncertain', 'not-started'];
+  const outcomes = files.slice(0,4).map((file, i) => ({ key: file.uri, fileName: file.name, state: states[i], message: '' }));
+  outcomes.push({ key: 'missing', fileName: 'missing.pdf', state: 'failed', message: '' });
+  assert.deepEqual(retryableUploadFiles(files, outcomes).map(({ uri }) => uri), ['failed', 'not-started']);
 });

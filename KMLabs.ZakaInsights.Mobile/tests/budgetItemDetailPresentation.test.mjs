@@ -155,6 +155,9 @@ test('the spend filter uses names only and applies the draft, without changing t
   const render = () => { slot = 0; return BudgetDailySpendView(props); };
   const initial = render();
   assert.equal(initial.type, 'Panel');
+  const chartGroup = find(initial, 'View').find(({ style, children }) => style?.gap === spacing.xs && Array.isArray(children) && children[0]?.type === 'BudgetChartSwitch');
+  assert.ok(chartGroup);
+  assert.ok(find(chartGroup.children, 'BudgetDailySpendPlot').length);
   assert.equal(find(initial, 'ChartValuesDisclosure')[0].expanded, false);
   find(initial, 'ChartValuesDisclosure')[0].onToggle();
   assert.equal(find(render(), 'ChartValuesDisclosure')[0].expanded, true);
@@ -182,6 +185,7 @@ test('breakdown puts Bars and Pie in the same card and uses the same groups, cou
   const bars = render('bar');
   const pie = render('pie');
   assert.equal(bars.type, 'Panel');
+  for (const tree of [bars, pie]) assert.ok(find(tree, 'View').some(({ style, children }) => style?.gap === spacing.xs && Array.isArray(children) && children[0]?.type === 'BudgetChartSwitch'));
   assert.deepEqual(find(bars, 'ChartTrack').map(({ percent }) => percent), [75, 25]);
   assert.equal(find(pie, 'BudgetBreakdownRing')[0].total, 100);
   for (const tree of [bars, pie]) {

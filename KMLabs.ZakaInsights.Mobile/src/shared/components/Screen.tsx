@@ -1,7 +1,6 @@
 import { SuccessToastScope } from '../feedback/SuccessToastScope';
 import { ReactElement, ReactNode } from 'react';
 import {
-  Platform,
   RefreshControlProps,
   StatusBar,
   StyleProp,
@@ -46,7 +45,7 @@ export function Screen({
       chrome={<StatusBar barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} translucent backgroundColor="transparent" />}
       fixedHeader={header}
       footer={footer ? <View style={[styles.footer, { borderTopColor: colors.softBorder }]}>{footer}</View> : undefined}
-      keyboardBehavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      keyboardBehavior="padding"
       scroll={scroll}
       refreshControl={refreshControl}
       scrollProps={{ alwaysBounceVertical: refreshControl ? true : undefined, overScrollMode: refreshControl ? 'always' : 'auto',

@@ -58,3 +58,10 @@ test('history keeps list and chart modes, in-card budget details, refresh and op
   assert.match(source, /navigation.push\('BudgetItemDetail'/);
   assert.match(source, /useLoadRefreshControl\(state.activity, refresh\)/);
 });
+
+test('history places its chart-type switch beside its plot in a tightly spaced group', () => {
+  const source = readFileSync(new URL('../src/features/budgets/presentation/BudgetRecurringHistoryView.tsx', import.meta.url), 'utf8');
+  assert.match(source, /<View style=\{styles.chartGroup\}>\s*<BudgetChartSwitch[\s\S]*?<BudgetHistoryPlot[\s\S]*?<\/View>/);
+  assert.match(source, /chartGroup: \{ gap: spacing.xs \}/);
+  assert.match(source, /<PanelTabs<'list' \| 'charts'> label="Spending history view" level="nested"/);
+});

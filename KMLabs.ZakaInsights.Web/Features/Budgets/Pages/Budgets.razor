@@ -195,7 +195,7 @@
                             <span>Add budget items or import transactions so ZakaInsights can show how this salary is being used.</span>
                         </div>
                     }
-                    else if (!IsSpendBreakdownSelected && BudgetBreakdownItems.Count == 0)
+                    else if (!IsSpendBreakdownSelected && BudgetExpectationItems.Count == 0)
                     {
                         <div class="budget-empty-state">
                             <strong>No salary allocation yet</strong>
@@ -221,7 +221,7 @@
                                     <div>
                                         <span>@item.Name</span>
                                         <strong>@FormatCurrency(item.Amount)</strong>
-                                        <small>@GetBudgetBreakdownPercent(item.Amount).ToString("0.#")% @(budgetBreakdownChartView == BudgetBreakdownChartView.ActualSpend ? "of actual spend" : "of salary")@(item.TransactionCount > 0 ? $" - {item.TransactionCount:N0} transactions" : string.Empty)</small>
+                                        <small>@GetBudgetBreakdownPercent(item.Amount).ToString("0.#")% @(budgetBreakdownChartView == BudgetBreakdownChartView.ActualSpend ? "of actual spend" : "of budgeted spend")@(item.TransactionCount > 0 ? $" - {item.TransactionCount:N0} transactions" : string.Empty)</small>
                                     </div>
                                 }
                             </div>
@@ -244,11 +244,11 @@
                     }
                     else
                     {
-                        <div class="apex-chart-scroll" style="--apex-min-width: @GetBudgetBreakdownChartMinWidth(BudgetBreakdownItems)">
+                        <div class="apex-chart-scroll" style="--apex-min-width: @GetBudgetBreakdownChartMinWidth(BudgetExpectationItems)">
                             <div class="apex-chart-panel">
                                 <ApexCharts.ApexChart @key="SalaryExpectationChartKey" TItem="BudgetBreakdownItem" Height="320" Options="salaryBreakdownChartOptions">
                                     <ApexCharts.ApexPointSeries TItem="BudgetBreakdownItem"
-                                                     Items="BudgetBreakdownItems"
+                                                     Items="BudgetExpectationItems"
                                                      Name="Actual spend"
                                                      SeriesType="ApexCharts.SeriesType.Bar"
                                                      XValue="item => item.Name"

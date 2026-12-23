@@ -111,8 +111,11 @@ test('Budget routes the existing transaction menu locally and reloads the origin
   assert.match(view, /onOpen=\{transactionSheet.open\}/);
   assert.match(view, /<TransactionActionSheet/);
   assert.match(view, /transactionSheet.launch/);
+  assert.match(view, /onClose=\{\(\) => transactionSheet\.close\(\)\} onUpdated=\{refreshAfterTransactionAction\}/);
+  assert.match(view, /refreshAfterMutation\(\)/);
+  assert.match(view, /<Screen key=\{transactionReturnRevision\}/);
   assert.match(view, /useTransactionChangeListener\(routeKey, refreshAfterTransactionAction, refreshAfterTransactionAction\)/);
-  assert.match(view, /navigation.navigate\(route, \{ transaction, originRouteKey: routeKey, split \}\)/);
+  assert.match(view, /navigation.push\(route, \{ transaction, originRouteKey: routeKey, split \}\)/);
   for (const [name, component] of [
     ['Details', 'TransactionDetailsView'], ['OverrideHistory', 'OverrideHistoryView'], ['EditName', 'EditTransactionNameView'],
     ['EditDescription', 'EditTransactionDescriptionView'], ['ChangeCategory', 'ChangeTransactionCategoryView'], ['Split', 'SplitTransactionView'],

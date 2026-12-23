@@ -1,5 +1,5 @@
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { AppTabBar } from 'kmlabs.components.reactnative';
+import { AppTabBar, useKeyboardVisible } from 'kmlabs.components.reactnative';
 import { View } from 'react-native';
 import { MoreMenuAction } from '../../features/more/models/MoreMenuOption';
 import { getActiveMoreDestination, getMoreDestinationRoute } from '../../features/more/navigation/moreMenuNavigation';
@@ -34,6 +34,7 @@ interface MainTabBarProps extends BottomTabBarProps {
 
 export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMore, onMorePress, onSignOutPress, state }: MainTabBarProps) {
   const { colors } = useAppTheme();
+  const keyboardVisible = useKeyboardVisible();
   const focusedKey = getFocusedTabKey(state);
 
   const activeDestination = getActiveMoreDestination(state);
@@ -53,6 +54,8 @@ export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMor
         : { screen, pop: true });
     }
   };
+
+  if (keyboardVisible) return null;
 
   return (
     <>
