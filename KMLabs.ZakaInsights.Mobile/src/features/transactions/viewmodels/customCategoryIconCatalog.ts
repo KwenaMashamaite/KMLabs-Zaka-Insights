@@ -180,7 +180,98 @@ const lifestyleIcons: CustomCategoryIconOption[] = [
     source: require('../../../../assets/category-icons/lifestyle/markets.webp') },
 ];
 
-const artworkOptions: CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...vehicleIcons, ...entertainmentIcons, ...lifestyleIcons, ...personalCareIcons, ...generalIcons, ...miscellaneousIcons];
+// Additional 4×4 atlases keep the persisted icon keys independent of the budget catalogue.
+const educationAtlas = require('../../../../assets/category-icons/education.webp');
+const familyAtlas = require('../../../../assets/category-icons/family.webp');
+const educationChoices = [
+  ["school-fees","School fees","school tuition primary secondary high school private public school fees"],
+  ["university-fees","University and college fees","university varsity college tertiary tuition TVET degree diploma NSFAS"],
+  ["stationery","Stationery","pencils pens erasers ruler notebooks stationery school stationery"],
+  ["textbooks","Textbooks and study materials","textbooks workbooks study guides academic books reading course materials"],
+  ["school-transport","School transport","school bus scholar transport shuttle school lift commute"],
+  ["tutoring","Tutoring and extra lessons","tutor private lessons extra classes maths tutoring academic support"],
+  ["exam-fees","Exam fees","examination testing assessment matric rewrite supplementary exams"],
+  ["online-learning","Online courses","e-learning elearning distance learning course online classes udemy training"],
+  ["school-meals","School meals","lunch lunchbox tuckshop school canteen packed lunch"],
+  ["school-trips","School trips","educational excursion camp field trip outing"],
+  ["school-supplies","School supplies","school bag backpack pencil case bookbag school equipment"],
+  ["admission-fees","Admission and registration","application registration enrolment enrollment admission fees"],
+  ["learning-devices","Learning devices","student tablet laptop computer stylus calculator device"],
+  ["extracurricular","Extracurricular activities","after school sport music arts clubs extra mural extramurals activities"],
+  ["student-accommodation","Student accommodation","student residence res dorm dormitory boarding hostel student housing"],
+  ["certificates","Certificates and qualifications","certificate diploma qualification graduation transcripts professional certification"],
+] as const;
+const familyChoices = [
+  ["baby-essentials","Baby essentials","baby bottle feeding newborn infant essentials dummy pacifier"],
+  ["nappies","Nappies and wipes","diaper nappies wet wipes baby hygiene"],
+  ["baby-food","Baby food and formula","baby formula infant food toddler food puree"],
+  ["baby-equipment","Baby equipment","pram stroller pushchair car seat baby carrier equipment"],
+  ["child-maintenance","Child maintenance","child support maintenance payment parental obligation co parenting allowance"],
+  ["pocket-money","Pocket money","child allowance kids spending money pocket money"],
+  ["toys","Toys and games","kids toys toddler toys teddy bear play games"],
+  ["babysitting","Babysitting","babysitter supervision childcare child minder nanny aftercare"],
+  ["family-support","Family support","parents relatives sibling support remittance dependants family responsibility"],
+  ["elder-care","Elder care","elderly parent grandparent senior care frail care caregiver"],
+  ["family-outings","Family outings","family day out picnic family activities children outings"],
+  ["birthdays","Birthdays","birthday party cake candles celebration kids birthday"],
+  ["family-celebrations","Family celebrations","family occasions gatherings anniversary ceremony invitations party"],
+  ["dependant-health","Dependant health","child medical parent medical dependent dependant care health expenses"],
+  ["family-travel","Family travel","family holiday relative visit children transport family vacation"],
+  ["nursery-furniture","Nursery furniture","baby cot crib nursery furniture changing table bassinet"],
+] as const;
+
+function atlasChoices(group: string, source: BudgetIconOption['source'], choices: readonly (readonly [string, string, string])[]): CustomCategoryIconOption[] {
+  return choices.map(([key, label, keywords], index) => ({
+    key: 'custom-' + key, label, group, keywords, source,
+    sprite: { column: index % customCategoryAtlasColumns, row: Math.floor(index / customCategoryAtlasColumns) },
+  }));
+}
+
+const educationIcons = atlasChoices('Education', educationAtlas, educationChoices);
+const familyIcons = atlasChoices('Family', familyAtlas, familyChoices);
+
+const professionalAtlas = require('../../../../assets/category-icons/professional-development.webp');
+const subscriptionsAtlas = require('../../../../assets/category-icons/subscriptions.webp');
+const professionalChoices = [
+  ["professional-certification","Professional certification","professional industry certification certification fee accreditation credentials AWS Azure Microsoft CompTIA"],
+  ["certification-exams","Certification exams","professional certification test exam voucher testing proctored exam"],
+  ["exam-preparation","Exam preparation","certification study prep revision practice exams study materials"],
+  ["workplace-training","Workplace training","employee training employer work on the job corporate learning skills development"],
+  ["workshops","Workshops","practical workshops hands-on training masterclass"],
+  ["professional-conferences","Professional conferences","conference convention summit industry event speaker networking seminar"],
+  ["professional-membership","Professional membership","professional body association membership institute annual dues SAICA ECSA"],
+  ["professional-licences","Professional licences and registration","professional license registration practicing licence council renewal HPCSA SACE"],
+  ["cpd","Continuing professional development (CPD)","CPD continuing professional development credits points hours continuous education"],
+  ["technical-bootcamps","Technical bootcamps","coding bootcamp developer technical training programming engineering"],
+  ["career-coaching","Career coaching","mentoring coaching career counselling guidance professional development"],
+  ["leadership-development","Leadership development","management training leadership team lead supervisor development executive training"],
+  ["professional-learning","Professional learning platforms","professional learning subscription training platform Pluralsight LinkedIn learning"],
+  ["industry-publications","Industry publications","research professional journal industry publications standards journals"],
+  ["skills-assessment","Skills assessments","competency assessment aptitude test skills evaluation proficiency test"],
+  ["apprenticeships","Apprenticeships and learnerships","apprenticeship learnership trade qualification vocational training internship"],
+] as const;
+const subscriptionChoices = [
+  ["video-subscription","Video and TV subscription","streaming Netflix DSTV Showmax Disney movies video recurring"],
+  ["music-subscription","Music subscription","Spotify Apple Music YouTube music streaming audio recurring"],
+  ["gaming-subscription","Gaming subscription","Xbox Game Pass PlayStation Plus Nintendo gaming subscription"],
+  ["cloud-storage-subscription","Cloud storage subscription","cloud backup iCloud Google One Dropbox OneDrive storage recurring"],
+  ["software-subscription","Software subscription","software applications SaaS Microsoft 365 Adobe app license subscription"],
+  ["ai-subscription","AI subscription","AI artificial intelligence ChatGPT Claude Gemini Copilot assistant subscription"],
+  ["news-subscription","News and magazines subscription","newspaper journalism news digital magazine subscription"],
+  ["gym-membership","Gym and fitness membership","gym fitness club yoga pilates exercise membership recurring"],
+  ["mobile-subscription","Mobile subscription","cellphone mobile plan contract airtime data monthly"],
+  ["internet-subscription","Internet subscription","fibre wifi broadband ISP internet monthly recurring"],
+  ["vpn-subscription","VPN and privacy subscription","VPN virtual private network privacy security recurring"],
+  ["hosting-subscription","Web hosting subscription","server cloud hosting domain website VPS hosting development recurring"],
+  ["learning-subscription","Learning subscription","online classes learning platform education courses subscription"],
+  ["reading-subscription","E-books and audiobooks subscription","Kindle Audible ebooks audiobook book reading recurring subscription"],
+  ["delivery-membership","Delivery membership","delivery membership shipping free delivery recurring online shopping"],
+  ["meal-kit-subscription","Meal kit subscription","meal kit weekly groceries subscription food box recurring meals"],
+] as const;
+const professionalIcons = atlasChoices('Education', professionalAtlas, professionalChoices);
+const subscriptionIcons = atlasChoices('Subscriptions', subscriptionsAtlas, subscriptionChoices);
+
+const artworkOptions: CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...vehicleIcons, ...entertainmentIcons, ...lifestyleIcons, ...personalCareIcons, ...educationIcons, ...professionalIcons, ...familyIcons, ...subscriptionIcons, ...generalIcons, ...miscellaneousIcons];
 const sectionOrder = new Map(Object.keys(sectionBudgetKeys).map((section, index) => [section, index]));
 const sectionRank = (section: string) => sectionOrder.get(section) ?? sectionOrder.size;
 export const customCategoryIcons: readonly CustomCategoryIconOption[] = artworkOptions

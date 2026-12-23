@@ -18,7 +18,7 @@ const illustrationByCategory = new Map([
 
 export function TransactionCategoryArtwork({ category, icon, size = 34 }: { category: string; icon?: string; size?: number }) {
   const key = category.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  const granular = icon?.startsWith('custom-') ? findCustomCategoryIcon(icon) : !icon ? findCustomCategoryIcon('custom-' + key) : undefined;
+  const granular = icon && icon !== 'category' ? findCustomCategoryIcon(icon) : !icon ? findCustomCategoryIcon('custom-' + key) : undefined;
   if (granular?.sprite) {
     const { column, row } = granular.sprite;
     return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"

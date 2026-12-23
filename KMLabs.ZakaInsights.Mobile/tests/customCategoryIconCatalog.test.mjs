@@ -29,9 +29,9 @@ test('custom category icons cover the suggested individual examples without chan
 
 test('sprite coordinates are unique and bounded, and granular keywords work after normalization', () => {
   const { customCategoryIcons, customCategoryAtlasColumns: columns, searchCustomCategoryIcons: search } = catalog;
-  const sprites = customCategoryIcons.flatMap((icon) => icon.sprite ? [icon.sprite] : []);
-  assert.equal(sprites.length, 16);
-  assert.equal(new Set(sprites.map(({ row, column }) => row + ':' + column)).size, 16);
+  const sprites = customCategoryIcons.flatMap((icon) => icon.sprite ? [{ ...icon.sprite, source: icon.source }] : []);
+  assert.equal(sprites.length, 80);
+  assert.equal(new Set(sprites.map(({ source, row, column }) => source + ':' + row + ':' + column)).size, sprites.length);
   assert.ok(sprites.every(({ row, column }) => row >= 0 && column >= 0 && row < columns && column < columns));
   assert.ok(search('car  vâlet').some(({ key }) => key === 'custom-car-wash'));
   assert.ok(search('wi-fi').some(({ key }) => key === 'custom-broadband'));
@@ -206,4 +206,174 @@ test('the transaction catalogue audits all reused icons into separate, predictab
   assert.equal(budget.findBudgetIcon('utilities').group, 'Home and bills');
   assert.deepEqual(search('utilities').filter(({ group }) => group === 'Utilities').map(({ key }) => key).sort(),
     ['electricity', 'municipal', 'solar', 'water']);
+});
+
+test('Education and Family have comprehensive distinct icons with stable searchable keys', () => {
+  const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search, customCategoryIcons } = catalog;
+  const choices = {
+  "Education": [
+    [
+      "school-fees",
+      "School fees"
+    ],
+    [
+      "university-fees",
+      "University and college fees"
+    ],
+    [
+      "stationery",
+      "Stationery"
+    ],
+    [
+      "textbooks",
+      "Textbooks and study materials"
+    ],
+    [
+      "school-transport",
+      "School transport"
+    ],
+    [
+      "tutoring",
+      "Tutoring and extra lessons"
+    ],
+    [
+      "exam-fees",
+      "Exam fees"
+    ],
+    [
+      "online-learning",
+      "Online courses"
+    ],
+    [
+      "school-meals",
+      "School meals"
+    ],
+    [
+      "school-trips",
+      "School trips"
+    ],
+    [
+      "school-supplies",
+      "School supplies"
+    ],
+    [
+      "admission-fees",
+      "Admission and registration"
+    ],
+    [
+      "learning-devices",
+      "Learning devices"
+    ],
+    [
+      "extracurricular",
+      "Extracurricular activities"
+    ],
+    [
+      "student-accommodation",
+      "Student accommodation"
+    ],
+    [
+      "certificates",
+      "Certificates and qualifications"
+    ]
+  ],
+  "Family": [
+    [
+      "baby-essentials",
+      "Baby essentials"
+    ],
+    [
+      "nappies",
+      "Nappies and wipes"
+    ],
+    [
+      "baby-food",
+      "Baby food and formula"
+    ],
+    [
+      "baby-equipment",
+      "Baby equipment"
+    ],
+    [
+      "child-maintenance",
+      "Child maintenance"
+    ],
+    [
+      "pocket-money",
+      "Pocket money"
+    ],
+    [
+      "toys",
+      "Toys and games"
+    ],
+    [
+      "babysitting",
+      "Babysitting"
+    ],
+    [
+      "family-support",
+      "Family support"
+    ],
+    [
+      "elder-care",
+      "Elder care"
+    ],
+    [
+      "family-outings",
+      "Family outings"
+    ],
+    [
+      "birthdays",
+      "Birthdays"
+    ],
+    [
+      "family-celebrations",
+      "Family celebrations"
+    ],
+    [
+      "dependant-health",
+      "Dependant health"
+    ],
+    [
+      "family-travel",
+      "Family travel"
+    ],
+    [
+      "nursery-furniture",
+      "Nursery furniture"
+    ]
+  ]
+};
+  for (const [section, pairs] of Object.entries(choices)) {
+    const icons = pairs.map(([key, label]) => {
+      const option = find('custom-' + key);
+      assert.equal(option.group, section);
+      assert.equal(option.label, label);
+      assert.ok(search(label).some(({ key }) => key === option.key));
+      assert.equal(budget.findBudgetIcon(option.key), undefined);
+      return option;
+    });
+    const unique = icons.map(({ source, sprite }) => source + ':' + (sprite ? sprite.row + ':' + sprite.column : 'single'));
+    assert.equal(new Set(unique).size, pairs.length);
+    assert.ok(customCategoryIcons.filter(({ group }) => group === section).length >= 18);
+  }
+});
+
+test('professional Education and Subscriptions cover distinct, searchable category illustrations', () => {
+  const { findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  const collections = {"Education":[["professional-certification","Professional certification"],["certification-exams","Certification exams"],["exam-preparation","Exam preparation"],["workplace-training","Workplace training"],["workshops","Workshops"],["professional-conferences","Professional conferences"],["professional-membership","Professional membership"],["professional-licences","Professional licences and registration"],["cpd","Continuing professional development (CPD)"],["technical-bootcamps","Technical bootcamps"],["career-coaching","Career coaching"],["leadership-development","Leadership development"],["professional-learning","Professional learning platforms"],["industry-publications","Industry publications"],["skills-assessment","Skills assessments"],["apprenticeships","Apprenticeships and learnerships"]],"Subscriptions":[["video-subscription","Video and TV subscription"],["music-subscription","Music subscription"],["gaming-subscription","Gaming subscription"],["cloud-storage-subscription","Cloud storage subscription"],["software-subscription","Software subscription"],["ai-subscription","AI subscription"],["news-subscription","News and magazines subscription"],["gym-membership","Gym and fitness membership"],["mobile-subscription","Mobile subscription"],["internet-subscription","Internet subscription"],["vpn-subscription","VPN and privacy subscription"],["hosting-subscription","Web hosting subscription"],["learning-subscription","Learning subscription"],["reading-subscription","E-books and audiobooks subscription"],["delivery-membership","Delivery membership"],["meal-kit-subscription","Meal kit subscription"]]};
+  for (const [section, choices] of Object.entries(collections)) {
+    const cells = choices.map(([key, label]) => {
+      const option = find('custom-' + key);
+      assert.equal(option.group, section);
+      assert.equal(option.label, label);
+      assert.ok(search(label).some(item => item.key === option.key));
+      assert.equal(budget.findBudgetIcon(option.key), undefined);
+      return option.source + ':' + option.sprite.row + ':' + option.sprite.column;
+    });
+    assert.equal(new Set(cells).size, choices.length);
+  }
+  assert.ok(search('certification').some(({ key }) => key === 'custom-professional-certification'));
+  assert.ok(search('CPD').some(({ key }) => key === 'custom-cpd'));
+  assert.ok(search('ChatGPT').some(({ key }) => key === 'custom-ai-subscription'));
 });

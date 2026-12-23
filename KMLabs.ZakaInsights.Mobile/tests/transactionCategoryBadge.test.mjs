@@ -16,8 +16,16 @@ const compile = (url, resolve) => {
 };
 
 const catalog = file('features/budgets/viewmodels/budgetIconCatalog.ts');
-const { findBudgetIcon } = compile(catalog, (path) => {
+const budgetCatalog = compile(catalog, (path) => {
   assert.ok(existsSync(new URL(path, catalog)), path);
+  return path.split('/').at(-1);
+});
+
+const { findBudgetIcon } = budgetCatalog;
+const customCatalog = file('features/transactions/viewmodels/customCategoryIconCatalog.ts');
+const customCategoryIconCatalog = compile(customCatalog, (path) => {
+  if (path.endsWith('budgetIconCatalog')) return budgetCatalog;
+  assert.ok(existsSync(new URL(path, customCatalog)), path);
   return path.split('/').at(-1);
 });
 
@@ -33,7 +41,7 @@ for (const mode of ['light', 'dark']) {
         AppThemeProvider: { useAppTheme: () => ({ colors }) },
         layoutTokens: { radius: {}, spacing: {}, typography: {} },
         budgetIconCatalog: { findBudgetIcon },
-        customCategoryIconCatalog: { customCategoryAtlasColumns: 4, findCustomCategoryIcon: (key) => key === 'custom-car-wash' ? { source: 'granular.webp', sprite: { column: 1, row: 2 } } : undefined },
+        customCategoryIconCatalog,
       };
       return modules[path] ?? modules[path.split('/').at(-1)];
     });
@@ -41,13 +49,27 @@ for (const mode of ['light', 'dark']) {
     const sprite = TransactionCategoryArtwork({ category: 'My car', icon: 'custom-car-wash', size: 20 });
     assert.equal(sprite.props.style.overflow, 'hidden');
     assert.deepEqual(sprite.props.children.props.style, { position: 'absolute', width: 80, height: 80, left: -20, top: -40 });
+    for (const option of customCategoryIconCatalog.customCategoryIcons) {
+      const artwork = TransactionCategoryArtwork({ category: 'Transfer', icon: option.key, size: 20 });
+      if (option.sprite) {
+        assert.equal(artwork.type, 'View', option.key);
+        const image = artwork.props.children;
+        assert.equal(image.props.source, option.source, option.key);
+        assert.equal(image.props.style.left, -option.sprite.column * 20, option.key);
+        assert.equal(image.props.style.top, -option.sprite.row * 20, option.key);
+      } else {
+        assert.equal(artwork.type, 'Image', option.key);
+        assert.equal(artwork.props.source, option.source, option.key);
+      }
+    }
+    assert.equal(TransactionCategoryArtwork({ category: 'Unrecognised label', icon: 'unknown-icon' }).props.name, 'category');
     const preferred = render({ category: 'Preferred category' });
     assert.equal(preferred.props.children[0].props.icon, 'custom-car-wash');
     for (const [label, expected] of [
       ['Fees', 'bank-fees.webp'], ['Home Support', 'home.webp'], ['Cellphone', 'phone.webp'],
       ['E‑hailing', 'ride-hailing.webp'], ['Public Transport', 'public-transport.webp'],
       ['Takeaways', 'takeaways.webp'], ['Salary', 'income.webp'], ['Car Ownership', 'car-maintenance.webp'], ['Account Payment Received', 'receipt'], ['Transfer', 'transfer'], ['Debit Order', 'receipt'],
-      ['My custom category', 'category'], ['Uncategorised', 'category'], ['', 'category'],
+      ['My custom category', 'category'], ['Uncategorised', 'tag.webp'], ['', 'tag.webp'],
     ]) {
       const badge = render({ category: label });
       const [icon, text] = badge.props.children;
