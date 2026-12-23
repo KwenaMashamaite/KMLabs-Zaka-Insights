@@ -1571,6 +1571,36 @@
             @if (!editingBudgetPeriodId.HasValue)
             {
                 <MudText Typo="Typo.body2">If a payslip is available, its net pay is suggested. You can change it or enter your own amount.</MudText>
+                @if (recurringItemDrafts.Count > 0)
+                {
+                    <MudText Typo="Typo.h6">Recurring budget items</MudText>
+                    <MudText Typo="Typo.body2">Choose which items to carry over from the previous period and adjust their amounts if needed.</MudText>
+                    @foreach (var draft in recurringItemDrafts)
+                    {
+                        <div class="budget-form-grid" @key="draft.Item.Id">
+                            <label class="budget-recurring-row">
+                                <MudSwitch T="bool" @bind-Value="draft.Selected" Color="Color.Primary" Disabled="@isSavingSalary" />
+                                <div>
+                                    <strong>@draft.Item.Name</strong>
+                                    @if (draft.Item.ParentItemId is int parentId)
+                                    {
+                                        <span>Included in @(recurringItemDrafts.FirstOrDefault(parent => parent.Item.Id == parentId)?.Item.Name) when both are selected</span>
+                                    }
+                                </div>
+                            </label>
+                            @if (draft.Selected)
+                            {
+                                <MudNumericField T="decimal?" Label="Amount" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                                 Min="0" Immediate="true" @bind-Value="draft.Amount" Disabled="@isSavingSalary" />
+                            }
+                        </div>
+                    }
+                    <MudText Typo="Typo.subtitle1">Total recurring allocation: @FormatCurrency(RecurringAllocationTotal)</MudText>
+                    @if (RecurringAllocationError is { } recurringError)
+                    {
+                        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">@recurringError</MudAlert>
+                    }
+                }
             }
 
             <div class="modal-actions">
@@ -1626,6 +1656,10 @@
                 <span>@FormatMonth(salaryFromMonth ?? DateTime.Today) budget</span>
                 <strong>@FormatCurrency(salaryAmount ?? 0m)</strong>
                 <small>Pay day: @(salaryPayDay ?? 1)</small>
+                @if (recurringItemDrafts.Count > 0)
+                {
+                    <small>@recurringItemDrafts.Count(draft => draft.Selected) recurring items · @FormatCurrency(RecurringAllocationTotal) planned</small>
+                }
             </div>
 
             <div class="modal-actions">

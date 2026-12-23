@@ -339,6 +339,68 @@ public sealed class BudgetServiceTests
     }
 
     [Test]
+    public async Task CreateBudgetAsync_WhenRecurringItemsExceedAmount_RejectsWithoutSavingPeriod()
+    {
+        var month = GetActiveSalaryMonth(PayDay).AddMonths(-1);
+        var source = CreateBudgetEntity(1, CurrentUserId, month.AddMonths(-1));
+        var recurring = CreateBudgetItemEntity(1, CurrentUserId, source, source.FromMonth);
+        recurring.Amount = 150m;
+        recurring.IsRecurring = true;
+        _budgetsDb.AddRange(source, recurring);
+        await _budgetsDb.SaveChangesAsync();
+
+        var proposal = await _service.GetBudgetPeriodProposalAsync(month);
+        Assert.That(proposal.RecurringItems!.Single().Id, Is.EqualTo(recurring.Id));
+        var error = Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _service.CreateBudgetAsync(new CreateBudgetRequest(100m, PayDay, month, month, true)));
+
+        Assert.That(error!.Message, Does.Contain("recurring items exceed"));
+        Assert.That(await _budgetsDb.Budgets.AsNoTracking().AnyAsync(item => item.FromMonth == month), Is.False);
+        Assert.That(await _budgetsDb.BudgetItems.AsNoTracking().AnyAsync(item => item.BudgetMonth == month), Is.False);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task CreateBudgetAsync_WhenRecurringSelectionIsProvided_CopiesOnlySelectedAdjustedItems(bool futurePeriod)
+    {
+        var month = GetActiveSalaryMonth(PayDay).AddMonths(futurePeriod ? 2 : -1);
+        var source = CreateBudgetEntity(1, CurrentUserId, month.AddMonths(-1));
+        var first = CreateBudgetItemEntity(1, CurrentUserId, source, source.FromMonth);
+        first.Amount = 220m;
+        first.IsRecurring = true;
+        var second = CreateBudgetItemEntity(2, CurrentUserId, source, source.FromMonth);
+        second.Name = "Transport";
+        second.Amount = 140m;
+        second.IsRecurring = true;
+        _budgetsDb.AddRange(source, first, second);
+        await _budgetsDb.SaveChangesAsync();
+
+        await _service.CreateBudgetAsync(new CreateBudgetRequest(100m, PayDay, month, month, true,
+            [new RecurringBudgetItemSelection(first.Id, 90m)]));
+
+        var items = await _budgetsDb.BudgetItems.AsNoTracking().Where(item => item.BudgetMonth == month).ToListAsync();
+        Assert.That(items.Count(item => item.IsSystemGenerated), Is.EqualTo(futurePeriod ? 0 : 2));
+        Assert.That(items.Single(item => !item.IsSystemGenerated).Name, Is.EqualTo(first.Name));
+        Assert.That(items.Single(item => !item.IsSystemGenerated).Amount, Is.EqualTo(90m));
+    }
+
+    [Test]
+    public async Task CreateBudgetAsync_WhenRecurringSelectionIsEmpty_DoesNotCopyAtPeriodStart()
+    {
+        var month = GetActiveSalaryMonth(PayDay);
+        var source = CreateBudgetEntity(1, CurrentUserId, month.AddMonths(-1));
+        var item = CreateBudgetItemEntity(1, CurrentUserId, source, source.FromMonth);
+        item.IsRecurring = true;
+        _budgetsDb.AddRange(source, item);
+        await _budgetsDb.SaveChangesAsync();
+
+        await _service.CreateBudgetAsync(new CreateBudgetRequest(100m, PayDay, month, month, true, []));
+        await _service.CreateStartedBudgetPeriodsAsync();
+        Assert.That(await _budgetsDb.BudgetItems.AsNoTracking()
+            .AnyAsync(candidate => candidate.BudgetMonth == month && !candidate.IsSystemGenerated), Is.False);
+    }
+
+    [Test]
     public async Task CreateBudgetAsync_WhenFuturePeriodHasNotStarted_LeavesInitializationScheduled()
     {
         var month = GetActiveSalaryMonth(PayDay).AddMonths(2);

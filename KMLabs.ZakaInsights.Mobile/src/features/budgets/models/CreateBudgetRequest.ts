@@ -4,4 +4,10 @@ export interface CreateBudgetRequest {
   fromMonth: string;
   toMonth: string;
   confirmed: boolean;
+  recurringItems?: RecurringBudgetItemSelection[];
+}
+
+export interface RecurringBudgetItemSelection {
+  id: number;
+  amount: number;
 }
