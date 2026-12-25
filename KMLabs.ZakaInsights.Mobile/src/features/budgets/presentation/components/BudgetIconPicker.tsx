@@ -8,7 +8,7 @@ import { SheetActionFooter } from '../../../../shared/components/SheetActionFoot
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import type { BudgetIconOption } from '../../models/BudgetIconOption';
-import { findBudgetIcon, searchBudgetIcons } from '../../viewmodels/budgetIconCatalog';
+import { findBudgetItemIcon, searchBudgetItemIcons } from '../../viewmodels/budgetItemIconCatalog';
 import { BudgetItemIcon } from './BudgetItemIcon';
 
 export function BudgetIconPicker({ selected, onSelect, onClose, actionLabel = 'Done' }: {
@@ -20,10 +20,10 @@ export function BudgetIconPicker({ selected, onSelect, onClose, actionLabel = 'D
   const { colors } = useAppTheme();
   const [query, setQuery] = useState('');
   const [draft, setDraft] = useState(selected);
-  const draftOption = findBudgetIcon(draft);
+  const draftOption = findBudgetItemIcon(draft);
   const groups = useMemo(() => {
     const byGroup = new Map<string, BudgetIconOption[]>();
-    for (const option of searchBudgetIcons(query)) {
+    for (const option of searchBudgetItemIcons(query)) {
       const entries = byGroup.get(option.group) ?? [];
       entries.push(option);
       byGroup.set(option.group, entries);
