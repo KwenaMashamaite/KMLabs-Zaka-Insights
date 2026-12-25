@@ -29,7 +29,7 @@ import type { BudgetItem } from '../models/BudgetItem';
 import type { IBudgetsApiClient } from '../services/IBudgetsApiClient';
 import { groupMatchingRules } from '../viewmodels/budgetItemFormRules';
 import { formatCurrency, formatLongMonth } from '../viewmodels/budgetFormatting';
-import { resolveBudgetIcon } from '../viewmodels/budgetIconCatalog';
+import { resolveBudgetItemIcon } from '../viewmodels/budgetItemIconCatalog';
 import { canonicalBudgetMonth } from '../viewmodels/budgetPeriodRules';
 import { useBudgetItemFormViewModel } from '../viewmodels/useBudgetItemFormViewModel';
 import { getBudgetKey } from '../viewmodels/useBudgetsOverviewViewModel';
@@ -304,7 +304,7 @@ export function BudgetItemFormView({ budget, budgetItem, client, items, navigati
               leading={<ControlIcon name="calendar" size={18} color={colors.muted} />} onPress={() => setPicker('to')} /></View>
           </View>
           {model.datesError ? <FeedbackNotice title={model.datesError} compact /> : null}
-          <BudgetSetupField label="Icon" value={resolveBudgetIcon(model.icon).label}
+          <BudgetSetupField label="Icon" value={resolveBudgetItemIcon(model.icon).label}
             leading={<BudgetItemIcon icon={model.icon} size={28} />} onPress={() => setPicker('icon')} />
           <Panel style={styles.choices}>
             <WizardToggle label="Minimum target" description={minimumHelp} enabled={model.isMinimumAmount} onChange={model.setIsMinimumAmount}

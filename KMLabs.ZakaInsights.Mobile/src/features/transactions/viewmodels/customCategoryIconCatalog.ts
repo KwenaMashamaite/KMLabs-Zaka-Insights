@@ -55,7 +55,7 @@ const personalCareIcons: CustomCategoryIconOption[] = [
     source: require('../../../../assets/category-icons/personal-care/hair-products.webp') },
 ];
 
-// Browsing sections for transaction artwork only. The budget picker keeps its own groups.
+// Browsing sections for the shared financial illustrations.
 const sectionBudgetKeys: Readonly<Record<string, readonly string[]>> = {
   'Food': ['groceries', 'dining', 'takeaways', 'coffee'],
   'Household': ['household', 'laundry'],
