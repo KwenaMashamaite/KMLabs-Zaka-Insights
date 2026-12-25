@@ -85,7 +85,13 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 periodStart,
                 periodEnd,
                 kind,
-                IsStored: true);
+                IsStored: true)
+            {
+                DocumentMonth = document.DocumentMonth,
+                Provider = document.Provider,
+                AccountType = document.AccountType,
+                AccountLastFour = document.AccountLastFour
+            };
         }
 
         private static string FormatStatementDescription(

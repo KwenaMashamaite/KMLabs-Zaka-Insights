@@ -21,4 +21,17 @@ public sealed record GeneratedDocumentInfo(
     DateTime PeriodStart,
     DateTime PeriodEnd,
     DocumentKind Kind = DocumentKind.Budget,
-    bool IsStored = false);
+    bool IsStored = false)
+{
+    /// <summary>The represented month of a retained document, independent of its date range.</summary>
+    public DateTime? DocumentMonth { get; init; }
+
+    /// <summary>The retained document provider.</summary>
+    public string? Provider { get; init; }
+
+    /// <summary>The linked account type, if known.</summary>
+    public string? AccountType { get; init; }
+
+    /// <summary>The last four digits of the linked account, if known.</summary>
+    public string? AccountLastFour { get; init; }
+}

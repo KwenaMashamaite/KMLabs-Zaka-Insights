@@ -23,4 +23,11 @@ public sealed record StoredDocumentInfo(
     DateTime DocumentMonth,
     DateTime CreatedAtUtc,
     DateTime? PeriodStart = null,
-    DateTime? PeriodEnd = null);
+    DateTime? PeriodEnd = null)
+{
+    /// <summary>The linked account type, when a single account can be identified.</summary>
+    public string? AccountType { get; init; }
+
+    /// <summary>The last four digits of that account, when available.</summary>
+    public string? AccountLastFour { get; init; }
+}

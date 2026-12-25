@@ -30,10 +30,11 @@ interface ProtectedPdfViewProps<T> {
   read: (signal: AbortSignal) => Promise<ArrayBuffer | PdfFile<T> | null>;
   onBack: () => void;
   actions?: ReactNode;
+  downloadOnly?: boolean;
   presentation?: { description: string; renderPreview: (preview: T) => ReactNode };
 }
 
-export function ProtectedPdfView<T>({ scope, title, subtitle, fileName, passwordClient, read, onBack, actions, presentation }: ProtectedPdfViewProps<T>) {
+export function ProtectedPdfView<T>({ scope, title, subtitle, fileName, passwordClient, read, onBack, actions, presentation, downloadOnly = false }: ProtectedPdfViewProps<T>) {
   const [password, setPassword] = useState(false);
   const [busy, setBusy] = useState<PdfAction>();
   const [error, setError] = useState<string>();
@@ -61,13 +62,13 @@ export function ProtectedPdfView<T>({ scope, title, subtitle, fileName, password
     const exportName = file.fileName ?? fileName;
     try {
       if (action === 'download') {
-        const result = await downloadNativePdf(file.bytes, exportName);
+        const result = await downloadNativePdf(file.bytes, exportName, !downloadOnly);
         if (result === 'saved') setSaved(true);
         else if (result === 'unavailable' || result === 'failed') setError('Couldn’t save this PDF. Try choosing a different folder.');
         return;
       }
       const outcome = await openNativePdf(file.bytes, action, exportName);
-      if (outcome !== 'opened') setError(action === 'preview' ? (presentation ? 'Couldn’t open a PDF viewer. Try Download PDF to save the file.'
+      if (outcome !== 'opened') setError(action === 'preview' ? ((presentation || downloadOnly) ? 'Couldn’t open a PDF viewer. Try Download PDF to save the file.'
         : 'Couldn’t open a PDF viewer. Try Download / share to open or save the file.')
         : 'Couldn’t share this PDF. Check whether file sharing is available on this device.');
     } catch {
@@ -78,14 +79,14 @@ export function ProtectedPdfView<T>({ scope, title, subtitle, fileName, password
     }
   }
 
-  return <Screen backdrop="home" header={<ScreenHeader title={title} description={presentation?.description ?? 'Preview or share the retained PDF.'}
+  return <Screen backdrop="home" header={<ScreenHeader title={title} description={presentation?.description ?? (downloadOnly ? 'Preview or download the PDF.' : 'Preview or share the retained PDF.')}
     subtitle={subtitle} onBack={busy ? undefined : onBack} />}
     refreshControl={busy ? undefined : refreshControl}
     footer={presentation ? <ActionButton label="Download PDF" icon="download" busy={busy === 'download'} disabled={!enabled} onPress={() => { void open('download'); }} />
       : <View style={{ gap: spacing.sm }}>
         {Platform.OS === 'android' ? <ActionButton label="Preview PDF" variant="secondary" busy={busy === 'preview'} disabled={!enabled}
           onPress={() => { void open('preview'); }} /> : null}
-        <ActionButton label="Download / share" busy={busy === 'share'} disabled={!enabled} onPress={() => { void open('share'); }} />
+        <ActionButton label={downloadOnly ? "Download PDF" : "Download / share"} icon="download" busy={busy === (downloadOnly ? 'download' : 'share')} disabled={!enabled} onPress={() => { void open(downloadOnly ? 'download' : 'share'); }} />
       </View>}>
     <LoadBoundary state={state} loadingLabel="Loading the retained PDF" failureTitle="Couldn’t load the PDF" empty={state.data?.kind === 'missing'}
       emptyTitle="PDF unavailable" emptyMessage="This document no longer has an accessible retained PDF." onRetry={refresh}>
