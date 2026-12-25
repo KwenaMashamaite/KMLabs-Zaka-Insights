@@ -40,6 +40,7 @@ type LibraryState = { kind: 'password' } | { kind: 'ready'; documents: LibraryDo
 const groups: { value: LibraryDocumentGroup; label: string; empty: string; search: string }[] = [
   { value: 'budgets', label: 'Budget reports', empty: 'No budget reports available', search: 'Search budget reports' },
   { value: 'payslips', label: 'Payslips', empty: 'No payslips available', search: 'Search payslips' },
+  { value: 'carFinance', label: 'Car finance', empty: 'No car finance statements available', search: 'Search car finance statements' },
   { value: 'statements', label: 'Statements', empty: 'No statements available', search: 'Search statements' },
 ];
 
@@ -84,7 +85,7 @@ export function DocumentLibraryView({ client, passwordClient, onBack, pdf, email
               message={query.trim() ? 'Try another name, file name or description.' : 'Documents of this type will appear when available.'} actionLabel={query.trim() ? 'Clear search' : undefined} onAction={() => setQuery('')} /> : null}
             {sections.map((section, index) => {
               const key = group + ':' + section.key;
-              const open = expanded[key] ?? (Boolean(query.trim()) || index < (group === 'statements' ? 2 : 1));
+              const open = expanded[key] ?? (Boolean(query.trim()) || index < ((group === 'statements' || group === 'carFinance') ? 2 : 1));
               return <View key={key} style={styles.section}>
                 <Pressable accessibilityRole="button" accessibilityLabel={section.label + ', ' + section.documents.length + ' documents'} accessibilityState={{ expanded: open }}
                   onPress={() => setExpanded((old) => ({ ...old, [key]: !open }))} style={styles.sectionHeading}>

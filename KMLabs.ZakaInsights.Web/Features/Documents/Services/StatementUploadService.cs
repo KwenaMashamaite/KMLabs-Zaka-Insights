@@ -53,6 +53,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
         ];
 
         /// <inheritdoc />
+        public IReadOnlyList<StatementProviderOption> CarFinanceProviders { get; } =
+        [new("volkswagen-financial-services", "Volkswagen Financial Services", "Car finance statements.",
+            "api/loans/car-finance/import/volkswagen-financial-services", "api/loans/car-finance/import/volkswagen-financial-services")];
+
         public IReadOnlyList<BenefitUploadOption> Benefits { get; } =
         [
             new(
@@ -178,6 +182,39 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
                 results.Count,
                 "benefit statement",
                 "benefit statements");
+
+            return new StatementUploadResult(importedCount > 0, message, results);
+        }
+
+        /// <inheritdoc />
+        public async Task<StatementUploadResult> UploadCarFinanceAsync(
+            StatementProviderOption provider,
+            IReadOnlyCollection<IBrowserFile> files,
+            CancellationToken ct = default)
+        {
+            var results = new List<StatementUploadFileResult>();
+
+            foreach (var file in files)
+            {
+                try
+                {
+                    var result = await UploadFileAsync(provider, file, ct);
+                    results.Add(new StatementUploadFileResult(file.Name, result.Success, result.Message));
+                }
+                catch (Exception ex)
+                {
+                    results.Add(new StatementUploadFileResult(file.Name, false, ex.Message));
+                }
+            }
+
+            var importedCount = results.Count(result => result.Success);
+            var failedCount = results.Count - importedCount;
+            var message = FormatUploadMessage(
+                importedCount,
+                failedCount,
+                results.Count,
+                "car finance statement",
+                "car finance statements");
 
             return new StatementUploadResult(importedCount > 0, message, results);
         }

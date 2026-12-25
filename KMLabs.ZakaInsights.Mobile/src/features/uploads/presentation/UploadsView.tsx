@@ -106,7 +106,7 @@ export function UploadsView({ session }: UploadsViewProps) {
     <Screen
       edges={['top', 'right', 'left']}
       refreshControl={busy ? undefined : refresh}
-      header={<ScreenHeader title="Uploads" description="Import files from your bank or employer." />}
+      header={<ScreenHeader title="Uploads" description="Import files from your bank, employer or finance provider." />}
       footer={showWorkspace && count > 0 && !viewModel.isUploading ? <SheetActionFooter>
         <ActionButton label="Add files" icon="plus" variant="secondary" busy={viewModel.isPicking}
           disabled={busy || count >= maxUploadFiles} onPress={viewModel.pickFiles} />

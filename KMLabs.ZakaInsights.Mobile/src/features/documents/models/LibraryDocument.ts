@@ -14,4 +14,4 @@ export interface LibraryDocument {
   accountLastFour?: string | null;
 }
 
-export type LibraryDocumentGroup = 'budgets' | 'payslips' | 'statements';
+export type LibraryDocumentGroup = 'budgets' | 'payslips' | 'statements' | 'carFinance';

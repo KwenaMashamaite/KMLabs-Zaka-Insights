@@ -35,7 +35,7 @@ export function DocumentActionSheet({ document, client, pdf, passwordClient, ema
   usePreventRemove(!!busy, () => {});
   useEffect(() => () => flight.current?.abort(), []);
   const group = libraryDocumentGroup(document);
-  const title = group === 'budgets' ? 'Budget report' : group === 'payslips' ? 'Payslip' : 'Bank statement';
+  const title = group === 'budgets' ? 'Budget report' : group === 'payslips' ? 'Payslip' : group === 'carFinance' ? 'Car finance statement' : 'Bank statement';
 
   async function open(action: PdfAction) {
     if (flight.current || email.busy || !documentPdfPath(document)) return;

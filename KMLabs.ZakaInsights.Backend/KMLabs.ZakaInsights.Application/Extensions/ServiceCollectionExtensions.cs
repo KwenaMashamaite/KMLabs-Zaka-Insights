@@ -63,6 +63,8 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<IDiscoveryBankService, DiscoveryBankService>();
             services.AddScoped<ICapitecBankService, CapitecBankService>();
             services.AddScoped<ISavingsService, SavingsService>();
+            services.AddScoped<ICarFinanceService, CarFinanceService>();
+            services.AddScoped<ICarFinanceDocumentImportService, CarFinanceDocumentImportService>();
             services.AddScoped<LoanService>();
             services.AddScoped<ILoanService>(
                 provider => provider.GetRequiredService<LoanService>());

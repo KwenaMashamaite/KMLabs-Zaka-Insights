@@ -9,6 +9,7 @@ import { documentRow, libraryDocumentGroup } from '../viewmodels/filterDocumentL
 export function DocumentArtwork({ document, size = 44 }: { document: LibraryDocument; size?: number }) {
   const { colors } = useAppTheme();
   const group = libraryDocumentGroup(document);
+  if (group === 'carFinance') return <AppArtwork name="carFinance" size={size} />;
   if (group === 'statements') return <BankProviderIcon provider={documentRow(document).provider} size={size} />;
   const tint = colors.feedback[group === 'payslips' ? 'success' : 'info'];
   return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.frame, { width: size, height: size }]}>

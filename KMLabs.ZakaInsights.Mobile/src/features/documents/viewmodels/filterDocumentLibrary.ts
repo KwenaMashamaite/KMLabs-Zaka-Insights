@@ -8,6 +8,7 @@ export function libraryDocumentGroup(document: LibraryDocument): LibraryDocument
     case '1': case 'budget': return !document.isStored ? 'budgets' : undefined;
     case '2': case 'payslip': return document.isStored ? 'payslips' : undefined;
     case '3': case 'statement': return document.isStored ? 'statements' : undefined;
+    case '4': case 'carfinancestatement': return document.isStored ? 'carFinance' : undefined;
     default: return undefined;
   }
 }
@@ -41,7 +42,7 @@ export function documentRow(document: LibraryDocument) {
   const month = documentMonth(document);
   const title = month ? `${month.label} ${month.year}` : document.name;
   const provider = document.provider?.trim() || document.description.split(' · ')[0]?.trim() || undefined;
-  if (group === 'statements') {
+  if (group === 'statements' || group === 'carFinance') {
     const account = [document.accountType?.trim(), /^\d{4}$/.test(document.accountLastFour ?? '') ? '•••• ' + document.accountLastFour : undefined].filter(Boolean).join(' · ');
     return { title: bankProviderPresentation(provider).label, subtitle: account || documentPeriod(document, true), provider, period: documentPeriod(document, true) };
   }
@@ -61,8 +62,8 @@ export function groupDocumentLibrary(rows: LibraryDocument[], group: LibraryDocu
   const groups = new Map<string, { key: string; label: string; documents: LibraryDocument[] }>();
   for (const doc of rows) {
     const month = documentMonth(doc);
-    const key = month ? group === 'statements' ? month.year + '-' + month.month : month.year : '';
-    const label = month ? group === 'statements' ? month.label + ' ' + month.year : month.year : 'Other documents';
+    const key = month ? (group === 'statements' || group === 'carFinance') ? month.year + '-' + month.month : month.year : '';
+    const label = month ? (group === 'statements' || group === 'carFinance') ? month.label + ' ' + month.year : month.year : 'Other documents';
     const collection = groups.get(key) ?? { key, label, documents: [] };
     collection.documents.push(doc);
     groups.set(key, collection);

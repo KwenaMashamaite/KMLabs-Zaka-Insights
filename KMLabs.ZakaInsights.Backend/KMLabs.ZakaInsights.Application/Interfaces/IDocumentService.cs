@@ -87,7 +87,7 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<DocumentDownload> GetAsync(int documentId, CancellationToken ct = default);
 
         /// <summary>
-        /// Gets the retained payslips and statements available to the current user.
+        /// Gets the retained payslips, bank statements and car finance statements available to the current user.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>Available retained document metadata ordered from newest to oldest.</returns>

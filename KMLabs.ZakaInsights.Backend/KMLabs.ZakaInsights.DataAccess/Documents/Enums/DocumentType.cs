@@ -28,6 +28,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Documents.Enums
         /// <summary>
         /// An employer-provided benefit statement.
         /// </summary>
-        BenefitStatement = 5
+        BenefitStatement = 5,
+
+        /// <summary>A vehicle finance statement.</summary>
+        CarFinanceStatement = 6
     }
 }
