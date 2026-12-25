@@ -26,6 +26,11 @@ export type MoreStackParamList = {
   Reports: undefined;
   Accounts: undefined;
   Loans: undefined;
+  CarFinanceAgreement: { accountId: number };
+  CarFinanceHistory: { accountId: number };
+  CarFinanceStatement: { accountId: number; statementId: number };
+  CarFinancePdf: { documentId: number };
+  CarFinanceUpload: undefined;
   CombinedCredit: undefined;
   AccountDetail: AccountIdentity;
   AccountStatementHistory: AccountIdentity;

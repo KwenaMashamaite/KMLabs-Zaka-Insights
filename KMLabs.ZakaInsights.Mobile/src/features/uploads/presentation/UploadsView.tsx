@@ -36,13 +36,15 @@ type QueueChange = { kind: 'mode'; mode: UploadMode } | { kind: 'provider'; prov
 
 interface UploadsViewProps {
   session: AuthSession;
+  initialMode?: UploadMode;
+  onBack?: () => void;
 }
 
-export function UploadsView({ session }: UploadsViewProps) {
+export function UploadsView({ session, initialMode, onBack }: UploadsViewProps) {
   const { colors } = useAppTheme();
   const http = useMemo(() => createAuthenticatedApiHttpClient(session.accessToken), [session.accessToken]);
   const client = useMemo(() => new UploadsApiClient(http), [http]);
-  const viewModel = useUploadsViewModel(client);
+  const viewModel = useUploadsViewModel(client, initialMode);
   const [providerSheetVisible, setProviderSheetVisible] = useState(false);
   const [resultsVisible, setResultsVisible] = useState(false);
   const [announceImportSuccess, setAnnounceImportSuccess] = useState(false);
@@ -106,7 +108,7 @@ export function UploadsView({ session }: UploadsViewProps) {
     <Screen
       edges={['top', 'right', 'left']}
       refreshControl={busy ? undefined : refresh}
-      header={<ScreenHeader title="Uploads" description="Import files from your bank, employer or finance provider." />}
+      header={<ScreenHeader title="Uploads" description="Import files from your bank, employer or finance provider." onBack={busy ? undefined : onBack} />}
       footer={showWorkspace && count > 0 && !viewModel.isUploading ? <SheetActionFooter>
         <ActionButton label="Add files" icon="plus" variant="secondary" busy={viewModel.isPicking}
           disabled={busy || count >= maxUploadFiles} onPress={viewModel.pickFiles} />
