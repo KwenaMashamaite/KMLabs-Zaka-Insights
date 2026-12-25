@@ -13,6 +13,8 @@ import { LibraryPdfView } from '../../documents/presentation/LibraryPdfView';
 import { DocumentPdfClient } from '../../documents/services/DocumentPdfClient';
 import type { AccountIdentity } from '../../accounts/models/AccountIdentity';
 import { LoansView } from '../../loans/presentation/LoansView';
+import { CarFinanceAgreementView, CarFinanceHistoryView, CarFinanceStatementView } from '../../loans/presentation/CarFinanceViews';
+import { CarFinancePdfView } from '../../loans/presentation/CarFinancePdfView';
 import { LoansClient } from '../../loans/services/LoansClient';
 import { PersonalAccessTokenClient } from '../../settings/services/PersonalAccessTokenClient';
 import { CombinedCreditView } from '../../accounts/presentation/CombinedCreditView';
@@ -143,7 +145,20 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
       <Stack.Screen name="Documents">{() => <DocumentLibraryView client={documentClient} pdf={documentPdfClient} emailClient={budgetEmailClient} passwordClient={passwordClient} />}</Stack.Screen>
       <Stack.Screen name="LibraryPdf">{({ navigation, route }) => <LibraryPdfView client={documentClient} pdf={documentPdfClient} emailClient={budgetEmailClient}
         document={route.params.document} passwordClient={passwordClient} onBack={navigation.goBack} />}</Stack.Screen>
-      <Stack.Screen name="Loans">{({ navigation }) => <LoansView client={loansClient} onUploads={() => navigation.navigate('Uploads')} />}</Stack.Screen>
+      <Stack.Screen name="Loans">{({ navigation }) => <LoansView client={loansClient} onUploads={() => navigation.navigate('Uploads')}
+        onFinanceUpload={() => navigation.push('CarFinanceUpload')}
+        onAgreement={(accountId) => navigation.push('CarFinanceAgreement', { accountId })}
+        onHistory={(accountId) => navigation.push('CarFinanceHistory', { accountId })} />}</Stack.Screen>
+      <Stack.Screen name="CarFinanceAgreement">{({ navigation, route }) => <CarFinanceAgreementView client={loansClient} accountId={route.params.accountId}
+        onBack={navigation.goBack} />}</Stack.Screen>
+      <Stack.Screen name="CarFinanceHistory">{({ navigation, route }) => <CarFinanceHistoryView client={loansClient} accountId={route.params.accountId}
+        onBack={navigation.goBack} onUploads={() => navigation.push('CarFinanceUpload')}
+        onStatement={(accountId, statementId) => navigation.push('CarFinanceStatement', { accountId, statementId })} />}</Stack.Screen>
+      <Stack.Screen name="CarFinanceStatement">{({ navigation, route }) => <CarFinanceStatementView client={loansClient} {...route.params}
+        onBack={navigation.goBack} onPdf={(documentId) => navigation.push('CarFinancePdf', { documentId })} />}</Stack.Screen>
+      <Stack.Screen name="CarFinancePdf">{({ navigation, route }) => <CarFinancePdfView client={documentClient} pdf={documentPdfClient}
+        documentId={route.params.documentId} passwordClient={passwordClient} onBack={navigation.goBack} />}</Stack.Screen>
+      <Stack.Screen name="CarFinanceUpload">{({ navigation }) => <UploadsView session={session} initialMode="carFinance" onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Accounts">{({ navigation }) => <AccountsPortfolioView client={accountsClient} creditClient={creditClient} removedAccount={removedAccount} onDismissRemoval={() => setRemovedAccount(undefined)}
         onCombinedCredit={() => navigation.navigate('CombinedCredit')} onAccount={(account) => navigation.navigate('AccountDetail', account)} />}</Stack.Screen>
       <Stack.Screen name="CombinedCredit">{({ navigation }) => <CombinedCreditView accounts={accountsClient} client={creditClient} onBack={navigation.goBack} />}</Stack.Screen>

@@ -38,9 +38,9 @@ export interface UploadsViewModel {
   markPasswordConfigured: () => void;
 }
 
-export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel {
-  const [mode, setModeState] = useWorkspacePosition<UploadMode>('uploadPanel', 'statements');
-  const [providerId, setProviderId] = useWorkspacePosition('uploadProvider', defaultProviderId('statements'));
+export function useUploadsViewModel(client: IUploadsApiClient, initialMode: UploadMode = 'statements'): UploadsViewModel {
+  const [mode, setModeState] = useWorkspacePosition<UploadMode>('uploadPanel', initialMode);
+  const [providerId, setProviderId] = useWorkspacePosition('uploadProvider', defaultProviderId(initialMode));
   const [files, setFiles] = useState<UploadFile[]>([]);
   const [fileResults, setFileResults] = useState<UploadOutcome[]>([]);
   const [progress, setProgress] = useState<UploadOutcome[]>([]);

@@ -121,3 +121,43 @@ test('only More navigation rows opt in to the main navigation label typography',
 test('Insights remains active on supporting transactions', () => {
   assert.equal(getActiveMoreDestination({ index: 0, routes: [{ name: 'More', state: { routes: [{ name: 'InsightsTransactions' }] } }] }), 'insights');
 });
+
+test('vehicle finance details, retained PDF and upload belong to the Loans workspace', () => {
+  for (const name of ['CarFinanceAgreement', 'CarFinanceHistory', 'CarFinanceStatement', 'CarFinancePdf', 'CarFinanceUpload']) {
+    assert.equal(getActiveMoreDestination({ index: 0, routes: [{ name: 'More', state: { routes: [{ name }] } }] }), 'loans');
+  }
+  const workspace = readFileSync(new URL('../src/features/more/navigation/moreWorkspace.ts', import.meta.url), 'utf8');
+  for (const name of ['CarFinanceAgreement', 'CarFinanceHistory', 'CarFinanceStatement', 'CarFinancePdf', 'CarFinanceUpload']) {
+    assert.ok(workspace.includes(name + ": 'Loans'"), name);
+  }
+});
+
+test('finance statement, PDF and import back trail returns to the originating loan detail', async () => {
+  const { registerHooks } = await import('node:module');
+  const hooks = registerHooks({ resolve(specifier, context, next) {
+    if (specifier.startsWith('.') && !/\.[a-z]+$/i.test(specifier)) return next(specifier + '.ts', context);
+    return next(specifier, context);
+  } });
+  try {
+    const { moreWorkspaceStack } = await import('../src/features/more/navigation/moreWorkspace.ts');
+    const rootRouter = StackRouter({ initialRouteName: 'Uploads' });
+    const router = { ...rootRouter, ...moreWorkspaceStack(rootRouter) };
+    const options = { routeNames: [...stackOptions.routeNames, 'CarFinanceAgreement', 'CarFinanceHistory',
+      'CarFinanceStatement', 'CarFinancePdf', 'CarFinanceUpload'], routeParamList: {}, routeGetIdList: {} };
+    let state = router.getInitialState(options);
+    state = router.getStateForAction(state, CommonActions.navigate('Loans'), options);
+    state = router.getStateForAction(state, StackActions.push('CarFinanceHistory', { accountId: 7 }), options);
+    state = router.getStateForAction(state, StackActions.push('CarFinanceStatement', { accountId: 7, statementId: 11 }), options);
+    state = router.getStateForAction(state, StackActions.push('CarFinancePdf', { documentId: 4 }), options);
+    assert.deepEqual(state.routes.map((r) => r.name), ['Loans', 'CarFinanceHistory', 'CarFinanceStatement', 'CarFinancePdf']);
+    state = router.getStateForAction(state, CommonActions.goBack(), options);
+    assert.deepEqual(state.routes.at(-1).params, { accountId: 7, statementId: 11 });
+    state = router.getStateForAction(state, CommonActions.goBack(), options);
+    assert.equal(state.routes.at(-1).name, 'CarFinanceHistory');
+    state = router.getStateForAction(state, StackActions.push('CarFinanceUpload'), options);
+    state = router.getStateForAction(state, CommonActions.goBack(), options);
+    assert.deepEqual(state.routes.at(-1).params, { accountId: 7 });
+    state = router.getStateForAction(state, CommonActions.goBack(), options);
+    assert.deepEqual(state.routes.map((r) => r.name), ['Loans']);
+  } finally { hooks.deregister(); }
+});

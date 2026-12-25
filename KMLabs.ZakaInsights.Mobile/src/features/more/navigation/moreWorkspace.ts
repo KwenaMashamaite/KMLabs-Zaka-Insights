@@ -11,6 +11,11 @@ const detailRoots: Partial<Record<keyof MoreStackParamList, keyof MoreStackParam
   CreditUtilization: 'Accounts',
   CombinedCredit: 'Accounts',
   LibraryPdf: 'Documents',
+  CarFinanceAgreement: 'Loans',
+  CarFinanceHistory: 'Loans',
+  CarFinanceStatement: 'Loans',
+  CarFinancePdf: 'Loans',
+  CarFinanceUpload: 'Loans',
 };
 
 export const moreWorkspaceStack = workspaceStack<MoreStackParamList>((name) => detailRoots[name] ?? name);
