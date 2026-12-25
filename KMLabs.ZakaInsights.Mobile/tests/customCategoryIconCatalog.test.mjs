@@ -30,7 +30,7 @@ test('custom category icons cover the suggested individual examples without chan
 test('sprite coordinates are unique and bounded, and granular keywords work after normalization', () => {
   const { customCategoryIcons, customCategoryAtlasColumns: columns, searchCustomCategoryIcons: search } = catalog;
   const sprites = customCategoryIcons.flatMap((icon) => icon.sprite ? [{ ...icon.sprite, source: icon.source }] : []);
-  assert.equal(sprites.length, 80);
+  assert.equal(sprites.length, 96);
   assert.equal(new Set(sprites.map(({ source, row, column }) => source + ':' + row + ':' + column)).size, sprites.length);
   assert.ok(sprites.every(({ row, column }) => row >= 0 && column >= 0 && row < columns && column < columns));
   assert.ok(search('car  vâlet').some(({ key }) => key === 'custom-car-wash'));
@@ -179,6 +179,7 @@ test('the transaction catalogue audits all reused icons into separate, predictab
     'Health': ['healthcare', 'medical-aid', 'pharmacy', 'dental'],
     'Insurance': ['insurance', 'funeral-cover'],
     'Family': ['family', 'childcare'],
+    'Friends': [],
     'Education': ['education', 'school-uniform'],
     'Pets': ['pets'],
     'Giving': ['gifts', 'donations'],
@@ -376,4 +377,26 @@ test('professional Education and Subscriptions cover distinct, searchable catego
   assert.ok(search('certification').some(({ key }) => key === 'custom-professional-certification'));
   assert.ok(search('CPD').some(({ key }) => key === 'custom-cpd'));
   assert.ok(search('ChatGPT').some(({ key }) => key === 'custom-ai-subscription'));
+});
+
+test('Friends offers sixteen distinct and searchable illustrations in its own section', () => {
+  const { customCategoryIcons, findCustomCategoryIcon: find, searchCustomCategoryIcons: search } = catalog;
+  const pairs = [
+    ['friends', 'friendship'], ['friends-coffee', 'catch up'], ['friends-dining', 'brunch'],
+    ['friends-drinks', 'pub'], ['friends-events', 'festival'], ['friends-gaming', 'multiplayer'],
+    ['friends-picnic', 'braai'], ['friends-trips', 'road trip'], ['friends-gifts', 'friendship bracelet'],
+    ['friends-birthdays', 'birthday'], ['friends-support', 'emergency support'], ['friends-lending', 'personal loan'],
+    ['friends-repayments', 'pay back'], ['friends-shared-bills', 'split bill'],
+    ['friends-celebrations', 'get together'], ['friends-hosting', 'home gathering'],
+  ];
+  const friends = customCategoryIcons.filter(({ group }) => group === 'Friends');
+  assert.equal(friends.length, pairs.length);
+  for (const [index, [key, query]] of pairs.entries()) {
+    const option = find('custom-' + key);
+    assert.equal(option, friends[index]);
+    assert.equal(option.group, 'Friends');
+    assert.equal(option.source, '../../../../assets/category-icons/friends.webp');
+    assert.deepEqual(option.sprite, { column: index % 4, row: Math.floor(index / 4) });
+    assert.ok(search(query).some(({ key }) => key === option.key), query);
+  }
 });
