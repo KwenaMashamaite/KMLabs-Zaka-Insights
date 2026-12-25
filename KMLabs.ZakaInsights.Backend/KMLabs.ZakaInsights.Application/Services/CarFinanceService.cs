@@ -15,6 +15,10 @@ public sealed class CarFinanceService : ICarFinanceService
     private readonly ICurrentUserContext _currentUser;
     private readonly IMapper _mapper;
 
+    /// <summary>Initializes the service for querying and deleting imported car finance data.</summary>
+    /// <param name="db">The finance persistence context.</param>
+    /// <param name="currentUser">The authenticated user context.</param>
+    /// <param name="mapper">The mapper for finance entities and response contracts.</param>
     public CarFinanceService(CarFinanceDbContext db, ICurrentUserContext currentUser, IMapper mapper)
     {
         _db = db;
@@ -22,6 +26,7 @@ public sealed class CarFinanceService : ICarFinanceService
         _mapper = mapper;
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ZInCarFinanceAccount>> GetAccountsAsync(CancellationToken ct = default)
     {
         var accounts = await _db.Accounts.AsNoTracking()
@@ -40,6 +45,7 @@ public sealed class CarFinanceService : ICarFinanceService
             .ToList());
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ZInCarFinanceStatement>> GetStatementsAsync(int accountId, CancellationToken ct = default)
     {
         if (!await _db.Accounts.AnyAsync(account => account.Id == accountId && account.UserId == _currentUser.UserId, ct))
@@ -55,6 +61,7 @@ public sealed class CarFinanceService : ICarFinanceService
         return _mapper.Map<List<ZInCarFinanceStatement>>(statements);
     }
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<ZInCarFinanceTransaction>> GetTransactionsAsync(int statementId, CancellationToken ct = default)
     {
         if (!await _db.Statements.AnyAsync(statement => statement.Id == statementId && statement.Account.UserId == _currentUser.UserId, ct))
@@ -69,6 +76,7 @@ public sealed class CarFinanceService : ICarFinanceService
         return _mapper.Map<List<ZInCarFinanceTransaction>>(transactions);
     }
 
+    /// <inheritdoc />
     public async Task DeleteUserDataAsync(string userId, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(userId))

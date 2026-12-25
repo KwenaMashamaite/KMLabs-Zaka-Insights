@@ -186,6 +186,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
             return new StatementUploadResult(importedCount > 0, message, results);
         }
 
+        /// <inheritdoc />
         public async Task<StatementUploadResult> UploadCarFinanceAsync(
             StatementProviderOption provider,
             IReadOnlyCollection<IBrowserFile> files,

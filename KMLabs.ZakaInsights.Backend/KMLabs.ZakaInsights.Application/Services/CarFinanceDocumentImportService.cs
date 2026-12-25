@@ -20,6 +20,13 @@ public sealed class CarFinanceDocumentImportService : ICarFinanceDocumentImportS
     private readonly IFeatureAvailabilityService _features;
     private readonly ICurrentUserContext _currentUser;
 
+    /// <summary>Initializes the car finance document import service.</summary>
+    /// <param name="importers">The supported provider-specific statement importers.</param>
+    /// <param name="db">The finance context used to link retained documents.</param>
+    /// <param name="documents">The protected document storage service.</param>
+    /// <param name="settings">The service providing document password status.</param>
+    /// <param name="features">The service providing document retention feature availability.</param>
+    /// <param name="currentUser">The authenticated user context.</param>
     public CarFinanceDocumentImportService(IEnumerable<ICarFinanceStatementImporter> importers, CarFinanceDbContext db,
         IDocumentService documents, IUserSettingsService settings, IFeatureAvailabilityService features, ICurrentUserContext currentUser)
     {
@@ -31,6 +38,7 @@ public sealed class CarFinanceDocumentImportService : ICarFinanceDocumentImportS
         _currentUser = currentUser;
     }
 
+    /// <inheritdoc />
     public async Task ImportAsync(Stream content, string provider, string fileName, string? contentType, CancellationToken ct = default)
     {
         if (!_importers.TryGetValue(provider, out var importer))

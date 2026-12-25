@@ -12,6 +12,11 @@ internal sealed class VolkswagenCarFinancePdfParser
     private const string AmountPattern = @"(?:R\s*)?[\d,]+\.\d{2}";
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
 
+    /// <summary>Extracts agreement terms, capital balances and statement transactions from provider text rows.</summary>
+    /// <param name="rows">The visually ordered rows extracted from the provider PDF.</param>
+    /// <returns>The strongly typed finance statement and its provider-reported activity.</returns>
+    /// <exception cref="ArgumentNullException">The row collection is null.</exception>
+    /// <exception cref="StatementImportValidationException">The provider statement is not recognised, contains inconsistent data or is missing required fields.</exception>
     public CarFinanceStatementImport Parse(IReadOnlyList<string> rows)
     {
         ArgumentNullException.ThrowIfNull(rows);

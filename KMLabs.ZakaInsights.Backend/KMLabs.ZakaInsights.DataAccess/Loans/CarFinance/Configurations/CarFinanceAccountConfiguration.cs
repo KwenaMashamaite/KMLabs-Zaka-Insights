@@ -7,6 +7,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Loans.CarFinance.Configurations;
 /// <summary>Configures the vehicle finance account.</summary>
 public sealed class CarFinanceAccountConfiguration : IEntityTypeConfiguration<CarFinanceAccount>
 {
+    /// <inheritdoc />
     public void Configure(EntityTypeBuilder<CarFinanceAccount> builder)
     {
         builder.ToTable("Accounts");

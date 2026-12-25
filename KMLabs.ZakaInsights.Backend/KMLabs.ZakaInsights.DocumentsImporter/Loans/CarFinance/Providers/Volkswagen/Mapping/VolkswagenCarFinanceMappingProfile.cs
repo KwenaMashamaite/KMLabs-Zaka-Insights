@@ -7,6 +7,7 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Loans.CarFinance.Providers.Volks
 /// <summary>Maps the parsed provider statement to its persisted finance records.</summary>
 public sealed class VolkswagenCarFinanceMappingProfile : Profile
 {
+    /// <summary>Creates the mappings from parsed Volkswagen finance statements and transactions to their persistence entities.</summary>
     public VolkswagenCarFinanceMappingProfile()
     {
         CreateMap<CarFinanceStatementImport, CarFinanceStatement>()

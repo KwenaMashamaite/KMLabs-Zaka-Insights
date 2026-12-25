@@ -47,6 +47,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="passwordProtector">The service that protects per-document password metadata.</param>
         /// <param name="options">The document storage options.</param>
         /// <param name="logger">The logger used for document diagnostics.</param>
+        /// <param name="carFinanceDb">The optional context containing imported car finance statement periods and agreement references.</param>
         public DocumentService(
             DocumentsDbContext db,
             CapitecBankDbContext capitecDb,

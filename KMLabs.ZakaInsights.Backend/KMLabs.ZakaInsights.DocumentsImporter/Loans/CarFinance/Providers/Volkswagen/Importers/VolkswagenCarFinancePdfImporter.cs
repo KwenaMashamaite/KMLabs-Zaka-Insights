@@ -19,9 +19,16 @@ internal sealed class VolkswagenCarFinancePdfImporter : ICarFinanceStatementImpo
     private readonly VolkswagenCarFinancePdfParser _parser;
     private readonly IMapper _mapper;
 
+    /// <summary>The stable provider identifier for Volkswagen Financial Services statement imports.</summary>
     public const string ProviderKey = "volkswagen-financial-services";
+    /// <inheritdoc />
     public string Provider => ProviderKey;
 
+    /// <summary>Initializes the Volkswagen statement importer.</summary>
+    /// <param name="db">The vehicle finance persistence context.</param>
+    /// <param name="reader">The provider PDF row reader.</param>
+    /// <param name="parser">The parser for provider statement data.</param>
+    /// <param name="mapper">The mapper for parsed statements and persistence entities.</param>
     public VolkswagenCarFinancePdfImporter(CarFinanceDbContext db, VolkswagenCarFinancePdfReader reader,
         VolkswagenCarFinancePdfParser parser, IMapper mapper)
     {
@@ -31,6 +38,7 @@ internal sealed class VolkswagenCarFinancePdfImporter : ICarFinanceStatementImpo
         _mapper = mapper;
     }
 
+    /// <inheritdoc />
     public async Task<int> ImportAsync(Stream stream, string userId, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(userId))
@@ -59,6 +67,13 @@ internal sealed class VolkswagenCarFinancePdfImporter : ICarFinanceStatementImpo
         return await ImportParsedAsync(parsed, userId, ct);
     }
 
+    /// <summary>Persists a validated finance statement and its activity for the specified owner.</summary>
+    /// <param name="parsed">The validated provider statement data.</param>
+    /// <param name="userId">The identifier of the owner of the finance agreement.</param>
+    /// <param name="ct">A token used to cancel the import.</param>
+    /// <returns>The identifier of the persisted or identical existing statement.</returns>
+    /// <remarks>Agreement matching and statement persistence occur in a serializable transaction. Conflicting invoices and overlapping periods are rejected.</remarks>
+    /// <exception cref="StatementImportValidationException">A conflicting invoice or overlapping statement period already exists.</exception>
     internal async Task<int> ImportParsedAsync(CarFinanceStatementImport parsed, string userId, CancellationToken ct = default)
     {
         // The serializable transaction prevents simultaneous imports from accepting overlapping periods.

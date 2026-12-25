@@ -5,6 +5,10 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Loans.CarFinance.Providers.Volks
 /// <summary>Extracts visual rows from a Volkswagen Financial Services PDF, preserving column order.</summary>
 internal sealed class VolkswagenCarFinancePdfReader
 {
+    /// <summary>Reads each page of a finance PDF into visually ordered text rows.</summary>
+    /// <param name="stream">The provider statement PDF stream.</param>
+    /// <param name="ct">A token checked while reading the document pages.</param>
+    /// <returns>Text rows in page order, preserving the position of words within each row.</returns>
     public IReadOnlyList<string> Read(Stream stream, CancellationToken ct)
     {
         using var document = PdfDocument.Open(stream);

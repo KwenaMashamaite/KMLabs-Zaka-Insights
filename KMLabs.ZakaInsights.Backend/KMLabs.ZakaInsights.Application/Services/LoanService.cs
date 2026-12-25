@@ -35,6 +35,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="db">The credit-card data context.</param>
         /// <param name="currentUser">The authenticated user context.</param>
         /// <param name="mapper">The mapper for credit-card persistence models.</param>
+        /// <param name="carFinanceService">The optional service providing the latest imported vehicle finance positions.</param>
         public LoanService(
             CreditCardsDbContext db,
             ICurrentUserContext currentUser,

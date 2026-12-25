@@ -5,8 +5,10 @@ using KMLabs.ZakaInsights.DTOs.Loans.CarFinance;
 
 namespace KMLabs.ZakaInsights.Application.Mapping;
 
+/// <summary>Defines mappings from car finance persistence models to customer-facing finance contracts.</summary>
 public sealed class CarFinanceMappingProfile : Profile
 {
+    /// <summary>Creates the mapping configuration for agreement summaries, statements and transactions, including masked account references.</summary>
     public CarFinanceMappingProfile()
     {
         CreateMap<CarFinanceStatement, ZInCarFinanceStatement>();

@@ -49,6 +49,7 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
     /// <param name="dataEncryptor">The service used to protect values and create email lookup indexes.</param>
     /// <param name="options">The encryption state that existing values must match.</param>
     /// <param name="logger">The logger used to report startup rewrite activity without exposing protected values.</param>
+    /// <param name="carFinanceDb">The optional context containing vehicle finance statement and transaction values to rewrite.</param>
     public DataEncryptionMigrationService(
         AuthDbContext authDb,
         CapitecBankDbContext capitecDb,
