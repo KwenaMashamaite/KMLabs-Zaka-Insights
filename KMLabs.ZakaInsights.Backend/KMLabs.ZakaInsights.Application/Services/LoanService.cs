@@ -27,6 +27,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly CreditCardsDbContext _db;
         private readonly ICurrentUserContext _currentUser;
         private readonly IMapper _mapper;
+        private readonly ICarFinanceService? _carFinanceService;
 
         /// <summary>
         /// Creates a new loan service.
@@ -37,11 +38,12 @@ namespace KMLabs.ZakaInsights.Application.Services
         public LoanService(
             CreditCardsDbContext db,
             ICurrentUserContext currentUser,
-            IMapper mapper)
+            IMapper mapper, ICarFinanceService? carFinanceService = null)
         {
             _db = db;
             _currentUser = currentUser;
             _mapper = mapper;
+            _carFinanceService = carFinanceService;
         }
 
         /// <inheritdoc />
@@ -56,6 +58,13 @@ namespace KMLabs.ZakaInsights.Application.Services
                     CreditCardsCategory,
                     CreditCardsDisplayName,
                     creditCardOverview.TotalOwed));
+            }
+
+            if (_carFinanceService != null)
+            {
+                var finance = await _carFinanceService.GetAccountsAsync(ct);
+                var amountOwed = finance.Sum(account => Math.Max(0m, account.LatestStatement.OutstandingCapital));
+                if (amountOwed > 0m) categoryAmounts.Add(("car-finance", "Car finance", amountOwed));
             }
 
             var totalDebt = categoryAmounts.Sum(item => item.AmountOwed);
@@ -100,16 +109,17 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public Task DeleteUserDataAsync(string userId, CancellationToken ct = default)
+        public async Task DeleteUserDataAsync(string userId, CancellationToken ct = default)
         {
             if (string.IsNullOrWhiteSpace(userId))
             {
                 throw new ArgumentException("User identifier is required.", nameof(userId));
             }
 
-            return _db.Accounts
+            await _db.Accounts
                 .Where(item => item.UserId == userId)
                 .ExecuteDeleteAsync(ct);
+            if (_carFinanceService != null) await _carFinanceService.DeleteUserDataAsync(userId, ct);
         }
 
         /// <inheritdoc />

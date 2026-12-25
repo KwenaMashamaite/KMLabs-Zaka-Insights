@@ -9,6 +9,7 @@ export const uploadProviders: Record<UploadMode, UploadProviderOption[]> = {
   transactions: [
     { id: 'discovery', name: 'Discovery Bank', mode: 'transactions' },
   ],
+  carFinance: [{ id: 'volkswagen-financial-services', name: 'Volkswagen Financial Services', mode: 'carFinance' }],
   benefits: [{ id: 'StandardBank', name: 'Standard Bank', mode: 'benefits' }],
   payslips: [
     { id: 'Sage', name: 'Sage', mode: 'payslips' },
@@ -24,6 +25,7 @@ export const uploadTypeDetails: Record<UploadMode, { format: string; title: stri
   statements: { title: 'Bank statements', fileFormat: 'PDF', format: 'PDF bank statements', providerLabel: 'Bank', chooserTitle: 'Choose a bank', mimeTypes: ['application/pdf'] },
   transactions: { title: 'Transaction exports', fileFormat: 'CSV', format: 'CSV transaction exports', providerLabel: 'Transaction provider', chooserTitle: 'Transaction provider',
     mimeTypes: ['text/csv', 'text/comma-separated-values', 'application/vnd.ms-excel'] },
+  carFinance: { title: 'Car finance statements', fileFormat: 'PDF', format: 'PDF car finance statements', providerLabel: 'Finance provider', chooserTitle: 'Choose a finance provider', mimeTypes: ['application/pdf'] },
   benefits: { title: 'Petrol card statements', fileFormat: 'PDF', format: 'PDF petrol-card benefit statements', providerLabel: 'Petrol card provider', chooserTitle: 'Petrol card provider', mimeTypes: ['application/pdf'] },
   payslips: { title: 'Payslips', fileFormat: 'PDF', format: 'PDF payslips', providerLabel: 'Payslip provider', chooserTitle: 'Payslip provider', mimeTypes: ['application/pdf'] },
 };
@@ -40,6 +42,7 @@ export function uploadImportPath(mode: UploadMode, providerId: string): string |
     case 'statements': return '/api/' + provider + '-bank/statements/import/pdf';
     case 'transactions': return '/api/' + provider + '-bank/transactions/import/csv';
     case 'payslips': return '/api/salary/payslips/import/' + provider;
+    case 'carFinance': return '/api/loans/car-finance/import/' + provider;
     case 'benefits': return '/api/benefits/PetrolCard/import/' + provider;
   }
 }

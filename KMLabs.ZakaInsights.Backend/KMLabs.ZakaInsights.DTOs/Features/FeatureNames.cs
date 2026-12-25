@@ -41,6 +41,9 @@ namespace KMLabs.ZakaInsights.DTOs.Features
         /// <summary>Gets the feature name for retaining uploaded benefit statement files.</summary>
         public const string PersistBenefitStatementDocuments = nameof(PersistBenefitStatementDocuments);
 
+        /// <summary>Gets the feature name for retaining uploaded car finance statements.</summary>
+        public const string PersistCarFinanceStatementDocuments = nameof(PersistCarFinanceStatementDocuments);
+
         /// <summary>Gets the feature name for retaining generated budget report files.</summary>
         public const string PersistBudgetReportDocuments = nameof(PersistBudgetReportDocuments);
 
@@ -60,6 +63,7 @@ namespace KMLabs.ZakaInsights.DTOs.Features
                 PersistBankStatementDocuments,
                 PersistTransactionImportDocuments,
                 PersistBenefitStatementDocuments,
+                PersistCarFinanceStatementDocuments,
                 PersistBudgetReportDocuments
             ]);
 
@@ -73,6 +77,7 @@ namespace KMLabs.ZakaInsights.DTOs.Features
                 PersistBankStatementDocuments,
                 PersistTransactionImportDocuments,
                 PersistBenefitStatementDocuments,
+                PersistCarFinanceStatementDocuments,
                 PersistBudgetReportDocuments
             ]);
     }

@@ -17,7 +17,7 @@ export function DocumentRow({ document, onPress, style, details = false }: {
     <View style={styles.text}>
       <Text style={[typography.contentHeading, { color: colors.text }]}>{data.title}</Text>
       <Text style={[typography.body, { color: colors.muted }]}>{details && group === 'budgets' ? data.period : data.subtitle}</Text>
-      {details && group === 'statements' && data.period !== data.subtitle ? <Text style={[typography.body, { color: colors.muted }]}>{data.period}</Text> : null}
+      {details && (group === 'statements' || group === 'carFinance') && data.period !== data.subtitle ? <Text style={[typography.body, { color: colors.muted }]}>{data.period}</Text> : null}
       {details ? <Text style={[typography.caption, { color: colors.muted }]}>{document.fileName}</Text> : !onPress ? <Text style={[typography.caption, { color: colors.muted }]}>PDF unavailable</Text> : null}
     </View>
     {onPress ? <ControlIcon name="chevron-right" color={colors.muted} size={18} /> : null}

@@ -44,6 +44,13 @@
                             @onclick="() => SetUploadModeAsync(UploadMode.Benefits)">
                         Benefits
                     </button>
+                    <button type="button"
+                            class="upload-tab @(activeUploadMode == UploadMode.CarFinance ? "active-view-button" : null)"
+                            role="tab"
+                            aria-selected="@(activeUploadMode == UploadMode.CarFinance)"
+                            @onclick="() => SetUploadModeAsync(UploadMode.CarFinance)">
+                        Car finance
+                    </button>
                 </div>
 
                 @if (IsDocumentStorageDisabled)

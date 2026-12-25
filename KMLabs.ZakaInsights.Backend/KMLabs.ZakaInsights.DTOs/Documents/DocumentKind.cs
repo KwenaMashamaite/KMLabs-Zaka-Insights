@@ -18,5 +18,8 @@ public enum DocumentKind
     /// <summary>
     /// An imported bank statement.
     /// </summary>
-    Statement = 3
+    Statement = 3,
+
+    /// <summary>An imported vehicle finance statement.</summary>
+    CarFinanceStatement = 4
 }

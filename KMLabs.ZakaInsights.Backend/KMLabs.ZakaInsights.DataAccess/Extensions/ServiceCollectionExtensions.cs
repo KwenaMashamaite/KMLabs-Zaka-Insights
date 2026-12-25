@@ -6,6 +6,7 @@ using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
 using KMLabs.ZakaInsights.DataAccess.DataProtection.Context;
 using KMLabs.ZakaInsights.DataAccess.Documents.Context;
 using KMLabs.ZakaInsights.DataAccess.Loans.CreditCards.Context;
+using KMLabs.ZakaInsights.DataAccess.Loans.CarFinance.Context;
 using KMLabs.ZakaInsights.DataAccess.Salary.Context;
 using KMLabs.ZakaInsights.DataAccess.Savings.Context;
 using KMLabs.ZakaInsights.DataAccess.Settings.Context;
@@ -129,6 +130,12 @@ public static class ServiceCollectionExtensions
                 b.MigrationsHistoryTable("__EFMigrationsHistory", "loans_credit_cards"));
         });
 
+        services.AddDbContext<CarFinanceDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, b =>
+                b.MigrationsHistoryTable("__EFMigrationsHistory", "loans_car_finance"));
+        });
+
         services.AddDbContext<TransfersDbContext>(options =>
         {
             options.UseNpgsql(connectionString, b =>
@@ -187,6 +194,9 @@ public static class ServiceCollectionExtensions
 
         var creditCardsDb = scope.ServiceProvider.GetRequiredService<CreditCardsDbContext>();
         await creditCardsDb.Database.MigrateAsync();
+
+        var carFinanceDb = scope.ServiceProvider.GetRequiredService<CarFinanceDbContext>();
+        await carFinanceDb.Database.MigrateAsync();
 
         var transfersDb = scope.ServiceProvider.GetRequiredService<TransfersDbContext>();
         await transfersDb.Database.MigrateAsync();

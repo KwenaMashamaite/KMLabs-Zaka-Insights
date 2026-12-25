@@ -7,6 +7,7 @@ const storageFeatures = {
   statements: 'PersistBankStatementDocuments',
   transactions: 'PersistTransactionImportDocuments',
   benefits: 'PersistBenefitStatementDocuments',
+  carFinance: 'PersistCarFinanceStatementDocuments',
   budgets: 'PersistBudgetReportDocuments',
 } as const satisfies Record<UploadMode | LibraryDocumentGroup, string>;
 
@@ -40,7 +41,7 @@ export function libraryStorageNotice(kind: LibraryDocumentGroup, features?: read
   const notice = documentStorageNotice(kind, features, unavailable);
   if (!notice) return undefined;
   if (kind === 'budgets') return notice;
-  const type = kind === 'payslips' ? 'payslips' : 'statements';
+  const type = kind === 'payslips' ? 'payslips' : kind === 'carFinance' ? 'car finance statements' : 'statements';
   return {
     title: `New ${type} won’t be saved`,
     message: `Your administrator has turned off storage for ${type}. New files are discarded after processing. You can still open previously saved PDFs.`,

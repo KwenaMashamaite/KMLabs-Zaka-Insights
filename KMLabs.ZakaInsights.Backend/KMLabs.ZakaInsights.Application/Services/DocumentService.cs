@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using KMLabs.ZakaInsights.DataAccess.Loans.CarFinance.Context;
 using System.Text;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Exceptions;
@@ -32,6 +33,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IStoredDocumentPasswordProtector _passwordProtector;
         private readonly DocumentStorageOptions _options;
         private readonly ILogger<DocumentService> _logger;
+        private readonly CarFinanceDbContext? _carFinanceDb;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="DocumentService"/> class.
@@ -54,7 +56,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             IStoredDocumentProtector protector,
             IStoredDocumentPasswordProtector passwordProtector,
             IOptions<DocumentStorageOptions> options,
-            ILogger<DocumentService> logger)
+            ILogger<DocumentService> logger, CarFinanceDbContext? carFinanceDb = null)
         {
             _db = db;
             _capitecDb = capitecDb;
@@ -65,6 +67,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _passwordProtector = passwordProtector;
             _options = options.Value;
             _logger = logger;
+            _carFinanceDb = carFinanceDb;
         }
 
         /// <inheritdoc />
@@ -262,7 +265,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Where(document =>
                     document.UserId == _currentUser.UserId &&
                     (document.DocumentType == DocumentType.Statement ||
-                     document.DocumentType == DocumentType.PaySlip))
+                     document.DocumentType == DocumentType.PaySlip ||
+                     document.DocumentType == DocumentType.CarFinanceStatement))
                 .OrderByDescending(document => document.CreatedAtUtc)
                 .ToListAsync(ct);
             var statementIds = documents
@@ -270,6 +274,17 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Select(document => document.Id)
                 .ToArray();
             var statementPeriods = await GetStatementPeriodsAsync(statementIds, ct);
+            if (_carFinanceDb != null)
+            {
+                var financeIds = documents.Where(document => document.DocumentType == DocumentType.CarFinanceStatement).Select(document => document.Id).ToArray();
+                if (financeIds.Length > 0)
+                {
+                    var financePeriods = await _carFinanceDb.Statements.AsNoTracking()
+                        .Where(statement => statement.Account.UserId == _currentUser.UserId && statement.DocumentId.HasValue && financeIds.Contains(statement.DocumentId.Value))
+                        .Select(statement => new { Id = statement.DocumentId!.Value, statement.PeriodStart, statement.PeriodEnd, statement.Account.AccountNumber }).ToListAsync(ct);
+                    foreach (var period in financePeriods) statementPeriods[period.Id] = (period.PeriodStart, period.PeriodEnd, "Car finance", GetAccountLastFour(period.AccountNumber));
+                }
+            }
             var availableDocuments = new List<StoredDocumentInfo>(documents.Count);
 
             foreach (var document in documents)
@@ -329,6 +344,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     .First());
 
             return statements
+                .Concat(availableDocuments.Where(document => document.DocumentType == DocumentType.CarFinanceStatement))
                 .Concat(latestPaySlips)
                 .OrderByDescending(document => document.DocumentMonth)
                 .ThenByDescending(document => document.CreatedAtUtc)
@@ -617,6 +633,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             "CapitecBank" => "Capitec Bank",
             "DiscoveryBank" => "Discovery Bank",
+            "VolkswagenFinancialServices" => "Volkswagen Financial Services",
             _ => provider
         };
 
@@ -628,6 +645,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 "capitec" or "capitecbank" or "capitec bank" => "CapitecBank",
                 "discovery" or "discoverybank" or "discovery bank" => "DiscoveryBank",
                 "sage" => "Sage",
+                "volkswagen-financial-services" => "VolkswagenFinancialServices",
                 _ => SanitizePathSegment(value)
             };
         }

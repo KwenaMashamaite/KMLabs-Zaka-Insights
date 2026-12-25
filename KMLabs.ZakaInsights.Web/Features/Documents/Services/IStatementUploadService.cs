@@ -11,6 +11,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
 
         IReadOnlyList<StatementProviderOption> PaySlipProviders { get; }
 
+        IReadOnlyList<StatementProviderOption> CarFinanceProviders { get; }
+
+        Task<StatementUploadResult> UploadCarFinanceAsync(StatementProviderOption provider, IReadOnlyCollection<IBrowserFile> files, CancellationToken ct = default);
+
         /// <summary>
         /// Gets the benefit categories and providers supported by the upload workflow.
         /// </summary>
