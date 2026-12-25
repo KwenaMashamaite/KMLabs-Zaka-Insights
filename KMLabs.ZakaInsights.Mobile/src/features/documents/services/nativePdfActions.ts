@@ -37,8 +37,9 @@ export async function openNativePdf(bytes: ArrayBuffer, action: 'preview' | 'sha
 }
 
 /** Save the original bytes to a user-chosen folder, without altering PDF protection. */
-export async function downloadNativePdf(bytes: ArrayBuffer, name?: string): Promise<'saved' | 'handed-off' | 'cancelled' | 'unavailable' | 'failed'> {
+export async function downloadNativePdf(bytes: ArrayBuffer, name?: string, allowShareFallback = true): Promise<'saved' | 'handed-off' | 'cancelled' | 'unavailable' | 'failed'> {
   if (Platform.OS !== 'android') {
+    if (!allowShareFallback) return 'unavailable';
     const result = await openNativePdf(bytes, 'share', name);
     return result === 'opened' ? 'handed-off' : result;
   }

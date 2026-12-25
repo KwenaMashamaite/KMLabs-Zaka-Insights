@@ -427,7 +427,8 @@ public sealed class DocumentServiceTests
             Id = 1,
             AccountNumber = "9876543210",
             Name = "Savings account",
-            UserId = CurrentUserId
+            UserId = CurrentUserId,
+            AccountType = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Enums.DiscoveryAccountType.TransactionAccount
         };
         _discoveryDb.Accounts.Add(discoveryAccount);
         _discoveryDb.TransactionAccountStatements.Add(new DiscoveryTransactionAccountStatement
@@ -452,6 +453,10 @@ public sealed class DocumentServiceTests
             Assert.That(result[0].PeriodEnd, Is.EqualTo(new DateTime(2026, 9, 3)));
             Assert.That(result[1].PeriodStart, Is.EqualTo(new DateTime(2026, 7, 4)));
             Assert.That(result[1].PeriodEnd, Is.EqualTo(new DateTime(2026, 8, 3)));
+            Assert.That(result[0].AccountLastFour, Is.EqualTo("3210"));
+            Assert.That(result[0].AccountType, Is.EqualTo("Transaction account"));
+            Assert.That(result[1].AccountLastFour, Is.EqualTo("7890"));
+            Assert.That(result[1].AccountType, Is.EqualTo("Transaction account"));
         });
     }
 

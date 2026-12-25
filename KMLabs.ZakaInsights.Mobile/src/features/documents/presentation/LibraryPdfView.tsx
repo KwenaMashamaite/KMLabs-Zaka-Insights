@@ -18,7 +18,7 @@ export function LibraryPdfView({ document, client, pdf, passwordClient, onBack, 
     if (matches.length !== 1 || !documentPdfPath(matches[0])) return null;
     return pdf.read(matches[0], signal);
   }, [client, document.id, document.isStored, document.kind, pdf]);
-  return <ProtectedPdfView title={document.name} subtitle={document.description} fileName={document.fileName}
+  return <ProtectedPdfView downloadOnly title={document.name} subtitle={document.description} fileName={document.fileName}
     scope={JSON.stringify([document.id, document.isStored, document.kind])} read={read} passwordClient={passwordClient} onBack={onBack}
     actions={selectedBudgetEmailPath(document) ? <BudgetReportEmailAction client={emailClient} document={document} /> : undefined} />;
 }

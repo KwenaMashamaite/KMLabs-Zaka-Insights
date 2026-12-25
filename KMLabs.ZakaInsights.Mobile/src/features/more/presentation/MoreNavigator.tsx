@@ -84,8 +84,7 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
       <Stack.Screen name="FeatureGuides">{({ navigation }) => renderAbout(navigation)}</Stack.Screen>
       <Stack.Screen name="FeatureGuide">{({ navigation, route }) => renderAbout(navigation, route.params.id)}</Stack.Screen>
       <Stack.Screen name="HowItWorks">{({ navigation }) => renderAbout(navigation)}</Stack.Screen>
-      <Stack.Screen name="Documents">{({ navigation }) => <DocumentLibraryView client={documentClient} emailClient={budgetEmailClient} passwordClient={passwordClient}
-        onOpen={(document) => navigation.navigate('LibraryPdf', { document })} />}</Stack.Screen>
+      <Stack.Screen name="Documents">{() => <DocumentLibraryView client={documentClient} pdf={documentPdfClient} emailClient={budgetEmailClient} passwordClient={passwordClient} />}</Stack.Screen>
       <Stack.Screen name="LibraryPdf">{({ navigation, route }) => <LibraryPdfView client={documentClient} pdf={documentPdfClient} emailClient={budgetEmailClient}
         document={route.params.document} passwordClient={passwordClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Loans">{({ navigation }) => <LoansView client={loansClient} onUploads={() => navigation.navigate('Uploads')} />}</Stack.Screen>

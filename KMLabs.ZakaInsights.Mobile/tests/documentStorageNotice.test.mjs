@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { documentStorageNotice, loadDocumentStorageFeatures } from '../src/features/documents/services/documentStorageNotice.ts';
+import { documentStorageNotice, libraryStorageNotice, loadDocumentStorageFeatures } from '../src/features/documents/services/documentStorageNotice.ts';
 
 const flags = [
   { name: 'PersistPaySlipDocuments', enabled: false },
@@ -39,4 +39,12 @@ test('loads confirmed feature data from the authenticated request and rejects in
   assert.deepEqual(await loadDocumentStorageFeatures(http, signal), flags);
   await assert.rejects(loadDocumentStorageFeatures({ request: async () => ({ ok: false }) }, signal));
   await assert.rejects(loadDocumentStorageFeatures({ request: async () => ({ ok: true, body: '{}' }) }, signal));
+});
+
+test('library guidance distinguishes newly discarded files from previously saved PDFs', () => {
+  assert.equal(libraryStorageNotice('payslips', flags).title, 'New payslips won’t be saved');
+  assert.match(libraryStorageNotice('payslips', flags).message, /previously saved PDFs/);
+  assert.equal(libraryStorageNotice('statements', flags), undefined);
+  assert.equal(libraryStorageNotice('payslips', flags, true), undefined);
+  assert.deepEqual(libraryStorageNotice('budgets', flags), documentStorageNotice('budgets', flags));
 });

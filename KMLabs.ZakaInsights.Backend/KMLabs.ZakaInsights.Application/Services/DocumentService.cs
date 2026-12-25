@@ -298,7 +298,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                         documentMonth,
                         document.CreatedAtUtc,
                         hasPeriod ? period.From : null,
-                        hasPeriod ? period.To : null));
+                        hasPeriod ? period.To : null)
+                    {
+                        AccountType = hasPeriod ? period.AccountType : null,
+                        AccountLastFour = hasPeriod ? period.AccountLastFour : null
+                    });
                 }
                 catch (InvalidOperationException ex)
                 {
@@ -331,7 +335,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ToList();
         }
 
-        private async Task<Dictionary<int, (DateTime From, DateTime To)>> GetStatementPeriodsAsync(
+        private async Task<Dictionary<int, (DateTime From, DateTime To, string? AccountType, string? AccountLastFour)>> GetStatementPeriodsAsync(
             int[] documentIds,
             CancellationToken ct)
         {
@@ -350,7 +354,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                 {
                     Id = statement.DocumentId!.Value,
                     From = statement.FromDate,
-                    To = statement.ToDate
+                    To = statement.ToDate,
+                    AccountId = statement.Account.Id,
+                    AccountType = statement.Account.AccountType.Name,
+                    AccountNumber = statement.Account.AccountNumber
                 })
                 .ToListAsync(ct);
             var discoveryPeriods = await _discoveryDb.Statements
@@ -363,16 +370,66 @@ namespace KMLabs.ZakaInsights.Application.Services
                 {
                     Id = statement.DocumentId!.Value,
                     From = statement.PeriodFrom,
-                    To = statement.PeriodTo
+                    To = statement.PeriodTo,
+                    AccountId = statement.Account.Id,
+                    AccountType = statement.Account.AccountType,
+                    AccountNumber = statement.Account.AccountNumber
                 })
                 .ToListAsync(ct);
 
-            return capitecPeriods
-                .Concat(discoveryPeriods)
+            var periods = capitecPeriods.Select(period => new
+                {
+                    period.Id,
+                    period.From,
+                    period.To,
+                    AccountKey = $"capitec:{period.AccountId}",
+                    AccountType = NormalizeAccountType(period.AccountType),
+                    period.AccountNumber
+                })
+                .Concat(discoveryPeriods.Select(period => new
+                {
+                    period.Id,
+                    period.From,
+                    period.To,
+                    AccountKey = $"discovery:{period.AccountId}",
+                    AccountType = NormalizeAccountType(period.AccountType.ToString()),
+                    period.AccountNumber
+                }));
+
+            return periods
                 .GroupBy(period => period.Id)
                 .ToDictionary(
                     group => group.Key,
-                    group => (group.Min(period => period.From), group.Max(period => period.To)));
+                    group =>
+                    {
+                        var accountKeys = group.Select(period => period.AccountKey).Distinct().ToArray();
+                        var account = accountKeys.Length == 1 ? group.First() : null;
+                        return (group.Min(period => period.From), group.Max(period => period.To),
+                            account?.AccountType, GetAccountLastFour(account?.AccountNumber));
+                    });
+        }
+
+        private static string? NormalizeAccountType(string? accountType)
+        {
+            return accountType?.Trim().ToLowerInvariant() switch
+            {
+                "current" or "current account" or "transaction" or "transactionaccount" or "transaction account" => "Transaction account",
+                "credit" or "creditcard" or "credit card" => "Credit card",
+                "savings" or "savingsaccount" or "savings account" => "Savings account",
+                null or "" or "0" => null,
+                _ => accountType
+            };
+        }
+
+        private static string? GetAccountLastFour(string? number)
+        {
+            if (string.IsNullOrWhiteSpace(number))
+            {
+                return null;
+            }
+
+            var digits = number.Replace(" ", string.Empty).Replace("-", string.Empty);
+            return digits.Length >= 4 && digits.All(char.IsAsciiDigit) ? digits[^4..] : null;
         }
 
         /// <inheritdoc />
