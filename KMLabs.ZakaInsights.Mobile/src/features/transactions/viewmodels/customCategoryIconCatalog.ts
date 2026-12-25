@@ -75,6 +75,7 @@ const sectionBudgetKeys: Readonly<Record<string, readonly string[]>> = {
   'Health': ['healthcare', 'medical-aid', 'pharmacy', 'dental'],
   'Insurance': ['insurance', 'funeral-cover'],
   'Family': ['family', 'childcare'],
+  'Friends': [],
   'Education': ['education', 'school-uniform'],
   'Pets': ['pets'],
   'Giving': ['gifts', 'donations'],
@@ -271,7 +272,28 @@ const subscriptionChoices = [
 const professionalIcons = atlasChoices('Education', professionalAtlas, professionalChoices);
 const subscriptionIcons = atlasChoices('Subscriptions', subscriptionsAtlas, subscriptionChoices);
 
-const artworkOptions: CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...vehicleIcons, ...entertainmentIcons, ...lifestyleIcons, ...personalCareIcons, ...educationIcons, ...professionalIcons, ...familyIcons, ...subscriptionIcons, ...generalIcons, ...miscellaneousIcons];
+const friendsAtlas = require('../../../../assets/category-icons/friends.webp');
+const friendsChoices = [
+  ['friends', 'Friends', 'friendship mates pals buddies social circle general friends allowance'],
+  ['friends-coffee', 'Coffee with friends', 'catch up café tea coffee meet up chat'],
+  ['friends-dining', 'Dining with friends', 'restaurant lunch dinner brunch meals eating out'],
+  ['friends-drinks', 'Drinks with friends', 'bar pub cocktails beers drinks night out'],
+  ['friends-events', 'Events with friends', 'cinema concert tickets shows festival entertainment'],
+  ['friends-gaming', 'Gaming with friends', 'games multiplayer board games gaming arcade'],
+  ['friends-picnic', 'Picnics with friends', 'picnic park outdoors outdoor gatherings braai'],
+  ['friends-trips', 'Trips with friends', 'group travel holidays getaway road trip vacation'],
+  ['friends-gifts', 'Gifts for friends', 'present friendship bracelet thank you surprise giving'],
+  ['friends-birthdays', 'Friends’ birthdays', 'birthday party celebration cake gift'],
+  ['friends-support', 'Supporting friends', 'help a friend emergency support contribution assistance'],
+  ['friends-lending', 'Lending to friends', 'personal loan lend advance borrowed cash financial help'],
+  ['friends-repayments', 'Friend repayments', 'repayment pay back settle debt reimburse refund'],
+  ['friends-shared-bills', 'Shared bills', 'split bill share expenses group payment cost sharing settle up'],
+  ['friends-celebrations', 'Celebrations with friends', 'party get together social celebration special occasion'],
+  ['friends-hosting', 'Hosting friends', 'friends over house visit home gathering entertaining guests'],
+] as const;
+const friendsIcons = atlasChoices('Friends', friendsAtlas, friendsChoices);
+
+const artworkOptions: CustomCategoryIconOption[] = [...moneyFlowIcons, ...granularIcons, ...vehicleIcons, ...entertainmentIcons, ...lifestyleIcons, ...personalCareIcons, ...educationIcons, ...professionalIcons, ...familyIcons, ...friendsIcons, ...subscriptionIcons, ...generalIcons, ...miscellaneousIcons];
 const sectionOrder = new Map(Object.keys(sectionBudgetKeys).map((section, index) => [section, index]));
 const sectionRank = (section: string) => sectionOrder.get(section) ?? sectionOrder.size;
 export const customCategoryIcons: readonly CustomCategoryIconOption[] = artworkOptions
