@@ -102,6 +102,7 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<IFinancialProviderAdapter, CapitecFinancialProviderAdapter>();
             services.AddScoped<IFinancialProviderAdapter, DiscoveryFinancialProviderAdapter>();
             services.AddScoped<IFinancialDataService, FinancialDataService>();
+            services.AddScoped<IFinancialInsightsService, FinancialInsightsService>();
 
             // Html templates
             services.AddScoped<HtmlRenderer>();

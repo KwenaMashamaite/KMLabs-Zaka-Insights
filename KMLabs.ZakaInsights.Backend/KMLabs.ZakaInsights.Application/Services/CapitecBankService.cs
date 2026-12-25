@@ -162,7 +162,13 @@ namespace KMLabs.ZakaInsights.Application.Services
                             return new StatementHistoryItem(group.Key, latest.CreatedAtUtc, latest.DocumentId);
                         })
                         .OrderByDescending(item => item.Month)
-                        .ToList());
+                        .ToList())
+                {
+                    StatementCoverage = account.Statements
+                        .Select(item => new StatementCoverageRange(item.FromDate, item.ToDate, item.ClosingBalance,
+                            account.AccountType.Name.Contains("credit", StringComparison.OrdinalIgnoreCase) ? item.AvailableBalance : null))
+                        .ToArray()
+                };
             }).ToList();
         }
 

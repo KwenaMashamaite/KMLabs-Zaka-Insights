@@ -3,6 +3,7 @@ import type { MoreStackParamList } from './MoreNavigation';
 
 const detailRoots: Partial<Record<keyof MoreStackParamList, keyof MoreStackParamList>> = {
   InsightsBreakdown: 'Insights',
+  InsightsTransactions: 'Insights',
   InsightsScope: 'Insights',
   AccountDetail: 'Accounts',
   AccountStatementHistory: 'Accounts',
