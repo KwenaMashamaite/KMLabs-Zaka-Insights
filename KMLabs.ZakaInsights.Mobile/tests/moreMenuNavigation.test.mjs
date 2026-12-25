@@ -117,3 +117,7 @@ test('only More navigation rows opt in to the main navigation label typography',
   assert.match(view, /showPreferences \? morePreferencesOptions : moreWorkspaceOptions/);
   assert.match(view, /<DestinationRow[^>]*compact[^>]*labelVariant=\{option\.kind === 'action' \? 'default' : 'navigation'\}/);
 });
+
+test('Insights remains active on supporting transactions', () => {
+  assert.equal(getActiveMoreDestination({ index: 0, routes: [{ name: 'More', state: { routes: [{ name: 'InsightsTransactions' }] } }] }), 'insights');
+});

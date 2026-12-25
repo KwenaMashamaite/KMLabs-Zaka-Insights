@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.DTOs.Banking.Common;
+
 namespace KMLabs.ZakaInsights.DTOs.Financial
 {
     public sealed record ZInAccount(
@@ -18,5 +20,10 @@ namespace KMLabs.ZakaInsights.DTOs.Financial
         int? NoticePeriodDays,
         decimal? CreditInterestRatePercent,
         IReadOnlyList<DateTime> StatementMonths,
-        IReadOnlyList<ZInStatementHistory> StatementHistory);
+        IReadOnlyList<ZInStatementHistory> StatementHistory)
+    {
+        /// <summary>Internal evidence of imported statement date coverage.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public IReadOnlyList<StatementCoverageRange> StatementCoverage { get; init; } = [];
+    }
 }

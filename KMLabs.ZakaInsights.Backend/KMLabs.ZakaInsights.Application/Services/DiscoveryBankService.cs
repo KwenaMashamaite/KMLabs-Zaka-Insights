@@ -200,7 +200,14 @@ namespace KMLabs.ZakaInsights.Application.Services
                             return new StatementHistoryItem(group.Key, latest.CreatedAtUtc, latest.DocumentId);
                         })
                         .OrderByDescending(item => item.Month)
-                        .ToList());
+                        .ToList())
+                {
+                    StatementCoverage = account.Statements
+                        .Select(item => new StatementCoverageRange(item.PeriodFrom, item.PeriodTo, item.ClosingBalance,
+                            item is DiscoveryCreditCardStatement card
+                                ? Math.Max(card.CreditLimit - Math.Max(-item.ClosingBalance, 0m), 0m) : null))
+                        .ToArray()
+                };
             }).ToList();
         }
 
