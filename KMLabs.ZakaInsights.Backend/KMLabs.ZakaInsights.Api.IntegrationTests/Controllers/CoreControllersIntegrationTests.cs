@@ -872,6 +872,9 @@ internal sealed class FeaturesControllerIntegrationTests : AuthenticatedIntegrat
             .IsEnabledAsync(FeatureNames.PersistBenefitStatementDocuments, Arg.Any<CancellationToken>())
             .Returns(!enabled);
         Factory.FeatureAvailabilityService
+            .IsEnabledAsync(FeatureNames.PersistCarFinanceStatementDocuments, Arg.Any<CancellationToken>())
+            .Returns(enabled);
+        Factory.FeatureAvailabilityService
             .IsEnabledAsync(FeatureNames.PersistBudgetReportDocuments, Arg.Any<CancellationToken>())
             .Returns(enabled);
         using var request = AuthorizedRequest(HttpMethod.Get, "/api/features");
@@ -890,6 +893,7 @@ internal sealed class FeaturesControllerIntegrationTests : AuthenticatedIntegrat
                 new FeatureState(FeatureNames.PersistBankStatementDocuments, !enabled),
                 new FeatureState(FeatureNames.PersistTransactionImportDocuments, enabled),
                 new FeatureState(FeatureNames.PersistBenefitStatementDocuments, !enabled),
+                new FeatureState(FeatureNames.PersistCarFinanceStatementDocuments, enabled),
                 new FeatureState(FeatureNames.PersistBudgetReportDocuments, enabled)
             }));
         await Factory.FeatureAvailabilityService.Received(1).IsEnabledAsync(
@@ -897,6 +901,9 @@ internal sealed class FeaturesControllerIntegrationTests : AuthenticatedIntegrat
             Arg.Any<CancellationToken>());
         await Factory.FeatureAvailabilityService.Received(1).IsEnabledAsync(
             FeatureNames.OnDemandDocumentEmails,
+            Arg.Any<CancellationToken>());
+        await Factory.FeatureAvailabilityService.Received(1).IsEnabledAsync(
+            FeatureNames.PersistCarFinanceStatementDocuments,
             Arg.Any<CancellationToken>());
     }
 }

@@ -23,13 +23,15 @@ test('every live workspace is documented once, including nested Benefits and all
     assert.ok(guide.sections.length >= 2, id);
     assert.ok(guide.sections.every(([title, content]) => title.length && content.length), id);
   }
-  assert.match(featureGuides.loans.sections[2][1], /Car finance balances aren’t available/);
+  assert.match(featureGuides.loans.sections[2][1], /Import a supported car finance statement/);
+  assert.match(featureGuides.loans.sections[2][1], /outstanding capital/);
 });
 
 test('supported import formats and providers follow the actual Mobile import options', () => {
   for (const [mode, providers] of Object.entries(uploadProviders)) {
     const row = featureGuides.uploads.sections.find(([title]) => title === uploadTypeDetails[mode].format);
     assert.ok(row, mode);
+    if (mode === 'carFinance') assert.equal(row[2], 'loan');
     for (const { name } of providers) assert.ok(row[1].includes(name), name);
   }
 });
