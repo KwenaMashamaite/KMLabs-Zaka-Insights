@@ -16,6 +16,9 @@ export function bankProviderPresentation(provider: string | null | undefined) {
     case 'standardbank':
     case 'standard bank':
       return providers.standardbank;
+    case 'volkswagen-financial-services':
+    case 'volkswagen financial services':
+      return { label: 'Volkswagen Financial Services', logo: null };
     default:
       return { label: label || 'Bank not specified', logo: null };
   }

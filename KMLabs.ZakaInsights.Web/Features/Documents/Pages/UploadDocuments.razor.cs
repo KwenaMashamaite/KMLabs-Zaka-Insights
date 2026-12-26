@@ -28,6 +28,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         private string selectedStatementProviderId = FinancialProviders.CapitecKey;
         private string selectedTransactionProviderId = FinancialProviders.DiscoveryKey;
         private string selectedPaySlipProviderId = "Sage";
+        private string selectedCarFinanceProviderId = "volkswagen-financial-services";
         private string selectedBenefitId = "PetrolCard";
         private string selectedBenefitProviderId = "StandardBank";
         private string? statusMessage;
@@ -46,6 +47,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
                 UploadMode.Statements => StatementUploadService.Providers,
                 UploadMode.Transactions => StatementUploadService.TransactionProviders,
                 UploadMode.PaySlips => StatementUploadService.PaySlipProviders,
+                UploadMode.CarFinance => StatementUploadService.CarFinanceProviders,
                 UploadMode.Benefits => SelectedBenefit.Providers,
                 _ => []
             };
@@ -56,6 +58,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
                 UploadMode.Statements => selectedStatementProviderId,
                 UploadMode.Transactions => selectedTransactionProviderId,
                 UploadMode.PaySlips => selectedPaySlipProviderId,
+                UploadMode.CarFinance => selectedCarFinanceProviderId,
                 UploadMode.Benefits => selectedBenefitProviderId,
                 _ => string.Empty
             };
@@ -79,6 +82,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         {
             UploadMode.Statements => "Bank",
             UploadMode.Transactions => "Bank",
+            UploadMode.CarFinance => "Finance provider",
             _ => "Provider"
         };
 
@@ -89,6 +93,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
                 UploadMode.Statements => "Choose statements",
                 UploadMode.Transactions => "Choose transactions CSV",
                 UploadMode.PaySlips => "Choose payslips",
+                UploadMode.CarFinance => "Choose car finance statements",
                 UploadMode.Benefits => "Choose benefit statements",
                 _ => "Choose documents"
             },
@@ -98,6 +103,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
                 UploadMode.Statements => $"{selectedFiles.Count} statements selected",
                 UploadMode.Transactions => $"{selectedFiles.Count} transaction files selected",
                 UploadMode.PaySlips => $"{selectedFiles.Count} payslips selected",
+                UploadMode.CarFinance => $"{selectedFiles.Count} car finance statements selected",
                 UploadMode.Benefits => $"{selectedFiles.Count} benefit statements selected",
                 _ => $"{selectedFiles.Count} documents selected"
             }
@@ -109,6 +115,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
                 UploadMode.Statements => "Drag and drop PDF statements here, or click to browse.",
                 UploadMode.Transactions => "Drag and drop CSV transaction files here, or click to browse.",
                 UploadMode.PaySlips => "Drag and drop PDF payslips here, or click to browse.",
+                UploadMode.CarFinance => "Drag and drop PDF car finance statements here, or click to browse.",
                 UploadMode.Benefits => "Drag and drop PDF benefit statements here, or click to browse.",
                 _ => "Drag and drop documents here, or click to browse."
             }
@@ -126,6 +133,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
                 UploadMode.Statements => selectedFiles.Count <= 1 ? "Upload statement" : "Upload statements",
                 UploadMode.Transactions => "Upload transactions",
                 UploadMode.PaySlips => selectedFiles.Count <= 1 ? "Upload payslip" : "Upload payslips",
+                UploadMode.CarFinance => selectedFiles.Count <= 1 ? "Upload car finance statement" : "Upload car finance statements",
                 UploadMode.Benefits => selectedFiles.Count <= 1 ? "Upload benefit statement" : "Upload benefit statements",
                 _ => "Upload documents"
             };
@@ -139,6 +147,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             UploadMode.Statements => "Choose or drop a statement",
             UploadMode.Transactions => "Choose or drop a transaction CSV",
             UploadMode.PaySlips => "Choose or drop a payslip",
+            UploadMode.CarFinance => "Choose or drop a car finance statement",
             UploadMode.Benefits => "Choose or drop a benefit statement",
             _ => "Choose or drop a document"
         };
@@ -148,6 +157,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             UploadMode.Statements => "Uploading statements...",
             UploadMode.Transactions => "Uploading transactions...",
             UploadMode.PaySlips => "Uploading payslips...",
+            UploadMode.CarFinance => "Uploading car finance statements...",
             UploadMode.Benefits => "Uploading benefit statements...",
             _ => "Uploading documents..."
         };
@@ -157,6 +167,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             UploadMode.Statements => FeatureNames.PersistBankStatementDocuments,
             UploadMode.Transactions => FeatureNames.PersistTransactionImportDocuments,
             UploadMode.PaySlips => FeatureNames.PersistPaySlipDocuments,
+            UploadMode.CarFinance => FeatureNames.PersistCarFinanceStatementDocuments,
             UploadMode.Benefits => FeatureNames.PersistBenefitStatementDocuments,
             _ => string.Empty
         });
@@ -217,6 +228,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             else if (activeUploadMode == UploadMode.PaySlips)
             {
                 selectedPaySlipProviderId = providerId;
+            }
+            else if (activeUploadMode == UploadMode.CarFinance)
+            {
+                selectedCarFinanceProviderId = providerId;
             }
             else
             {
@@ -323,6 +338,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
                     UploadMode.PaySlips => await StatementUploadService.UploadPaySlipsAsync(
                         SelectedPaySlipProvider,
                         selectedFiles),
+                    UploadMode.CarFinance => await StatementUploadService.UploadCarFinanceAsync(
+                        StatementUploadService.CarFinanceProviders.First(provider => provider.Id == selectedCarFinanceProviderId), selectedFiles),
                     UploadMode.Benefits => await StatementUploadService.UploadBenefitsAsync(
                         SelectedBenefitProvider,
                         selectedFiles),
@@ -366,7 +383,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             Statements,
             Transactions,
             PaySlips,
-            Benefits
+            Benefits,
+            CarFinance
         }
     }
 }

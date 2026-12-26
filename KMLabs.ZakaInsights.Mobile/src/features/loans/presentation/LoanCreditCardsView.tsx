@@ -1,6 +1,5 @@
-import { StateText } from '../../../shared/feedback/StateText';
 import { EmptyState } from '../../../shared/feedback/EmptyState';
-import { ChartProgress } from '../../../shared/charts/ChartTrack';
+import { ChartTrack, ChartProgress } from '../../../shared/charts/ChartTrack';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from 'kmlabs.components.reactnative';
@@ -20,6 +19,7 @@ import { spacing, typography } from '../../../theme/layoutTokens';
 import type { LoanCreditPosition } from '../models/LoanCreditOverview';
 import type { LoansClient } from '../services/LoansClient';
 import { creditHealthBand, visibleCardSuffix } from '../viewmodels/loanCreditHealth';
+import { FinanceHero, FinanceMetric, FinancePair, FinanceRing, FinanceSection } from './FinanceCards';
 
 export type LoansTab = 'overview' | 'cards' | 'car';
 export const loanTabs: { value: LoansTab; label: string }[] = [
@@ -32,6 +32,7 @@ const cardKey = (card: LoanCreditPosition) => JSON.stringify([card.provider, car
 
 export function LoanCreditCardsView({ client, onBack, onTab }: { client: LoansClient; onBack?: () => void; onTab: (tab: LoansTab) => void }) {
   const { colors } = useAppTheme();
+  const recordInteraction = useSessionInteraction();
   const [detail, setDetail] = useState<string>();
   const [health, setHealth] = useState(false);
   const load = useCallback((signal: AbortSignal) => client.getCreditCards(signal), [client]);
@@ -39,36 +40,53 @@ export function LoanCreditCardsView({ client, onBack, onTab }: { client: LoansCl
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
   const cards = state.data?.creditCards ?? [];
+  const ranked = cards.filter((item) => item.creditLimit > 0 && Number.isFinite(item.utilizationPercent))
+    .sort((a, b) => b.utilizationPercent - a.utilizationPercent);
+  const highest = ranked[0];
+  const utilization = state.data && state.data.combinedCreditLimit > 0 ? state.data.overallUtilizationPercent : undefined;
+  const band = utilization !== undefined ? creditHealthBand(utilization) : undefined;
+  const bandColor = band === 'Healthy' ? colors.feedback.success.foreground : band === 'High' ? colors.feedback.error.foreground : band === 'Moderate' ? colors.feedback.warning.foreground : colors.muted;
   const matches = detail ? cards.filter((card) => cardKey(card) === detail) : [];
   const card = matches.length === 1 ? matches[0] : undefined;
 
-  return <Screen backdrop="home" header={<ScreenHeader title="Loans & credit" description="Compare balances, limits and available credit from your statements." onBack={onBack} />}
+  return <Screen backdrop="home" header={<ScreenHeader title="Loans & credit" description="Compare card balances and credit limits." onBack={onBack} />}
     refreshControl={refreshControl}>
     <View style={{ gap: spacing.md }}>
       <PanelTabs<LoansTab> label="Loans views" value="cards" onChange={onTab} options={loanTabs} />
       <LoadBoundary state={state} loadingLabel="Loading credit-card positions" failureTitle="Couldn’t load credit-card positions"
         empty={!cards.length} emptyTitle="No credit-card positions" emptyMessage="Import a supported credit-card statement to see its position here." onRetry={refresh}>
         {state.data ? <View style={{ gap: spacing.md }}>
-          <Panel style={{ gap: spacing.xs }}>
-            <Text style={[typography.caption, { color: colors.muted }]}>Total owed</Text>
-            <Text style={[typography.display, { color: colors.text }]}>{money.format(state.data.totalOwed)}</Text>
-            <Fact label="Combined limit" value={money.format(state.data.combinedCreditLimit)} />
-            <Fact label="Available credit" value={money.format(state.data.availableCredit)} />
-          </Panel>
-          <CreditHealth value={state.data.overallUtilizationPercent} onInformation={() => setHealth(true)} />
-          <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Your credit cards</Text>
+          <FinanceHero>
+            <FinanceMetric label="Total owed" value={money.format(state.data.totalOwed)}
+              aside={<FinanceRing label={utilization === undefined ? 'Utilisation unavailable' : percentage.format(utilization) + '% used'}
+                segments={utilization !== undefined ? [{ fraction: utilization / 100, color: bandColor }] : []}>
+                <Text style={[typography.contentHeading, { color: bandColor }]}>{utilization === undefined ? '–' : percentage.format(utilization) + '%'}</Text>
+                <Text style={[typography.caption, { color: colors.muted }]}>used</Text>
+              </FinanceRing>} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+              <Text style={[typography.compactLabel, { color: bandColor }]}>{band ? band + ' utilisation' : 'Utilisation unavailable'}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Learn more about credit health" hitSlop={10}
+                onPress={() => { recordInteraction(); setHealth(true); }}><Icon name="info" size={18} color={bandColor} /></Pressable>
+            </View>
+            <FinancePair left={{ label: 'Combined limit', value: money.format(state.data.combinedCreditLimit) }}
+              right={{ label: 'Available credit', value: money.format(state.data.availableCredit) }} />
+          </FinanceHero>
+          <FinanceSection title="Your credit cards" detail={cards.length + (cards.length === 1 ? ' card' : ' cards')} />
           {cards.map((item, index) => <CreditCardRow key={cardKey(item) + index} card={item} onPress={() => setDetail(cardKey(item))} />)}
+          {highest && utilization !== undefined && cards.length > 1 && highest.utilizationPercent > utilization && ranked[1]?.utilizationPercent !== highest.utilizationPercent ? <Panel style={{ gap: spacing.sm }}>
+            <Text style={[typography.contentHeading, { color: colors.text }]}>{highest.providerName} has the highest usage</Text>
+            <Text style={[typography.body, { color: colors.muted }]}>You’ve used {percentage.format(highest.utilizationPercent)}% of this card’s limit, compared with {percentage.format(utilization)}% across your cards.</Text>
+          </Panel> : null}
         </View> : null}
       </LoadBoundary>
     </View>
     {detail ? <BottomSheet visible title={card?.accountName || 'Credit card position'} onClose={() => setDetail(undefined)}>
       {card ? <>
         <CreditCardFacts card={card} />
-        <StateText>From your most recent imported statement</StateText>
       </> : <EmptyState icon="wallet" title="This card position couldn’t be matched" />}
     </BottomSheet> : null}
     {health && state.data ? <BottomSheet visible title="Credit health" purposeTone="info" onClose={() => setHealth(false)}>
-      <CreditHealth value={state.data.overallUtilizationPercent} />
+      <CreditHealth value={utilization ?? NaN} />
       <Fact label="Healthy" value="Below 30%" />
       <Fact label="Moderate" value="30% to 50%" />
       <Fact label="High" value="Above 50%" />
@@ -106,10 +124,10 @@ function CreditHealth({ value, onInformation }: { value: number; onInformation?:
 function CreditCardRow({ card, onPress }: { card: LoanCreditPosition; onPress: () => void }) {
   const { colors } = useAppTheme();
   const recordInteraction = useSessionInteraction();
-  const name = card.accountName || card.providerName;
-  const metadata = [card.providerName, visibleCardSuffix(card.maskedAccountNumber)].join(' · ');
+  const name = card.providerName;
+  const metadata = visibleCardSuffix(card.maskedAccountNumber);
   const balance = money.format(card.amountOwed);
-  const band = creditHealthBand(card.utilizationPercent);
+  const band = card.creditLimit > 0 ? creditHealthBand(card.utilizationPercent) : undefined;
   const amountColor = band === 'Healthy' ? colors.feedback.success.foreground
     : band === 'Moderate' ? colors.feedback.warning.foreground
       : band === 'High' ? colors.feedback.error.foreground : colors.text;
@@ -117,17 +135,23 @@ function CreditCardRow({ card, onPress }: { card: LoanCreditPosition; onPress: (
   return <Panel style={styles.cardPanel}>
     <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${metadata}, ${balance} owed, ${spokenBand}`}
       onPress={() => { recordInteraction(); onPress(); }} style={({ pressed }) => [styles.cardRow, pressed && styles.pressed]}>
-      <View style={[styles.cardIcon, { backgroundColor: colors.surfaceRaised }]}>
-        <ControlIcon name="wallet" color={colors.muted} />
-      </View>
-      <View style={styles.cardCopy}>
-        <View style={styles.cardTitleRow}>
+      <View style={styles.cardTitleRow}>
+        <BankProviderIcon provider={card.provider} size={42} />
+        <View style={styles.cardCopy}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>{name}</Text>
+          <Text style={[typography.caption, { color: colors.muted }]}>{metadata}</Text>
+        </View>
+        <View style={{ flexShrink: 1, alignItems: 'flex-end', maxWidth: '46%' }}>
+          <Text style={[typography.caption, { color: colors.muted }]}>Owed</Text>
           <Text style={[styles.amount, { color: amountColor }]}>{balance}</Text>
         </View>
-        <Text style={[typography.caption, { color: colors.muted }]}>{metadata}</Text>
+        <ControlIcon name="chevron-right" color={colors.muted} size={18} />
       </View>
-      <Text accessibilityElementsHidden importantForAccessibility="no" style={[styles.chevron, { color: colors.muted }]}>›</Text>
+      {band ? <ChartTrack percent={card.utilizationPercent} color={amountColor} /> : null}
+      <View style={[styles.infoRow, { flexWrap: 'wrap' }]}>
+        <Text style={[typography.compactLabel, { color: amountColor }]}>{band ? percentage.format(card.utilizationPercent) + '% used' : 'Utilisation unavailable'}</Text>
+        <Text style={[typography.caption, { color: colors.muted }]}>{money.format(card.availableCredit)} available</Text>
+      </View>
     </Pressable>
   </Panel>;
 }
@@ -140,7 +164,7 @@ function CreditCardFacts({ card }: { card: LoanCreditPosition }) {
     { label: 'Amount owed', value: money.format(card.amountOwed) },
     { label: 'Credit limit', value: money.format(card.creditLimit) },
     { label: 'Available credit', value: money.format(card.availableCredit) },
-    { label: 'Utilisation', value: percentage.format(card.utilizationPercent) + '%' },
+    { label: 'Utilisation', value: card.creditLimit > 0 ? percentage.format(card.utilizationPercent) + '%' : 'Unavailable' },
     { label: 'Data through', value: date.format(new Date(card.dataThrough)) },
   ];
   return <View>
@@ -160,10 +184,10 @@ const styles = StyleSheet.create({
   infoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   information: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   cardPanel: { padding: 0 },
-  cardRow: { flexDirection: 'row', alignItems: 'center', minHeight: 56, padding: spacing.md, gap: spacing.sm },
+  cardRow: { minHeight: 56, padding: spacing.md, gap: spacing.sm },
   cardIcon: { height: 36, width: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   cardCopy: { flex: 1, minWidth: 0, gap: spacing.xs },
-  cardTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.sm },
+  cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   cardTitle: { ...typography.contentHeading, flexGrow: 1, flexShrink: 1 },
   amount: { ...typography.contentHeading, maxWidth: '100%', marginLeft: 'auto', textAlign: 'right', fontVariant: ['tabular-nums'] },
   chevron: { fontSize: 24 },

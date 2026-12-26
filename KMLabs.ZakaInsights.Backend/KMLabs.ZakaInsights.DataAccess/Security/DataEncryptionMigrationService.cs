@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.DataAccess.Loans.CarFinance.Context;
 using System.Reflection;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
@@ -29,6 +30,7 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
     private readonly SavingsDbContext _savingsDb;
     private readonly SalaryDbContext _salaryDb;
     private readonly ChatDbContext _chatDb;
+    private readonly CarFinanceDbContext? _carFinanceDb;
     private readonly IDataEncryptor _dataEncryptor;
     private readonly DataEncryptionOptions _options;
     private readonly ILogger<DataEncryptionMigrationService> _logger;
@@ -47,6 +49,7 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
     /// <param name="dataEncryptor">The service used to protect values and create email lookup indexes.</param>
     /// <param name="options">The encryption state that existing values must match.</param>
     /// <param name="logger">The logger used to report startup rewrite activity without exposing protected values.</param>
+    /// <param name="carFinanceDb">The optional context containing vehicle finance statement and transaction values to rewrite.</param>
     public DataEncryptionMigrationService(
         AuthDbContext authDb,
         CapitecBankDbContext capitecDb,
@@ -58,7 +61,7 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
         ChatDbContext chatDb,
         IDataEncryptor dataEncryptor,
         DataEncryptionOptions options,
-        ILogger<DataEncryptionMigrationService> logger)
+        ILogger<DataEncryptionMigrationService> logger, CarFinanceDbContext? carFinanceDb = null)
     {
         _authDb = authDb;
         _capitecDb = capitecDb;
@@ -71,6 +74,7 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
         _dataEncryptor = dataEncryptor;
         _options = options;
         _logger = logger;
+        _carFinanceDb = carFinanceDb;
     }
 
     /// <inheritdoc />
@@ -138,6 +142,11 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
         await _salaryDb.SaveChangesAsync(cancellationToken);
 
         await RewriteAsync(_chatDb, _chatDb.ChatSessions, cancellationToken);
+        if (_carFinanceDb != null)
+        {
+            await RewriteAsync(_carFinanceDb, _carFinanceDb.Statements, cancellationToken);
+            await RewriteAsync(_carFinanceDb, _carFinanceDb.Transactions, cancellationToken);
+        }
 
         state ??= new DataEncryptionState { Id = StateId };
         state.Enabled = _options.Enabled;

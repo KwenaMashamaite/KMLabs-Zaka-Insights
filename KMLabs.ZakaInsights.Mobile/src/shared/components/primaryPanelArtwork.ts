@@ -5,7 +5,7 @@ const artwork: Readonly<Record<string, Readonly<Record<string, AppArtworkName>>>
   'Petrol card views': { transactions: 'transactions', vehicle: 'vehicle', statements: 'documents', usage: 'chart' },
   'Budget item sections': { overview: 'budgets', rules: 'settings', history: 'history' },
   'Budget workspace': { budgets: 'budgets', breakdown: 'chart' },
-  'Document type': { budgets: 'reports', payslips: 'salary', statements: 'documents' },
+  'Document type': { budgets: 'reports', payslips: 'salary', statements: 'documents', carFinance: 'carFinance' },
   'Loans views': { overview: 'loans', cards: 'creditCard', car: 'carFinance' },
   'Category view': { bars: 'chart', pie: 'insights', transactions: 'transactions' },
   'Budget report view': { snapshot: 'reports', analysis: 'chart', history: 'history' },
@@ -15,7 +15,7 @@ const artwork: Readonly<Record<string, Readonly<Record<string, AppArtworkName>>>
   'Category detail views': { breakdown: 'chart', transactions: 'transactions' },
   'Grouping category views': { setup: 'settings', transactions: 'transactions', breakdown: 'chart' },
   'Transfer rules': { system: 'settings', personal: 'profile' },
-  'Upload type': { statements: 'uploads', transactions: 'transactions', payslips: 'receipt', benefits: 'fuel' },
+  'Upload type': { statements: 'uploads', transactions: 'transactions', payslips: 'receipt', benefits: 'fuel', carFinance: 'carFinance' },
 };
 
 export function primaryPanelArtwork(group: string, optionValue: string): AppArtworkName | undefined {

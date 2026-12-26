@@ -1,3 +1,7 @@
+using KMLabs.ZakaInsights.DocumentsImporter.Loans.CarFinance.Interfaces;
+using KMLabs.ZakaInsights.DocumentsImporter.Loans.CarFinance.Providers.Volkswagen.Reader;
+using KMLabs.ZakaInsights.DocumentsImporter.Loans.CarFinance.Providers.Volkswagen.Parser;
+using KMLabs.ZakaInsights.DocumentsImporter.Loans.CarFinance.Providers.Volkswagen.Importers;
 using KMLabs.ZakaInsights.DocumentsImporter.Benefits.Interfaces;
 using KMLabs.ZakaInsights.DocumentsImporter.Benefits.PetrolCard.Providers.StandardBank.Importers;
 using KMLabs.ZakaInsights.DocumentsImporter.Benefits.PetrolCard.Providers.StandardBank.Mapping;
@@ -49,6 +53,10 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Extensions
         public static IServiceCollection AddBenefitImporter(this IServiceCollection services)
         {
             services.AddAutoMapper(_ => { }, typeof(StandardBankPetrolCardMappingProfile).Assembly);
+
+            services.AddScoped<VolkswagenCarFinancePdfReader>();
+            services.AddScoped<VolkswagenCarFinancePdfParser>();
+            services.AddScoped<ICarFinanceStatementImporter, VolkswagenCarFinancePdfImporter>();
 
             services.AddScoped<IStandardBankPetrolCardPdfReader, StandardBankPetrolCardPdfReader>();
             services.AddScoped<IStandardBankPetrolCardPdfParser, StandardBankPetrolCardPdfParser>();

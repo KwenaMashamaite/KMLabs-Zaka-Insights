@@ -16,7 +16,12 @@ namespace KMLabs.ZakaInsights.DTOs.Banking.Common
         int? NoticePeriodDays = null,
         decimal? CreditInterestRatePercent = null,
         IReadOnlyList<DateTime>? StatementMonths = null,
-        IReadOnlyList<StatementHistoryItem>? StatementHistory = null);
+        IReadOnlyList<StatementHistoryItem>? StatementHistory = null)
+    {
+        /// <summary>Internal evidence of imported statement date coverage.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public IReadOnlyList<StatementCoverageRange> StatementCoverage { get; init; } = [];
+    }
 
     public sealed record StatementHistoryItem(
         DateTime Month,

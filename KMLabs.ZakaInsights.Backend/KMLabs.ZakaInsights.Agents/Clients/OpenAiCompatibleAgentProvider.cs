@@ -58,10 +58,8 @@ public abstract class OpenAiCompatibleAgentProvider : IAgentProviderClientFactor
             return sdk.GetChatClient(request.Model).AsIChatClient();
         }
 
-#pragma warning disable OPENAI001 // The OpenAI-compatible providers use Responses for hosted tools.
+#pragma warning disable OPENAI001 // Responses supports hosted tools and reasoning.
         var client = sdk.GetResponsesClient().AsIChatClient(request.Model);
-        if (!request.IsInteractiveOverride) return client;
-
         return client.AsBuilder().ConfigureOptions(options =>
         {
             var effort = request.Reasoning switch

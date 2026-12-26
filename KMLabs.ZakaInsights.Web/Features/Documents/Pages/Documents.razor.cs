@@ -38,6 +38,7 @@ public partial class Documents
     private bool IsDocumentStorageDisabled => disabledFeatures.Contains(selectedDocumentKind switch
     {
         DocumentKind.Statement => FeatureNames.PersistBankStatementDocuments,
+        DocumentKind.CarFinanceStatement => FeatureNames.PersistCarFinanceStatementDocuments,
         DocumentKind.PaySlip => FeatureNames.PersistPaySlipDocuments,
         DocumentKind.Budget => FeatureNames.PersistBudgetReportDocuments,
         _ => string.Empty
@@ -46,6 +47,7 @@ public partial class Documents
     private string DocumentListHeading => selectedDocumentKind switch
     {
         DocumentKind.Statement => "Statements",
+        DocumentKind.CarFinanceStatement => "Car finance statements",
         DocumentKind.PaySlip => "Payslips",
         _ => "Budgets"
     };
@@ -247,6 +249,7 @@ public partial class Documents
     {
         DocumentKind.PaySlip => Icons.Material.Rounded.ReceiptLong,
         DocumentKind.Statement => Icons.Material.Rounded.AccountBalance,
+        DocumentKind.CarFinanceStatement => Icons.Material.Rounded.DirectionsCar,
         _ => Icons.Material.Rounded.PictureAsPdf
     };
 

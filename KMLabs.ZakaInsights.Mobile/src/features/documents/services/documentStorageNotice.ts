@@ -7,6 +7,7 @@ const storageFeatures = {
   statements: 'PersistBankStatementDocuments',
   transactions: 'PersistTransactionImportDocuments',
   benefits: 'PersistBenefitStatementDocuments',
+  carFinance: 'PersistCarFinanceStatementDocuments',
   budgets: 'PersistBudgetReportDocuments',
 } as const satisfies Record<UploadMode | LibraryDocumentGroup, string>;
 
@@ -32,5 +33,17 @@ export function documentStorageNotice(kind: DocumentStorageKind, features?: read
     message: kind === 'budgets'
       ? 'Reports aren’t saved after generation. You can still download them.'
       : 'Files will be discarded after processing.',
+  };
+}
+
+/** Library guidance also explains that previously saved PDFs remain available. */
+export function libraryStorageNotice(kind: LibraryDocumentGroup, features?: readonly unknown[], unavailable = false) {
+  const notice = documentStorageNotice(kind, features, unavailable);
+  if (!notice) return undefined;
+  if (kind === 'budgets') return notice;
+  const type = kind === 'payslips' ? 'payslips' : kind === 'carFinance' ? 'car finance statements' : 'statements';
+  return {
+    title: `New ${type} won’t be saved`,
+    message: `Your administrator has turned off storage for ${type}. New files are discarded after processing. You can still open previously saved PDFs.`,
   };
 }

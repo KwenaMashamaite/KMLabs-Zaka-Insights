@@ -32,13 +32,13 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 .Where(transaction =>
                     transaction.IsMatchedInternalTransfer &&
                     transaction.ParentTransactionId.HasValue)
-                .Select(transaction => transaction.ParentTransactionId!.Value)
+                .Select(transaction => (transaction.Provider, transaction.AccountNumber, Id: transaction.ParentTransactionId!.Value))
                 .ToHashSet();
             var aggregateFeeTransactions = filtered
                 .Where(transaction =>
                     !transaction.ParentTransactionId.HasValue &&
                     !transaction.IsMatchedInternalTransfer &&
-                    !matchedSplitParentIds.Contains(transaction.Id))
+                    !matchedSplitParentIds.Contains((transaction.Provider, transaction.AccountNumber, transaction.Id)))
                 .ToList();
 
             return new ZInTransactionQueryResult(

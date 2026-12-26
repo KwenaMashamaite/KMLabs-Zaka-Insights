@@ -144,7 +144,7 @@ test('import results show the reason inside its file card and use semantic icons
 
 test('each upload type attaches retention guidance to its active primary tab only', () => {
   const Tabs = load('UploadTabs');
-  const modes = ['statements', 'transactions', 'payslips', 'benefits'];
+  const modes = ['statements', 'transactions', 'payslips', 'carFinance', 'benefits'];
   const panel = { tone: 'info', title: 'Document storage is disabled by your administrator.', message: 'Files will be discarded after processing.' };
   for (const active of modes) {
     const choose = [];
@@ -171,7 +171,7 @@ test('storage flags determine the active tab guidance without a duplicate standa
     useLoadRefreshControl: { useLoadRefreshControl() {} },
   });
   const flags = { statements: 'PersistBankStatementDocuments', transactions: 'PersistTransactionImportDocuments',
-    payslips: 'PersistPaySlipDocuments', benefits: 'PersistBenefitStatementDocuments' };
+    payslips: 'PersistPaySlipDocuments', carFinance: 'PersistCarFinanceStatementDocuments', benefits: 'PersistBenefitStatementDocuments' };
   const props = { session: { accessToken: 'test' } };
   for (const [mode, name] of Object.entries(flags)) {
     model = { mode, providerId: options.uploadProviders[mode][0].id, providers: options.uploadProviders[mode],

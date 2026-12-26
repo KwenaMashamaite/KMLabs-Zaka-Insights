@@ -31,7 +31,7 @@ const names = (state) => state.routes.map(({ name }) => name);
 const more = stack('features/more/navigation/moreWorkspace.ts', 'moreWorkspaceStack', 'Uploads', [
   'Uploads', 'Accounts', 'AccountDetail', 'AccountStatementHistory', 'AccountStatementPdf', 'CombinedCredit', 'CreditUtilization',
   'Savings', 'Salary', 'Loans', 'Settings', 'SettingsSection', 'SettingsEditor', 'PersonalAccessTokens', 'Profile',
-  'Documents', 'LibraryPdf', 'About', 'FeatureGuides', 'FeatureGuide', 'HowItWorks', 'Insights', 'InsightsScope', 'InsightsBreakdown', 'Reports',
+  'Documents', 'LibraryPdf', 'About', 'FeatureGuides', 'FeatureGuide', 'HowItWorks', 'Insights', 'InsightsScope', 'InsightsBreakdown', 'InsightsTransactions', 'Reports',
 ]);
 
 test('each More main screen replaces the previous base and has no route to go back to', () => {
@@ -98,11 +98,12 @@ test('main tab Android Back does not select a different tab', () => {
 test('root render paths omit Back while local Settings and Savings detail paths retain it', () => {
   const moreNavigator = read('features/more/presentation/MoreNavigator.tsx');
   for (const component of ['SavingsNavigator', 'ProfileView', 'DocumentLibraryView', 'LoansView', 'AccountsPortfolioView',
-    'BudgetReportSnapshotView', 'SettingsWorkspace', 'InsightsOverviewView', 'AboutView']) {
+    'BudgetReportSnapshotView', 'SettingsWorkspace', 'AboutView']) {
     for (const match of moreNavigator.matchAll(new RegExp('<' + component + '\\b[\\s\\S]*?/>', 'g'))) {
       assert.doesNotMatch(match[0], /onBack=/, component);
     }
   }
+  assert.match(moreNavigator, /onBack=\{view === 'overview' \? undefined : navigation.goBack\}/);
   const savings = read('features/savings/presentation/SavingsNavigator.tsx');
   assert.doesNotMatch(savings.slice(0, savings.indexOf('name="GoalForm"')), /onBack=/);
   assert.match(savings, /name="GoalDetail"[\s\S]*onBack=\{navigation.goBack\}/);

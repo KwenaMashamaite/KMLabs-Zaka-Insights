@@ -57,10 +57,13 @@ namespace KMLabs.ZakaInsights.Api.Controllers
 
         private static GeneratedDocumentInfo ToDocumentInfo(StoredDocumentInfo document)
         {
-            var kind = document.DocumentType == DocumentType.PaySlip
-                ? DocumentKind.PaySlip
-                : DocumentKind.Statement;
-            var label = kind == DocumentKind.PaySlip ? "Payslip" : "Statement";
+            var kind = document.DocumentType switch
+            {
+                DocumentType.PaySlip => DocumentKind.PaySlip,
+                DocumentType.CarFinanceStatement => DocumentKind.CarFinanceStatement,
+                _ => DocumentKind.Statement
+            };
+            var label = kind switch { DocumentKind.PaySlip => "Payslip", DocumentKind.CarFinanceStatement => "Car finance statement", _ => "Statement" };
             var month = document.DocumentMonth.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
             var name = $"{label} | {month}";
             var periodStart = document.PeriodStart ?? new DateTime(
@@ -68,7 +71,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 document.DocumentMonth.Month,
                 1);
             var periodEnd = document.PeriodEnd ?? periodStart.AddMonths(1).AddDays(-1);
-            var description = kind == DocumentKind.Statement
+            var description = kind is DocumentKind.Statement or DocumentKind.CarFinanceStatement
                 ? FormatStatementDescription(
                     document.Provider,
                     document.PeriodStart,
@@ -85,7 +88,13 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 periodStart,
                 periodEnd,
                 kind,
-                IsStored: true);
+                IsStored: true)
+            {
+                DocumentMonth = document.DocumentMonth,
+                Provider = document.Provider,
+                AccountType = document.AccountType,
+                AccountLastFour = document.AccountLastFour
+            };
         }
 
         private static string FormatStatementDescription(

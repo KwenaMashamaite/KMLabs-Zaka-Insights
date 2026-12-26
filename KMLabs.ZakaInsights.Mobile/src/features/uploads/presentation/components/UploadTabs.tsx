@@ -14,6 +14,7 @@ export function UploadTabs({ active, onChange, disabled, panel }: UploadTabsProp
     { value: 'statements', label: 'Statements', disabled, panel: active === 'statements' ? panel : undefined },
     { value: 'transactions', label: 'Transactions', disabled, panel: active === 'transactions' ? panel : undefined },
     { value: 'payslips', label: 'Payslips', disabled, panel: active === 'payslips' ? panel : undefined },
+    { value: 'carFinance', label: 'Car finance', disabled, panel: active === 'carFinance' ? panel : undefined },
     { value: 'benefits', label: 'Benefits', disabled, panel: active === 'benefits' ? panel : undefined },
   ]} />;
 }

@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { AppArtwork } from '../../../../shared/components/AppArtwork';
 import { BankProviderIcon } from '../../../../shared/components/BankProviderIcon';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius } from '../../../../theme/layoutTokens';
@@ -7,6 +8,7 @@ import { radius } from '../../../../theme/layoutTokens';
 // Sage wordmark: https://github.com/simple-icons/simple-icons/blob/develop/icons/sage.svg
 export function UploadProviderArtwork({ providerId }: { providerId: string }) {
   const { colors } = useAppTheme();
+  if (providerId === 'volkswagen-financial-services') return <AppArtwork name="carFinance" size={36} />;
   if (providerId.toLowerCase() !== 'sage') return <BankProviderIcon provider={providerId} />;
   return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
     style={[styles.tile, { borderColor: colors.softBorder }]}>

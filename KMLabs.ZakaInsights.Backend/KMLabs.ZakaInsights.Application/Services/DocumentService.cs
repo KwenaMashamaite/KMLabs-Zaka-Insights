@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using KMLabs.ZakaInsights.DataAccess.Loans.CarFinance.Context;
 using System.Text;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Exceptions;
@@ -32,6 +33,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IStoredDocumentPasswordProtector _passwordProtector;
         private readonly DocumentStorageOptions _options;
         private readonly ILogger<DocumentService> _logger;
+        private readonly CarFinanceDbContext? _carFinanceDb;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="DocumentService"/> class.
@@ -45,6 +47,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="passwordProtector">The service that protects per-document password metadata.</param>
         /// <param name="options">The document storage options.</param>
         /// <param name="logger">The logger used for document diagnostics.</param>
+        /// <param name="carFinanceDb">The optional context containing imported car finance statement periods and agreement references.</param>
         public DocumentService(
             DocumentsDbContext db,
             CapitecBankDbContext capitecDb,
@@ -54,7 +57,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             IStoredDocumentProtector protector,
             IStoredDocumentPasswordProtector passwordProtector,
             IOptions<DocumentStorageOptions> options,
-            ILogger<DocumentService> logger)
+            ILogger<DocumentService> logger, CarFinanceDbContext? carFinanceDb = null)
         {
             _db = db;
             _capitecDb = capitecDb;
@@ -65,6 +68,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _passwordProtector = passwordProtector;
             _options = options.Value;
             _logger = logger;
+            _carFinanceDb = carFinanceDb;
         }
 
         /// <inheritdoc />
@@ -262,7 +266,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Where(document =>
                     document.UserId == _currentUser.UserId &&
                     (document.DocumentType == DocumentType.Statement ||
-                     document.DocumentType == DocumentType.PaySlip))
+                     document.DocumentType == DocumentType.PaySlip ||
+                     document.DocumentType == DocumentType.CarFinanceStatement))
                 .OrderByDescending(document => document.CreatedAtUtc)
                 .ToListAsync(ct);
             var statementIds = documents
@@ -270,6 +275,17 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Select(document => document.Id)
                 .ToArray();
             var statementPeriods = await GetStatementPeriodsAsync(statementIds, ct);
+            if (_carFinanceDb != null)
+            {
+                var financeIds = documents.Where(document => document.DocumentType == DocumentType.CarFinanceStatement).Select(document => document.Id).ToArray();
+                if (financeIds.Length > 0)
+                {
+                    var financePeriods = await _carFinanceDb.Statements.AsNoTracking()
+                        .Where(statement => statement.Account.UserId == _currentUser.UserId && statement.DocumentId.HasValue && financeIds.Contains(statement.DocumentId.Value))
+                        .Select(statement => new { Id = statement.DocumentId!.Value, statement.PeriodStart, statement.PeriodEnd, statement.Account.AccountNumber }).ToListAsync(ct);
+                    foreach (var period in financePeriods) statementPeriods[period.Id] = (period.PeriodStart, period.PeriodEnd, "Car finance", GetAccountLastFour(period.AccountNumber));
+                }
+            }
             var availableDocuments = new List<StoredDocumentInfo>(documents.Count);
 
             foreach (var document in documents)
@@ -298,7 +314,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                         documentMonth,
                         document.CreatedAtUtc,
                         hasPeriod ? period.From : null,
-                        hasPeriod ? period.To : null));
+                        hasPeriod ? period.To : null)
+                    {
+                        AccountType = hasPeriod ? period.AccountType : null,
+                        AccountLastFour = hasPeriod ? period.AccountLastFour : null
+                    });
                 }
                 catch (InvalidOperationException ex)
                 {
@@ -325,13 +345,14 @@ namespace KMLabs.ZakaInsights.Application.Services
                     .First());
 
             return statements
+                .Concat(availableDocuments.Where(document => document.DocumentType == DocumentType.CarFinanceStatement))
                 .Concat(latestPaySlips)
                 .OrderByDescending(document => document.DocumentMonth)
                 .ThenByDescending(document => document.CreatedAtUtc)
                 .ToList();
         }
 
-        private async Task<Dictionary<int, (DateTime From, DateTime To)>> GetStatementPeriodsAsync(
+        private async Task<Dictionary<int, (DateTime From, DateTime To, string? AccountType, string? AccountLastFour)>> GetStatementPeriodsAsync(
             int[] documentIds,
             CancellationToken ct)
         {
@@ -350,7 +371,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                 {
                     Id = statement.DocumentId!.Value,
                     From = statement.FromDate,
-                    To = statement.ToDate
+                    To = statement.ToDate,
+                    AccountId = statement.Account.Id,
+                    AccountType = statement.Account.AccountType.Name,
+                    AccountNumber = statement.Account.AccountNumber
                 })
                 .ToListAsync(ct);
             var discoveryPeriods = await _discoveryDb.Statements
@@ -363,16 +387,66 @@ namespace KMLabs.ZakaInsights.Application.Services
                 {
                     Id = statement.DocumentId!.Value,
                     From = statement.PeriodFrom,
-                    To = statement.PeriodTo
+                    To = statement.PeriodTo,
+                    AccountId = statement.Account.Id,
+                    AccountType = statement.Account.AccountType,
+                    AccountNumber = statement.Account.AccountNumber
                 })
                 .ToListAsync(ct);
 
-            return capitecPeriods
-                .Concat(discoveryPeriods)
+            var periods = capitecPeriods.Select(period => new
+                {
+                    period.Id,
+                    period.From,
+                    period.To,
+                    AccountKey = $"capitec:{period.AccountId}",
+                    AccountType = NormalizeAccountType(period.AccountType),
+                    period.AccountNumber
+                })
+                .Concat(discoveryPeriods.Select(period => new
+                {
+                    period.Id,
+                    period.From,
+                    period.To,
+                    AccountKey = $"discovery:{period.AccountId}",
+                    AccountType = NormalizeAccountType(period.AccountType.ToString()),
+                    period.AccountNumber
+                }));
+
+            return periods
                 .GroupBy(period => period.Id)
                 .ToDictionary(
                     group => group.Key,
-                    group => (group.Min(period => period.From), group.Max(period => period.To)));
+                    group =>
+                    {
+                        var accountKeys = group.Select(period => period.AccountKey).Distinct().ToArray();
+                        var account = accountKeys.Length == 1 ? group.First() : null;
+                        return (group.Min(period => period.From), group.Max(period => period.To),
+                            account?.AccountType, GetAccountLastFour(account?.AccountNumber));
+                    });
+        }
+
+        private static string? NormalizeAccountType(string? accountType)
+        {
+            return accountType?.Trim().ToLowerInvariant() switch
+            {
+                "current" or "current account" or "transaction" or "transactionaccount" or "transaction account" => "Transaction account",
+                "credit" or "creditcard" or "credit card" => "Credit card",
+                "savings" or "savingsaccount" or "savings account" => "Savings account",
+                null or "" or "0" => null,
+                _ => accountType
+            };
+        }
+
+        private static string? GetAccountLastFour(string? number)
+        {
+            if (string.IsNullOrWhiteSpace(number))
+            {
+                return null;
+            }
+
+            var digits = number.Replace(" ", string.Empty).Replace("-", string.Empty);
+            return digits.Length >= 4 && digits.All(char.IsAsciiDigit) ? digits[^4..] : null;
         }
 
         /// <inheritdoc />
@@ -560,6 +634,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             "CapitecBank" => "Capitec Bank",
             "DiscoveryBank" => "Discovery Bank",
+            "VolkswagenFinancialServices" => "Volkswagen Financial Services",
             _ => provider
         };
 
@@ -571,6 +646,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 "capitec" or "capitecbank" or "capitec bank" => "CapitecBank",
                 "discovery" or "discoverybank" or "discovery bank" => "DiscoveryBank",
                 "sage" => "Sage",
+                "volkswagen-financial-services" => "VolkswagenFinancialServices",
                 _ => SanitizePathSegment(value)
             };
         }
