@@ -12,10 +12,10 @@ interface FeatureGuide {
   sections: readonly (readonly [heading: string, copy: string, artwork: GuideDetailArtwork])[];
 }
 
-const uploadModes: UploadMode[] = ['statements', 'transactions', 'payslips', 'benefits'];
 const importArtwork: Record<UploadMode, GuideDetailArtwork> = {
-  statements: 'statement', transactions: 'ledger', payslips: 'payslip', benefits: 'petrol',
+  statements: 'statement', transactions: 'ledger', payslips: 'payslip', benefits: 'petrol', carFinance: 'loan',
 };
+const uploadModes = Object.keys(importArtwork) as UploadMode[];
 const supportedImports = uploadModes.map((mode) => [
   uploadTypeDetails[mode].format,
   uploadProviders[mode].map(({ name }) => name).join(' and ') + '.',
@@ -23,7 +23,7 @@ const supportedImports = uploadModes.map((mode) => [
 ] as const);
 
 export const featureGuides = {
-  uploads: { title: 'Uploads', intro: 'Bring bank, payroll and petrol-card records into the app.', location: 'More → Uploads', sections: [
+  uploads: { title: 'Uploads', intro: 'Bring bank, payroll, petrol-card and car finance records into the app.', location: 'More → Uploads', sections: [
     ['Choose the right import', 'Select the file type and provider before choosing files. Uploads shows which files were imported and which need attention. If a source PDF is protected, supply its password when prompted. This can differ from your ZakaInsights document password.', 'upload'],
     ...supportedImports,
   ] },
@@ -76,7 +76,7 @@ export const featureGuides = {
   loans: { title: 'Loans & credit', intro: 'Understand supported debt and imported credit-card balances.', location: 'More → Loans & credit', sections: [
     ['Imported loan balances', 'See the total and breakdown from supported imported loan categories.', 'loan'],
     ['Credit cards', 'Open an eligible credit card for amount owed, limit, available credit, utilisation and the statement date.', 'creditCard'],
-    ['What’s included', 'Figures reflect the most recent supported imported statements, not live debts or balances from every lender. Car finance balances aren’t available in the app.', 'statement'],
+    ['What’s included', 'Figures reflect the most recent supported imported statements, not live debts or balances from every lender. Import a supported car finance statement to review your agreement, outstanding capital, repayment progress and statement activity.', 'statement'],
   ] },
   chat: { title: 'Chat', intro: 'Ask about your records, with control over what the assistant can access or change.', location: 'Bottom tab → Chat', sections: [
     ['Ask and check the answer', 'Try “What did I spend on groceries last month?” Ask about your imported records, attach supported images or dictate when available. Open included record links and check the underlying figures before relying on an answer.', 'chat'],
