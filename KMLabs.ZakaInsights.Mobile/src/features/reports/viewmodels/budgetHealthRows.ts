@@ -15,7 +15,7 @@ export function budgetHealthRows(rows: BudgetReportItem[], status: BudgetReportS
 }
 
 export function budgetHealthChartRows(rows: BudgetReportItem[], status: BudgetReportStatus,
-  readStatus: (value: BudgetReportItem['status']) => BudgetReportStatus | undefined): BudgetHealthResult[] {
+  readStatus: (value: BudgetReportItem['status']) => BudgetReportStatus | undefined, limit = 12): BudgetHealthResult[] {
   return rows.filter((row) => readStatus(row.status) === status && Number.isFinite(row.variance))
     .map((row) => ({
       ...row,
@@ -23,7 +23,7 @@ export function budgetHealthChartRows(rows: BudgetReportItem[], status: BudgetRe
         ? Math.max(row.variance, 0) : Math.abs(Math.min(row.variance, 0)),
     }))
     .sort((a, b) => b.impact - a.impact || a.name.localeCompare(b.name))
-    .slice(0, 12);
+    .slice(0, limit);
 }
 
 export function budgetHealthChartLabel(status: BudgetReportStatus, current: boolean) {

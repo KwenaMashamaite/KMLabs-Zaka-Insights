@@ -1,17 +1,14 @@
 import { EmptyState } from '../../../shared/feedback/EmptyState';
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
-import { ChartTrack } from '../../../shared/charts/ChartTrack';
 import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
-import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { BudgetHealthAnalysis } from './BudgetHealthAnalysis';
 import { useBudgetReportHistory } from './BudgetReportHistoryView';
-import { SelectField } from '../../../shared/components/SelectField';
 import { SheetAction } from '../../../shared/components/SheetAction';
 import { SelectablePanel } from '../../../shared/components/SelectablePanel';
 import { FeedbackNotice, loadFailureCopy } from '../../../shared/feedback/FeedbackNotice';
@@ -27,6 +24,8 @@ import type { IBudgetsApiClient } from '../../budgets/services/IBudgetsApiClient
 import type { ReportPeriod } from '../models/ReportPeriod';
 import type { BudgetReportsClient } from '../services/BudgetReportsClient';
 import { budgetReportSnapshot } from '../viewmodels/budgetReportSnapshot';
+import { reportMonth, reportPeriodDates, reportPeriodIsCurrent, reportToday } from '../viewmodels/reportPresentation';
+import { ReportItemRows, ReportPeriodSelector, ReportSnapshotCard } from './ReportCards';
 
 interface BudgetReportSnapshotViewProps {
   client: BudgetReportsClient;
@@ -34,11 +33,6 @@ interface BudgetReportSnapshotViewProps {
   onBack?: () => void;
   onOpenBudget: (budget: Budget, item?: BudgetItem) => void;
 }
-
-const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
-const month = new Intl.DateTimeFormat('en-ZA', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const monthLabel = (date: string) => month.format(new Date(date.slice(0, 7) + '-01T12:00:00Z'));
-const periodLabel = ({ periodStartDate, periodEndDate }: ReportPeriod) => periodStartDate.slice(0, 10) + ' to ' + periodEndDate.slice(0, 10);
 
 export function BudgetReportSnapshotView({ client, budgets, onBack, onOpenBudget }: BudgetReportSnapshotViewProps) {
   const { colors } = useAppTheme();
@@ -62,9 +56,7 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onOpenBudget
   const months = [...new Set(periods.map((row) => row.month.slice(0, 7)))].sort().reverse();
   const effectiveMonth = pendingMonth ?? selected?.month.slice(0, 7);
   const visiblePeriods = periods.filter((row) => !effectiveMonth || row.month.slice(0, 7) === effectiveMonth);
-  const now = new Date();
-  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
-  const currentPeriod = !!selected && selected.periodStartDate.slice(0, 10) <= today && today <= selected.periodEndDate.slice(0, 10);
+  const currentPeriod = !!selected && reportPeriodIsCurrent(selected, reportToday());
   const summary = budgetReportSnapshot(state.data?.selectedPeriodItems ?? [], currentPeriod);
 
   function choose(row: ReportPeriod) {
@@ -98,53 +90,40 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onOpenBudget
   }
 
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Budget reports" description="Review planned and actual spending for the selected month." onBack={onBack} />}
+    <Screen backdrop="home" header={<ScreenHeader title="Budget reports" description="Compare your spending with your budget." onBack={onBack} />}
       refreshControl={mode === 'history' ? history.refreshControl : refreshControl}>
       <View style={styles.stack}>
         <PanelTabs label="Budget report view" value={mode} onChange={(next) => {
           if (next === 'history') setVisitedHistory(true);
+          setPicker(undefined);
           setMode(next);
         }} options={[{ value: 'snapshot', label: 'Snapshot' }, { value: 'analysis', label: 'Analysis' }, { value: 'history', label: 'History' }]} />
         {mode === 'history' ? history.content : null}
         <View style={[styles.stack, mode === 'history' && styles.hidden]}>
-        <SelectField label="Report month" value={selected ? monthLabel(selected.month) : 'No report month'} expanded={picker === 'month'}
-          disabled={!months.length || state.activity !== 'idle' || opening !== undefined} onPress={() => setPicker('month')} />
-        <SelectField label="Salary period" value={selected ? periodLabel(selected) : 'No salary period'} expanded={picker === 'period'}
-          disabled={!periods.length || state.activity !== 'idle' || opening !== undefined}
-          onPress={() => { setPendingMonth(undefined); setPicker('period'); }} />
+        {selected ? <ReportPeriodSelector period={selected} expanded={picker !== undefined}
+          disabled={state.activity !== 'idle' || opening !== undefined}
+          onChoose={() => { setPendingMonth(undefined); setPicker('period'); }} onChooseMonth={() => setPicker('month')} /> : null}
         <LoadBoundary state={state} loadingLabel="Loading budget report" failureTitle="Couldn’t load budget report" empty={!selected}
           emptyTitle="No budget periods" emptyMessage="Create a budget period to see its report here." onRetry={refresh}>
           <View style={styles.stack}>
             {!state.data?.selectedPeriodItems.length ? <EmptyState icon="receipt" title="No report activity"
               message="This budget period has no reportable budget items yet." /> : <>
               <View style={mode === 'analysis' ? undefined : styles.hidden}>
-              <BudgetHealthAnalysis currentPeriod={currentPeriod} rows={state.data.selectedPeriodItems} opening={opening} openError={openError}
-                canOpen={opening === undefined && state.activity === 'idle'} onOpen={(id) => void openBudget(id)} />
+              {selected ? <BudgetHealthAnalysis currentPeriod={currentPeriod} period={selected} rows={state.data.selectedPeriodItems} opening={opening} openError={openError}
+                canOpen={opening === undefined && state.activity === 'idle'} onOpen={(id) => void openBudget(id)} /> : null}
               </View>
               <View style={[styles.stack, mode === 'snapshot' ? undefined : styles.hidden]}>
-              <Panel style={styles.stack}>
-                <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{summary.health ?? 'Budget usage'}</Text>
-                {[
-                  ['Target', money.format(summary.target)], ['Spent', money.format(summary.spent)], ['Variance', money.format(summary.variance)],
-                  ['Usage', summary.usage.toLocaleString('en-ZA', { maximumFractionDigits: 1 }) + '%'],
-                ].map(([label, value]) => <View key={label} style={styles.row}>
-                  <Text style={[typography.body, { color: colors.muted }]}>{label}</Text>
-                  <Text style={[typography.compactLabel, { color: colors.text }]}>{value}</Text>
-                </View>)}
-                {summary.target > 0 ? <ChartTrack percent={summary.usage}
-                  color={summary.usage > 100 ? colors.error : colors.positive} /> : null}
-              </Panel>
-              {summary.priority.length ? <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Priority items</Text> : null}
-              {summary.priority.map((item) => <Panel key={item.budgetItemId} style={styles.stack}>
-                <Text style={[typography.contentHeading, { color: colors.text }]}>{item.name}</Text>
-                <Text style={[typography.body, { color: colors.muted }]}>{money.format(item.spent)} spent · {money.format(item.target)} target</Text>
-                <Text style={[typography.caption, { color: colors.muted }]}>{money.format(item.variance)} variance · {item.usagePercent.toLocaleString('en-ZA', { maximumFractionDigits: 1 })}% used</Text>
-                <ActionButton label="Open budget item" variant="secondary" busy={opening === item.budgetItemId}
-                  disabled={opening !== undefined || state.activity !== 'idle'} onPress={() => void openBudget(item.budgetItemId)} />
-              </Panel>)}
+              <ReportSnapshotCard {...summary} />
+              {summary.priority.length ? <>
+                <View style={styles.row}>
+                  <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Priority items</Text>
+                  <Text style={[typography.caption, { color: colors.muted }]}>{summary.priority.length} {summary.priority.length === 1 ? 'item' : 'items'}</Text>
+                </View>
+                <ReportItemRows rows={summary.priority} disabled={opening !== undefined || state.activity !== 'idle'} onSelect={(id) => void openBudget(id)} />
+              </> : null}
               </View>
             </>}
-            {selected ? <ActionButton label="Open this budget period" variant="secondary" busy={opening === 'budget'}
+            {selected ? <ActionButton label="Open budget period" trailingIcon="chevron-right" variant="secondary" busy={opening === 'budget'}
               disabled={opening !== undefined || state.activity !== 'idle'} onPress={() => void openBudget()} /> : null}
             {openError ? <FeedbackNotice title="Couldn’t open the budget" message={openError} /> : null}
           </View>
@@ -155,11 +134,11 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onOpenBudget
         {picker === 'month' ? months.map((key) => {
           const inMonth = periods.filter((row) => row.month.slice(0, 7) === key);
           return inMonth.length === 1
-            ? <SelectablePanel key={key} label={monthLabel(key)} selected={key === effectiveMonth} onPress={() => choose(inMonth[0])} />
-            : <SheetAction key={key} icon="receipt" label={monthLabel(key)} hint="Choose a salary period"
+            ? <SelectablePanel key={key} label={reportMonth(key)} selected={key === effectiveMonth} onPress={() => choose(inMonth[0])} />
+            : <SheetAction key={key} icon="receipt" label={reportMonth(key)} hint="Choose a salary period"
                 onPress={() => { setPendingMonth(key); setPicker('period'); }} />;
-        }) : visiblePeriods.map((row) => <SelectablePanel key={row.id + ':' + row.month} label={periodLabel(row)}
-          description={monthLabel(row.month)} selected={row.id === selected?.id && row.month === selected?.month} onPress={() => choose(row)} />)}
+        }) : visiblePeriods.map((row) => <SelectablePanel key={row.id + ':' + row.month} label={reportPeriodDates(row)}
+          description={reportMonth(row.month)} selected={row.id === selected?.id && row.month === selected?.month} onPress={() => choose(row)} />)}
       </BottomSheet> : null}
     </Screen>
   );

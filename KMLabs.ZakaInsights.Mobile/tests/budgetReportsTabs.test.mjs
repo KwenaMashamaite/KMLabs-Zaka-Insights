@@ -26,6 +26,7 @@ test('History uses nested Periods and Graph with targeted refresh and retained w
 });
 
 import ts from 'typescript';
+import * as reportPresentation from '../src/features/reports/viewmodels/reportPresentation.ts';
 
 function evaluateReport(path, modules) {
   const module = { exports: {} };
@@ -76,10 +77,11 @@ test('tapping History uses its refresh action and keeps the same report period w
       data: { periods: [selected], selectedPeriodId: 7, selectedPeriodMonth: selected.month, selectedPeriodItems: [] } }) },
     useLoadRefreshControl: { useLoadRefreshControl: (_, fn) => fn },
     budgetReportSnapshot: { budgetReportSnapshot: () => ({ priority: [] }) },
+    reportPresentation,
   });
   const render = () => { hooks.reset(); return BudgetReportSnapshotView({ client: {}, budgets: {}, onBack() {}, onOpenBudget() {} }); };
   const tabs = (tree) => find(tree, (node) => node.type === 'PanelTabs');
-  const month = (tree) => find(tree, (node) => node.type === 'SelectField' && node.props.label === 'Report month').props.value;
+  const month = (tree) => reportPresentation.reportMonth(find(tree, (node) => node.type === 'ReportPeriodSelector').props.period.month);
   const original = render();
   assert.equal(activatedHistory, false);
   assert.equal(month(original), 'May 2026');
@@ -110,7 +112,7 @@ test('selecting an older Period opens the matching budget by both ID and month a
     useLoadRefreshControl: { useLoadRefreshControl: (_, callback) => callback },
     budgetReportSnapshot: { budgetReportStatus: () => undefined },
     mergeReportHistory: { reportHistoryKey: ({ budgetId }) => String(budgetId) },
-    chartScale: { datePosition: () => 1 },
+    reportPresentation,
   });
   const render = (active) => {
     hooks.reset();
@@ -119,9 +121,10 @@ test('selecting an older Period opens the matching budget by both ID and month a
   const tab = (tree) => find(tree, (node) => node.type === 'PanelTabs');
   const original = render(true);
   assert.equal(tab(original).props.value, 'periods');
-  find(original, (node) => node.props?.label === 'Open budget period').props.onPress();
+  find(original, (node) => node.type === 'ReportHistoryCard').props.onPress();
   assert.equal(await opened, exact);
   tab(render(true)).props.onChange('graph');
   assert.equal(tab(render(false)).props.value, 'graph');
-  assert.ok(find(render(true), (node) => node.type === 'CartesianChart'));
+  assert.ok(find(render(true), (node) => node.type === 'ReportHistoryGraph'));
+  assert.equal(find(render(true), (node) => node.type === 'ReportHistoryCard'), undefined);
 });
