@@ -22,7 +22,7 @@ export function budgetReportSnapshot(rows: BudgetReportItem[], current: boolean)
   const under = find('Underspending');
   const status = exceeded.length ? 'Overspending' : minimum.length ? 'TargetNotMet' : under.length ? 'Underspending' : 'DoingOkay';
   return {
-    target, spent, variance: Math.round((spent - target) * 100) / 100,
+    target, spent, status: rows.length && rows.every((row) => budgetReportStatus(row.status)) ? status : undefined, variance: Math.round((spent - target) * 100) / 100,
     usage: target <= 0 ? (spent > 0 ? 100 : 0) : spent / target * 100,
     health: rows.length && rows.every((row) => budgetReportStatus(row.status)) ? labels[status][current ? 0 : 1] : undefined,
     priority: (minimum.length ? minimum : exceeded.length ? exceeded : under).slice(0, 5),

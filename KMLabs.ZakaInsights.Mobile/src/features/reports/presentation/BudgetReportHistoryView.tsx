@@ -1,24 +1,22 @@
 import { useWorkspacePosition } from '../../../application/navigation/useWorkspacePosition';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { CartesianChart } from '../../../shared/charts/CartesianChart';
-import { datePosition } from '../../../shared/charts/chartScale';
+import { StyleSheet, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
-import { Panel } from '../../../shared/components/Panel';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { FeedbackNotice, loadFailureCopy } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { classifyLoadFailure } from '../../../shared/feedback/LoadController';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
-import { useAppTheme } from '../../../theme/AppThemeProvider';
-import { spacing, typography } from '../../../theme/layoutTokens';
+import { spacing } from '../../../theme/layoutTokens';
 import type { Budget } from '../../budgets/models/Budget';
 import type { IBudgetsApiClient } from '../../budgets/services/IBudgetsApiClient';
 import type { BudgetReportHistoryRow } from '../models/BudgetReportHistoryRow';
 import type { BudgetReportsClient } from '../services/BudgetReportsClient';
-import { budgetReportStatus } from '../viewmodels/budgetReportSnapshot';
 import { mergeReportHistory, reportHistoryKey } from '../viewmodels/mergeReportHistory';
+import { reportHistoryLabels, reportPeriodIsCurrent, reportToday } from '../viewmodels/reportPresentation';
+import { ReportHistoryCard } from './ReportCards';
+import { ReportHistoryGraph } from './ReportHistoryGraph';
 
 interface BudgetReportHistoryOptions {
   client: BudgetReportsClient;
@@ -27,10 +25,8 @@ interface BudgetReportHistoryOptions {
   active: boolean;
   onOpen: (budget: Budget) => void;
 }
-const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
 
 export function useBudgetReportHistory({ client, budgets, enabled, active, onOpen }: BudgetReportHistoryOptions) {
-  const { colors } = useAppTheme();
   const [mode, setMode] = useWorkspacePosition<'periods' | 'graph'>('reportHistorySubtab', 'periods');
   const [busy, setBusy] = useState<string>();
   const [olderFailure, setOlderFailure] = useState<string>();
@@ -46,7 +42,8 @@ export function useBudgetReportHistory({ client, budgets, enabled, active, onOpe
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
   const rows = state.data?.rows ?? [];
   const hasOlder = !!state.data && state.data.offset < state.data.total && !end;
-  const chart = [...rows].reverse();
+  const labels = reportHistoryLabels(rows);
+  const today = reportToday();
 
   async function older() {
     const baseline = state.data;
@@ -93,24 +90,12 @@ export function useBudgetReportHistory({ client, budgets, enabled, active, onOpe
         <LoadBoundary state={state} loadingLabel="Loading budget history" failureTitle="Couldn’t load budget history"
           empty={!rows.length} emptyTitle="No budget history" emptyMessage="Budget periods will appear here as reports become available." onRetry={refresh}>
           <View style={styles.stack}>
-            {mode === 'graph' ? <Panel style={styles.stack}>
-              <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Actual vs plan</Text>
-              <CartesianChart points={chart.map((row) => ({ key: reportHistoryKey(row), label: row.month.slice(0, 7),
-                detailLabel: row.periodStartDate.slice(0, 10) + ' to ' + row.periodEndDate.slice(0, 10),
-                position: datePosition(row.month, 'month'), values: [row.target, row.spent] }))}
-                series={[{ label: 'Target', color: colors.informationText }, { label: 'Spent', color: colors.positive }]}
-                unitLabel="Amount (ZAR)" formatValue={(value) => money.format(value)} valueLabel="period values" />
-            </Panel> : null}
-            {rows.map((row) => <Panel key={reportHistoryKey(row)} style={styles.stack}>
-              <Text accessibilityRole="header" style={[typography.compactLabel, { color: colors.text }]}>
-                {row.periodStartDate.slice(0, 10)} to {row.periodEndDate.slice(0, 10)}</Text>
-              <Text style={[typography.body, { color: colors.text }]}>Target {money.format(row.target)} · Spent {money.format(row.spent)}</Text>
-              <Text style={[typography.caption, { color: colors.muted }]}>Variance {money.format(row.variance)} · {row.usagePercent.toLocaleString('en-ZA', { maximumFractionDigits: 1 })}% used · {budgetReportStatus(row.status) ?? 'Status unavailable'}</Text>
-              <ActionButton label="Open budget period" variant="secondary" busy={busy === reportHistoryKey(row)} disabled={busy !== undefined} onPress={() => void open(row)} />
-            </Panel>)}
+            {mode === 'graph' ? <ReportHistoryGraph rows={rows} /> : [...labels].reverse().map(({ row, full }) =>
+              <ReportHistoryCard key={reportHistoryKey(row)} row={row} label={full}
+                current={reportPeriodIsCurrent(row, today)} disabled={busy !== undefined} busy={busy === reportHistoryKey(row)} onPress={() => void open(row)} />)}
             {openFailure ? <FeedbackNotice title="Couldn’t open this budget period" message={openFailure} /> : null}
             {olderFailure ? <FeedbackNotice title="Couldn’t load older periods" message={olderFailure} /> : null}
-            {hasOlder ? <ActionButton label={olderFailure ? 'Retry older periods' : 'Load older periods'} variant="secondary"
+            {hasOlder ? <ActionButton label={olderFailure ? 'Retry older periods' : 'Load older periods'} variant="secondary" trailingIcon="chevron-down"
               busy={busy === 'older'} disabled={busy !== undefined || state.activity !== 'idle'} onPress={() => void older()} /> : null}
           </View>
         </LoadBoundary>
